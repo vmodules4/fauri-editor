@@ -1,5 +1,5 @@
 //! The viewer's keys, as the panel's acts: PageDown / PageUp the next / previous file, F frame,
-//! 1-9 a viewpoint, each switch's key, Tab the panels, F9 the renderer. And what the switch and
+//! 1-9 a viewpoint, each switch's key, Tab the panels, F9 the renderer, F5 a rebuild. And what the switch and
 //! panels acts do.
 
 use bevy::prelude::*;
@@ -39,6 +39,7 @@ fn keys(input: Res<ButtonInput<KeyCode>>, toggles: Res<EditorToggles>, mut acts:
         (KeyCode::KeyF, Act::Frame),
         (KeyCode::Tab, Act::Panels),
         (KeyCode::F9, Act::Renderer),
+        (KeyCode::F5, Act::Rebuild),
     ];
     let views = VIEW_KEYS.into_iter().enumerate().map(|(index, key)| (key, Act::View(index)));
     let switches = toggles.0.iter().enumerate().map(|(index, toggle)| (toggle.key, Act::Toggle(index)));

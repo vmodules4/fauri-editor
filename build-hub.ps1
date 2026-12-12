@@ -14,16 +14,39 @@ $profile = if ($Debug) { 'debug' } else { 'release' }
 $flags = @()
 if (-not $Debug) { $flags += '--release' }
 $target = "$root\target"
+# An editor is built often: no whole-program pass (a game's release profile may have one). The
+# same settings as the editor's own Rebuild (F5), so the two share what is built.
+$env:CARGO_PROFILE_RELEASE_LTO = 'off'
+$env:CARGO_PROFILE_RELEASE_CODEGEN_UNITS = '16'
 
 function Build($manifest, $package) {
     & cargo build @flags --manifest-path $manifest --target-dir $target -p $package
     if ($LASTEXITCODE) { throw "building $package failed" }
 }
 
+# A running executable cannot be written over, but it can be renamed: one that is in use is
+# moved aside (<name>.old.exe, removed by the next build) and keeps running until it is closed.
+function Place($from, $to) {
+    # The first aside name no running executable holds: <name>.old.exe, <name>.old1.exe, ...
+    $old = $null
+    foreach ($number in '', 1, 2, 3, 4, 5, 6, 7) {
+        $name = [IO.Path]::ChangeExtension($to, "old$number.exe")
+        Remove-Item $name -Force -ErrorAction SilentlyContinue
+        if (-not $old -and -not (Test-Path $name)) { $old = $name }
+    }
+    try { Copy-Item $from $to -Force }
+    catch {
+        Move-Item $to $old -Force
+        Copy-Item $from $to -Force
+        Write-Host "$(Split-Path $to -Leaf) is running: the new one starts with its next launch"
+    }
+}
+
 New-Item -ItemType Directory -Force $Out | Out-Null
 Build "$PSScriptRoot\Cargo.toml" 'eng-hub'
 Build "$PSScriptRoot\Cargo.toml" 'eng-editor-app'
-Copy-Item "$target\$profile\eng-hub.exe", "$target\$profile\eng-editor.exe" $Out -Force
+Place "$target\$profile\eng-hub.exe" "$Out\eng-hub.exe"
+Place "$target\$profile\eng-editor.exe" "$Out\eng-editor.exe"
 
 if (-not $Projects) {
     $Projects = Get-ChildItem "$root\games" -Recurse -Depth 2 -Filter project.ron | ForEach-Object { $_.DirectoryName }
@@ -41,7 +64,7 @@ foreach ($project in $Projects) {
     $binary = ($meta.packages | Where-Object name -eq $package).targets | Where-Object { $_.kind -contains 'bin' } | Select-Object -First 1
     if (-not $binary) { throw "$package has no executable" }
     Build $manifest $package
-    Copy-Item "$target\$profile\$($binary.name).exe" "$Out\$package.exe" -Force
+    Place "$target\$profile\$($binary.name).exe" "$Out\$package.exe"
 }
-Get-ChildItem $Out -Filter *.exe | ForEach-Object { Write-Host ("{0,-28} {1,6:N0} MB" -f $_.Name, ($_.Length / 1MB)) }
+Get-ChildItem $Out -Filter *.exe | Where-Object Name -notlike '*.old*.exe' | ForEach-Object { Write-Host ("{0,-28} {1,6:N0} MB" -f $_.Name, ($_.Length / 1MB)) }
 Write-Host "HUB  $Out\eng-hub.exe"

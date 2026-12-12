@@ -20,7 +20,8 @@
 //!   right mouse button held turns the camera, WASD moves it (`fly`), F frames the selection or
 //!   the file.
 //!
-//! The renderer (F9) starts the editor again with the other one on the same file and camera
+//! F5 builds the editor again (the game's code changed) and starts it again on the same file
+//! (`rebuild`). The renderer (F9) starts the editor again with the other one on the same file and camera
 //! ([`EditorArgs`]); the native renderer does not draw the panels, the keys still work there.
 
 mod args;
@@ -29,6 +30,7 @@ mod fly;
 mod keys;
 mod material;
 mod open;
+mod rebuild;
 mod restart;
 mod run;
 mod select;
@@ -45,6 +47,8 @@ pub use run::run;
 /// The editor's plugins, added by [`run`] after the engine's.
 pub(crate) struct EditorPlugin {
     pub project: Project,
+    /// The project folder.
+    pub dir: std::path::PathBuf,
     pub asset_dir: std::path::PathBuf,
     pub args: EditorArgs,
     pub native: bool,
@@ -67,6 +71,7 @@ impl Plugin for EditorPlugin {
         select::plugin(app);
         source::plugin(app, self.args.source.clone());
         restart::plugin(app);
+        rebuild::plugin(app, &self.project, &self.dir, self.args.rebuild);
     }
 }
 
@@ -80,6 +85,10 @@ pub(crate) enum Act {
     Frame,
     Toggle(usize),
     Renderer,
+    /// Build the editor again, then start it again.
+    Rebuild,
+    /// Start again as it is (the same renderer).
+    Restart,
     Panels,
     Select(Option<Entity>),
     Expand(Entity),

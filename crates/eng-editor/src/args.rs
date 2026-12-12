@@ -24,6 +24,8 @@ pub struct EditorArgs {
     pub select: Option<String>,
     /// The shader file to show as text, an asset path (`shaders/fog.wgsl`).
     pub source: Option<String>,
+    /// Build the editor again as soon as it starts (as F5), then start again without this.
+    pub rebuild: bool,
 }
 
 impl EditorArgs {
@@ -40,6 +42,7 @@ impl EditorArgs {
                 "--view" => parsed.view = Some(value()?.parse::<usize>().ok().and_then(|n| n.checked_sub(1)).ok_or("--view counts from 1")?),
                 "--switch" => parsed.switches.push(value()?),
                 "--select" => parsed.select = Some(value()?),
+                "--rebuild" => parsed.rebuild = true,
                 "--source" => parsed.source = Some(value()?.replace('\\', "/")),
                 _ => return Err(format!("unknown argument {flag}")),
             }
@@ -54,7 +57,7 @@ impl EditorArgs {
         let mut args = args.into_iter();
         while let Some(arg) = args.next() {
             match arg.as_str() {
-                "--native" => {}
+                "--native" | "--rebuild" => {}
                 "--open" | "--camera" | "--view" | "--switch" | "--select" | "--source" => {
                     args.next();
                 }

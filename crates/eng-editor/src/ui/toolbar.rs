@@ -1,11 +1,11 @@
 //! The toolbar: the open file's viewpoints (1-9), the switches (each with its key), the renderer
-//! (F9 starts the editor again with the other one) and the status: what is open, how many times
+//! (F9 starts the editor again with the other one), the rebuild (F5) and the status: the build, what is open, how many times
 //! it was reloaded, what failed to load, the camera's speed.
 
 use bevy::prelude::*;
 
 use super::{ACCENT, Row, Slot, fill};
-use crate::{Act, EditorToggles, Native, Viewpoint, fly, open::Opened};
+use crate::{Act, EditorToggles, Native, Viewpoint, fly, open::Opened, rebuild::Rebuild};
 
 pub(super) fn plugin(app: &mut App) {
     app.add_systems(Update, (build, status));
@@ -33,6 +33,7 @@ fn build(
         .map(|(index, toggle)| Row { color: if toggle.on { ACCENT } else { super::DIM }, ..Row::new(format!("{} [{}]", toggle.label, key_name(toggle.key)), Act::Toggle(index)) })
         .collect();
     switches.push(Row::new(format!("Renderer: {} [F9]", if native.0 { "native" } else { "Bevy" }), Act::Renderer));
+    switches.push(Row::new("Rebuild [F5]", Act::Rebuild));
     for (index, (slot, rows)) in [(Slot::Views, views), (Slot::Switches, switches)].into_iter().enumerate() {
         if built[index].as_ref() != Some(&rows) && fill(&mut commands, &slots, slot, &rows) {
             built[index] = Some(rows);
@@ -40,7 +41,7 @@ fn build(
     }
 }
 
-fn status(opened: Res<Opened>, fly: Res<fly::Fly>, mut shown: Local<String>, mut lines: Query<(&Slot, &mut Text)>) {
+fn status(opened: Res<Opened>, rebuild: Res<Rebuild>, fly: Res<fly::Fly>, mut shown: Local<String>, mut lines: Query<(&Slot, &mut Text)>) {
     let what = match (&opened.path, &opened.error, opened.spawns) {
         (None, _, _) => "Nothing open: pick a file in Project".to_owned(),
         (Some(path), Some(error), _) => format!("{path}: NOT LOADED: {error}"),
@@ -48,7 +49,8 @@ fn status(opened: Res<Opened>, fly: Res<fly::Fly>, mut shown: Local<String>, mut
         (Some(path), None, 1) => path.clone(),
         (Some(path), None, spawns) => format!("{path}: reloaded {} time(s)", spawns - 1),
     };
-    let line = format!("{what}   |   speed {:.2} m/s", fly.speed);
+    let build = rebuild.status.as_ref().map(|status| format!("{status}   |   ")).unwrap_or_default();
+    let line = format!("{build}{what}   |   speed {:.2} m/s", fly.speed);
     if *shown != line {
         shown.clone_from(&line);
         for (slot, mut text) in &mut lines {
