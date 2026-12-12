@@ -2374,6 +2374,7 @@ dependencies = [
  "bytemuck",
  "gpu-allocator",
  "naga",
+ "naga_oil",
  "wgpu",
 ]
 
