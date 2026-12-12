@@ -78,13 +78,27 @@ fn number(value: f32) -> String {
     if text == "-0.000" { "0.000".to_owned() } else { text }
 }
 
-/// A component's fields, named (a tuple's by index); a value with no fields is one line.
+/// A component's fields, named (a tuple's by index); a value with no fields is one line; a map
+/// field is a row per entry (`field.key`, by key).
 fn fields(value: &dyn PartialReflect, registry: &TypeRegistry) -> Vec<(String, String)> {
     if let Some(path) = handle_path(value, registry) {
         return vec![(String::new(), path)];
     }
     match value.reflect_ref() {
-        ReflectRef::Struct(data) => (0..data.field_len()).map(|index| (data.name_at(index).unwrap_or("?").to_owned(), text(data.field_at(index).unwrap(), registry, 0))).collect(),
+        ReflectRef::Struct(data) => (0..data.field_len())
+            .flat_map(|index| {
+                let name = data.name_at(index).unwrap_or("?");
+                let field = data.field_at(index).unwrap();
+                match field.reflect_ref() {
+                    ReflectRef::Map(map) => {
+                        let mut rows: Vec<_> = map.iter().map(|(key, value)| (format!("{name}.{}", key_text(key, registry)), text(value, registry, 1))).collect();
+                        rows.sort();
+                        rows
+                    }
+                    _ => vec![(name.to_owned(), text(field, registry, 0))],
+                }
+            })
+            .collect(),
         ReflectRef::TupleStruct(data) if data.field_len() == 1 => fields(data.field(0).unwrap(), registry),
         ReflectRef::TupleStruct(data) => (0..data.field_len()).map(|index| (index.to_string(), text(data.field(index).unwrap(), registry, 0))).collect(),
         _ => vec![(String::new(), text(value, registry, 0))],
@@ -112,6 +126,8 @@ fn text(value: &dyn PartialReflect, registry: &TypeRegistry, depth: usize) -> St
             let items: Vec<String> = (0..data.field_len()).map(|index| text(data.field_at(index).unwrap(), registry, depth + 1)).collect();
             if items.is_empty() { data.variant_name().to_owned() } else { format!("{}{}", data.variant_name(), nested(items, "(", ")")) }
         }
+        // A short list (a vector's numbers, say) shows its values.
+        ReflectRef::List(data) if data.len() <= 4 => nested(data.iter().map(|item| text(item, registry, depth + 1)).collect(), "[", "]"),
         ReflectRef::List(data) => format!("[{} items]", data.len()),
         ReflectRef::Array(data) => format!("[{} items]", data.len()),
         ReflectRef::Map(data) => format!("{{{} entries}}", data.len()),
@@ -121,6 +137,11 @@ fn text(value: &dyn PartialReflect, registry: &TypeRegistry, depth: usize) -> St
             if debug.chars().count() > 60 { format!("{}…", debug.chars().take(60).collect::<String>()) } else { debug }
         }
     }
+}
+
+/// A map key: a string as it is.
+fn key_text(key: &dyn PartialReflect, registry: &TypeRegistry) -> String {
+    key.try_downcast_ref::<String>().cloned().unwrap_or_else(|| text(key, registry, 1))
 }
 
 /// An asset handle as the asset's path (or `(made in code)`).
