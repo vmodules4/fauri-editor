@@ -1,0 +1,67 @@
+# The editor and the hub: a Cargo workspace of its own that depends on the engine (`../engine`)
+# and on nothing else of the repository; it knows no game (`engine/tools/check-deps.ps1`). A game
+# depends on `eng-editor-api`, and its editor package on `eng-editor`.
+[workspace]
+resolver = "2"
+members = [
+    "crates/eng-editor-api",
+    "crates/eng-editor",
+    "app",
+    "hub",
+]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+
+[workspace.dependencies]
+eng-editor-api = { path = "crates/eng-editor-api" }
+eng-editor = { path = "crates/eng-editor" }
+eng-scene = { path = "../engine/crates/eng-scene" }
+eng-input-core = { path = "../engine/crates/eng-input-core" }
+eng-input-desktop = { path = "../engine/crates/eng-input-desktop" }
+eng-shell-desktop = { path = "../engine/crates/eng-shell-desktop" }
+eng-graphics-core = { path = "../engine/crates/eng-graphics-core" }
+eng-graphics-edges = { path = "../engine/crates/eng-graphics-edges" }
+
+serde = { version = "1", features = ["derive"] }
+ron = "0.12"
+
+# The same Bevy as the engine (`../engine/Cargo.toml`), which chooses the version. The features
+# are the engine's, repeated for the packages built without it (the hub); the editor and the
+# hub add UI and text in their own manifests.
+bevy = { version = "0.19.1", default-features = false, features = [
+    "default_app",
+    "std",
+    "multi_threaded",
+    "bevy_winit",
+    "bevy_window",
+    "x11",
+    "wayland",
+    "bevy_render",
+    "bevy_core_pipeline",
+    "bevy_pbr",
+    "bevy_light",
+    "bevy_camera",
+    "bevy_color",
+    "bevy_image",
+    "bevy_mesh",
+    "bevy_shader",
+    "bevy_material",
+    "bevy_gltf",
+    "png",
+    "audio",
+] }
+
+# Fast-ish debug builds: optimise dependencies, keep our own crates quick to compile.
+[profile.dev]
+# Line numbers for backtraces only (see the repository root's Cargo.toml).
+debug = "line-tables-only"
+opt-level = 1
+
+[profile.dev.package."*"]
+opt-level = 3
+
+[profile.release]
+opt-level = 3
+lto = "thin"
