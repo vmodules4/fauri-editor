@@ -6,7 +6,7 @@
 //!     // The assets folder, relative to the project folder.
 //!     assets: "assets",
 //!     // Its folders the Project panel lists.
-//!     folders: ["scenes", "prefabs", "materials"],
+//!     folders: ["scenes", "prefabs", "materials", "shaders"],
 //!     // A package of the project's Cargo workspace that is the editor with the game's own
 //!     // components and materials (it calls `eng_editor::run`); without it the engine's editor
 //!     // opens the project and shows the game's components as the files spell them.

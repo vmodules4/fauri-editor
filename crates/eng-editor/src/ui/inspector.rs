@@ -1,4 +1,5 @@
-//! The Inspector panel: the selected entity as `inspect` reads it, every frame; the panel is
+//! The Inspector panel: the selected entity as `inspect` reads it, every frame - or the shader
+//! file picked in the Project panel, as text (`source`); the panel is
 //! built again only when something it shows changed. Components the editor does not know are
 //! marked: they come from the file and are not applied.
 
@@ -6,7 +7,7 @@ use bevy::prelude::*;
 
 use super::inspect::{Inspected, inspect};
 use super::{ACCENT, DIM, HEADER, Slot, TEXT, label};
-use crate::Selected;
+use crate::{Selected, source::Source};
 
 #[derive(Resource, Default)]
 struct Shown(Option<Inspected>);
@@ -16,8 +17,11 @@ pub(super) fn plugin(app: &mut App) {
 }
 
 fn read(world: &mut World) {
-    let selected = world.resource::<Selected>().0;
-    let inspected = selected.and_then(|entity| inspect(world, entity));
+    let source = world.resource::<Source>();
+    let inspected = match &source.path {
+        Some(path) => Some(Inspected { title: path.clone(), sections: Vec::new(), code: source.lines.clone() }),
+        None => world.resource::<Selected>().0.and_then(|entity| inspect(world, entity)),
+    };
     let mut shown = world.resource_mut::<Shown>();
     if shown.0 != inspected {
         shown.0 = inspected;
@@ -46,6 +50,10 @@ fn build(mut commands: Commands, shown: Res<Shown>, slots: Query<(Entity, &Slot)
                     line.spawn((label(value.clone(), 12.0, TEXT), Node { flex_grow: 1.0, flex_shrink: 1.0, min_width: Val::Px(0.0), ..default() }));
                 });
             }
+        }
+        // Lines keep their length: the panel cuts what does not fit.
+        for line in &inspected.code {
+            panel.spawn((label(line.clone(), 11.0, TEXT), bevy::text::TextLayout { linebreak: bevy::text::LineBreak::NoWrap, ..default() }, Node { flex_shrink: 0.0, ..default() }));
         }
     });
 }

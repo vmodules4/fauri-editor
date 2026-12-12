@@ -12,7 +12,8 @@
 //!   status;
 //! * on the left the Hierarchy (the open file's entities by name; a click selects, the marks
 //!   fold) over the Project panel (the `.bsn` files of the project's folders, by folder; a click
-//!   opens one - a scene or a prefab as it is, a material on a sphere);
+//!   opens one - a scene or a prefab as it is, a material on a sphere; a shader is shown as
+//!   text in the Inspector);
 //! * on the right the Inspector: the selected entity's Transform and components with their
 //!   fields, read by reflection, and those the editor does not know as the file spells them;
 //! * the viewport between: a click selects what is under the cursor, outlined (`select`); the
@@ -31,6 +32,7 @@ mod open;
 mod restart;
 mod run;
 mod select;
+mod source;
 mod ui;
 
 use bevy::prelude::*;
@@ -63,6 +65,7 @@ impl Plugin for EditorPlugin {
         open::plugin(app);
         material::plugin(app);
         select::plugin(app);
+        source::plugin(app, self.args.source.clone());
         restart::plugin(app);
     }
 }

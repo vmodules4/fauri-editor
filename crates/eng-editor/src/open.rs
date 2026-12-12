@@ -9,7 +9,7 @@ use bevy::window::PrimaryWindow;
 use eng_input_core::{Handedness, ViewerHand};
 use eng_scene::{SceneCamera, SceneFile, SceneInstance, SceneSpawned};
 
-use crate::{Act, EditorToggles, Viewpoint, files::{ViewerFiles, step}, ui::OverView};
+use crate::{Act, EditorToggles, Viewpoint, files::{Entry, ViewerFiles, is_shader, step}, ui::OverView};
 
 pub(crate) const STUDIO_LIGHT: &str = "Studio light";
 
@@ -59,8 +59,13 @@ fn spawn_helpers(mut commands: Commands) {
 fn choose(mut acts: MessageReader<Act>, files: Res<ViewerFiles>, mut opened: ResMut<Opened>) {
     for act in acts.read() {
         let next = match act {
+            // A shader is shown as text (`source`); the view keeps what it has.
+            Act::Open(path) if is_shader(path) => None,
             Act::Open(path) => Some(path.clone()),
-            Act::Step(forward) => step(&files.entries, opened.path.as_deref(), *forward),
+            Act::Step(forward) => {
+                let shown: Vec<Entry> = files.entries.iter().filter(|entry| !is_shader(&entry.path)).cloned().collect();
+                step(&shown, opened.path.as_deref(), *forward)
+            }
             _ => None,
         };
         if next.is_some() && next != opened.path {

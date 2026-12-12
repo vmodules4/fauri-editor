@@ -23,6 +23,8 @@ const DEPTH: usize = 2;
 pub(crate) struct Inspected {
     pub title: String,
     pub sections: Vec<Section>,
+    /// A file's text, line by line (a shader picked in the Project panel).
+    pub code: Vec<String>,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -63,7 +65,7 @@ pub(crate) fn inspect(world: &World, entity: Entity) -> Option<Inspected> {
     for component in entity_ref.get::<UnknownComponents>().map(|unknown| unknown.0.as_slice()).unwrap_or_default() {
         sections.push(Section { title: short(&component.type_path).to_owned(), unknown: true, fields: component.fields.clone() });
     }
-    Some(Inspected { title, sections })
+    Some(Inspected { title, sections, code: Vec::new() })
 }
 
 fn triple(value: Vec3) -> String {

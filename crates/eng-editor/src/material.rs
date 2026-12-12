@@ -11,7 +11,7 @@ use std::path::Path;
 use bevy::prelude::*;
 use eng_scene::{SceneSpawned, UnknownComponents};
 
-use crate::{Act, open::Opened};
+use crate::{Act, open::Opened, source::Source};
 
 const HEADER: &str = "// jackdaw asset ";
 
@@ -40,6 +40,7 @@ pub(crate) fn plugin(app: &mut App) {
 
 /// The preview's entity gets the sphere and the selection (the Inspector then shows the
 /// material's fields), each time it is spawned.
+#[allow(clippy::too_many_arguments)]
 fn dress(
     mut commands: Commands,
     mut opened: ResMut<Opened>,
@@ -47,6 +48,7 @@ fn dress(
     unknown: Query<&UnknownComponents>,
     mut meshes: ResMut<Assets<Mesh>>,
     mut sphere: Local<Option<Handle<Mesh>>>,
+    source: Res<Source>,
     mut acts: MessageWriter<Act>,
 ) {
     let (Some(kind), Some(root)) = (opened.material.clone(), opened.root) else { return };
@@ -60,7 +62,10 @@ fn dress(
     });
     for &entity in &spawn.roots {
         commands.entity(entity).insert(Mesh3d(mesh.clone()));
-        acts.write(Act::Select(Some(entity)));
+        // A shader being read keeps the Inspector.
+        if source.path.is_none() {
+            acts.write(Act::Select(Some(entity)));
+        }
         if unknown.get(entity).is_ok_and(|unknown| !unknown.0.is_empty()) {
             opened.error = Some(format!("this editor does not know the material type {kind} (open the project with its own editor)"));
         }

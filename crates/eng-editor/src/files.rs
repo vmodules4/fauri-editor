@@ -1,4 +1,5 @@
-//! The Project panel's files: the `.bsn` files under the viewer's folders of the assets folder
+//! The Project panel's files: the `.bsn` files (scenes, prefabs, materials) and the shaders
+//! (`.wgsl`) under the viewer's folders of the assets folder
 //! (subfolders too), as asset paths, and the rows the panel shows of them: a row per folder,
 //! which folds, and its files under it.
 
@@ -47,7 +48,12 @@ fn fold(mut acts: MessageReader<Act>, mut files: ResMut<ViewerFiles>) {
     }
 }
 
-/// A scene or prefab file.
+/// A shader file: shown as text, not opened in the view.
+pub fn is_shader(path: &str) -> bool {
+    path.ends_with(".wgsl")
+}
+
+/// A listed file.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Entry {
     /// Its asset path (`prefabs/manual.bsn`).
@@ -56,7 +62,7 @@ pub struct Entry {
     pub folder: String,
 }
 
-/// Every `.bsn` file under `folders` of `asset_dir`: the folders in their order, in each its
+/// Every `.bsn` and `.wgsl` file under `folders` of `asset_dir`: the folders in their order, in each its
 /// subfolders by name, the files by name.
 pub fn scan(asset_dir: &Path, folders: &[String]) -> Vec<Entry> {
     let mut found = Vec::new();
@@ -76,7 +82,7 @@ fn walk(dir: &Path, folder: &str, found: &mut Vec<Entry>) {
         let path = item.path();
         if path.is_dir() {
             walk(&path, &format!("{folder}/{name}"), found);
-        } else if name.ends_with(".bsn") {
+        } else if name.ends_with(".bsn") || is_shader(&name) {
             found.push(Entry { path: format!("{folder}/{name}"), folder: folder.to_owned() });
         }
     }
@@ -86,7 +92,7 @@ fn walk(dir: &Path, folder: &str, found: &mut Vec<Entry>) {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Row {
     Folder { folder: String, open: bool, files: usize },
-    /// `name`: the file's name without its folder and extension.
+    /// `name`: the file's name without its folder and `.bsn`.
     File { path: String, name: String },
 }
 
@@ -135,14 +141,14 @@ mod tests {
     fn scan_finds_bsn_files_in_subfolders_too() {
         let dir = std::env::temp_dir().join(format!("eng-scene-viewer-scan-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
-        for file in ["scenes/b.bsn", "scenes/a.bsn", "prefabs/case/lid.bsn", "prefabs/x.bsn", "prefabs/notes.txt", "materials/m.bsn"] {
+        for file in ["scenes/b.bsn", "scenes/a.bsn", "prefabs/case/lid.bsn", "prefabs/x.bsn", "prefabs/notes.txt", "materials/m.bsn", "shaders/fog.wgsl"] {
             let path = dir.join(file);
             std::fs::create_dir_all(path.parent().unwrap()).unwrap();
             std::fs::write(path, "").unwrap();
         }
-        let found = scan(&dir, &["scenes".into(), "prefabs".into()]);
+        let found = scan(&dir, &["scenes".into(), "prefabs".into(), "shaders".into()]);
         let paths: Vec<&str> = found.iter().map(|entry| entry.path.as_str()).collect();
-        assert_eq!(paths, ["scenes/a.bsn", "scenes/b.bsn", "prefabs/x.bsn", "prefabs/case/lid.bsn"]);
+        assert_eq!(paths, ["scenes/a.bsn", "scenes/b.bsn", "prefabs/x.bsn", "prefabs/case/lid.bsn", "shaders/fog.wgsl"]);
         assert_eq!(found[3].folder, "prefabs/case");
         std::fs::remove_dir_all(&dir).unwrap();
     }

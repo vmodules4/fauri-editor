@@ -7,6 +7,9 @@
 //! `--shot <seconds>:<file.png>` (testing): the window off the screen, a screenshot at that time,
 //! then the hub quits.
 
+// A built editor is started by a double click: no console window beside it.
+#![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
+
 mod projects;
 
 use std::path::PathBuf;
