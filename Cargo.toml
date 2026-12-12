@@ -23,6 +23,7 @@ eng-input-desktop = { path = "../engine/crates/eng-input-desktop" }
 eng-shell-desktop = { path = "../engine/crates/eng-shell-desktop" }
 eng-graphics-core = { path = "../engine/crates/eng-graphics-core" }
 eng-graphics-edges = { path = "../engine/crates/eng-graphics-edges" }
+eng-material = { path = "../engine/crates/eng-material" }
 
 serde = { version = "1", features = ["derive"] }
 ron = "0.12"

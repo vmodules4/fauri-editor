@@ -15,5 +15,6 @@ eng-input-desktop = { workspace = true }
 eng-shell-desktop = { workspace = true }
 eng-graphics-core = { workspace = true }
 eng-graphics-edges = { workspace = true }
+eng-material = { workspace = true }
 serde = { workspace = true }
 ron = { workspace = true }

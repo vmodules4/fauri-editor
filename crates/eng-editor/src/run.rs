@@ -60,6 +60,10 @@ pub fn run(extend: impl FnOnce(&mut App)) -> AppExit {
         if !app.is_plugin_added::<eng_graphics_edges::EdgesPlugin>() {
             app.add_plugins(eng_graphics_edges::EdgesPlugin);
         }
+        // Materials that are a shader file and data need no game code.
+        if !app.is_plugin_added::<eng_material::ShaderMaterialPlugin>() {
+            app.add_plugins(eng_material::ShaderMaterialPlugin);
+        }
         app.init_state::<EditorScreen>().add_plugins((DesktopInputPlugin, EditorPlugin { project, dir, asset_dir, args, native }));
     })
 }

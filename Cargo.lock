@@ -2326,6 +2326,7 @@ dependencies = [
  "eng-graphics-edges",
  "eng-input-core",
  "eng-input-desktop",
+ "eng-material",
  "eng-scene",
  "eng-shell-desktop",
  "ron",
@@ -2402,6 +2403,15 @@ version = "0.1.0"
 dependencies = [
  "bevy",
  "eng-input-core",
+]
+
+[[package]]
+name = "eng-material"
+version = "0.1.0"
+dependencies = [
+ "bevy",
+ "eng-graphics-native",
+ "eng-scene",
 ]
 
 [[package]]
