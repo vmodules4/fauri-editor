@@ -11,6 +11,9 @@
 //!     // components and materials (it calls `eng_editor::run`); without it the engine's editor
 //!     // opens the project and shows the game's components as the files spell them.
 //!     editor: Some("my-game-editor"),
+//!     // The scene's depth for materials that read it (exact ground fog); off when it costs the
+//!     // frame too much. The game passes the same to `eng_graphics_core::SceneLightPlugin`.
+//!     scene_depth: true,
 //! )
 //! ```
 
@@ -30,6 +33,12 @@ pub struct Project {
     pub folders: Vec<String>,
     #[serde(default)]
     pub editor: Option<String>,
+    #[serde(default = "default_scene_depth")]
+    pub scene_depth: bool,
+}
+
+fn default_scene_depth() -> bool {
+    true
 }
 
 fn default_assets() -> String {
@@ -98,7 +107,7 @@ mod tests {
     #[test]
     fn a_project_file_reads_with_defaults() {
         let project = Project::parse(r#"(name: "Game", editor: Some("game-editor"))"#).unwrap();
-        assert_eq!(project, Project { name: "Game".into(), assets: "assets".into(), folders: vec!["scenes".into(), "prefabs".into(), "materials".into()], editor: Some("game-editor".into()) });
+        assert_eq!(project, Project { name: "Game".into(), assets: "assets".into(), folders: vec!["scenes".into(), "prefabs".into(), "materials".into()], editor: Some("game-editor".into()), scene_depth: true });
         assert!(Project::parse("(assets: \"x\")").is_err());
     }
 
