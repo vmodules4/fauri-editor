@@ -55,7 +55,7 @@ bevy = { version = "0.19.1", default-features = false, features = [
 
 # Fast-ish debug builds: optimise dependencies, keep our own crates quick to compile.
 [profile.dev]
-# Line numbers for backtraces only (see the repository root's Cargo.toml).
+# Line numbers for backtraces only (see ../engine/Cargo.toml).
 debug = "line-tables-only"
 opt-level = 1
 

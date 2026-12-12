@@ -23,7 +23,7 @@ editor/
 | крейты игры | движок и, если нужно, `eng-editor-api` |
 | пакет «редактор игры» | игра, `eng-editor-api`, `eng-editor` (вызывает `eng_editor::run`) |
 
-Сборка из `editor/` идёт в общий `target/` репозитория (`.cargo/config.toml`). Версия Bevy должна
+Сборка идёт в общий `target/` репозитория (корневой `.cargo/config.toml`). Версия Bevy должна
 совпадать с версией движка: её задаёт `engine/Cargo.toml`.
 
 ## Хаб и редактор
