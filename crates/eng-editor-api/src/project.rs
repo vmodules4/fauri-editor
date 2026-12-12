@@ -6,7 +6,7 @@
 //!     // The assets folder, relative to the project folder.
 //!     assets: "assets",
 //!     // Its folders the Project panel lists.
-//!     folders: ["scenes", "prefabs"],
+//!     folders: ["scenes", "prefabs", "materials"],
 //!     // A package of the project's Cargo workspace that is the editor with the game's own
 //!     // components and materials (it calls `eng_editor::run`); without it the engine's editor
 //!     // opens the project and shows the game's components as the files spell them.
@@ -37,7 +37,7 @@ fn default_assets() -> String {
 }
 
 fn default_folders() -> Vec<String> {
-    vec!["scenes".into(), "prefabs".into()]
+    vec!["scenes".into(), "prefabs".into(), "materials".into()]
 }
 
 impl Project {
@@ -98,7 +98,7 @@ mod tests {
     #[test]
     fn a_project_file_reads_with_defaults() {
         let project = Project::parse(r#"(name: "Game", editor: Some("game-editor"))"#).unwrap();
-        assert_eq!(project, Project { name: "Game".into(), assets: "assets".into(), folders: vec!["scenes".into(), "prefabs".into()], editor: Some("game-editor".into()) });
+        assert_eq!(project, Project { name: "Game".into(), assets: "assets".into(), folders: vec!["scenes".into(), "prefabs".into(), "materials".into()], editor: Some("game-editor".into()) });
         assert!(Project::parse("(assets: \"x\")").is_err());
     }
 

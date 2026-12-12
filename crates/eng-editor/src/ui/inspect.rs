@@ -1,10 +1,11 @@
 //! What the Inspector shows of an entity, read from the world: its name, its Transform (position,
 //! rotation in degrees, scale), each component with its fields by reflection, a component
 //! without reflection by name only, and the components the editor does not know as the scene
-//! file spells them. The engine's own bookkeeping (global transforms, computed visibility,
+//! file spells them. A material the entity draws with follows its component: the asset's fields.
+//! The engine's own bookkeeping (global transforms, computed visibility,
 //! hierarchy links, the outline the editor draws) is left out.
 
-use bevy::asset::ReflectHandle;
+use bevy::asset::{ReflectAsset, ReflectHandle, UntypedHandle};
 use bevy::ecs::reflect::{AppTypeRegistry, ReflectComponent};
 use bevy::prelude::*;
 use bevy::reflect::{PartialReflect, ReflectRef, TypeRegistry};
@@ -54,8 +55,10 @@ pub(crate) fn inspect(world: &World, entity: Entity) -> Option<Inspected> {
             continue;
         }
         let value = registration.and_then(|registration| registration.data::<ReflectComponent>()).and_then(|component| component.reflect(entity_ref));
+        let material = value.filter(|_| name.starts_with("MeshMaterial3d<")).and_then(|value| asset_section(world, value.as_partial_reflect(), &registry));
         let fields = value.map_or_else(|| vec![(String::new(), "(no reflection)".into())], |value| fields(value.as_partial_reflect(), &registry));
         sections.push(Section { title: name, unknown: false, fields });
+        sections.extend(material);
     }
     for component in entity_ref.get::<UnknownComponents>().map(|unknown| unknown.0.as_slice()).unwrap_or_default() {
         sections.push(Section { title: short(&component.type_path).to_owned(), unknown: true, fields: component.fields.clone() });
@@ -120,7 +123,23 @@ fn text(value: &dyn PartialReflect, registry: &TypeRegistry, depth: usize) -> St
 
 /// An asset handle as the asset's path (or `(made in code)`).
 fn handle_path(value: &dyn PartialReflect, registry: &TypeRegistry) -> Option<String> {
+    Some(handle(value, registry)?.path().map_or_else(|| "(made in code)".to_owned(), ToString::to_string))
+}
+
+fn handle(value: &dyn PartialReflect, registry: &TypeRegistry) -> Option<UntypedHandle> {
     let reflected = value.try_as_reflect()?;
-    let handle = registry.get_type_data::<ReflectHandle>(reflected.reflect_type_info().type_id())?.downcast_handle_untyped(reflected.as_any())?;
-    Some(handle.path().map_or_else(|| "(made in code)".to_owned(), ToString::to_string))
+    registry.get_type_data::<ReflectHandle>(reflected.reflect_type_info().type_id())?.downcast_handle_untyped(reflected.as_any())
+}
+
+/// The asset a component holds (`MeshMaterial3d(handle)`), as a section of its fields; nothing
+/// while it is loading or when its type has no reflection.
+fn asset_section(world: &World, component: &dyn PartialReflect, registry: &TypeRegistry) -> Option<Section> {
+    let held = match component.reflect_ref() {
+        ReflectRef::TupleStruct(data) if data.field_len() == 1 => handle(data.field(0)?, registry)?,
+        _ => handle(component, registry)?,
+    };
+    let registration = registry.get(held.type_id())?;
+    let asset = registration.data::<ReflectAsset>()?.get(world, held.id())?;
+    let title = format!("Material: {}", registration.type_info().type_path_table().short_path());
+    Some(Section { title, unknown: false, fields: fields(asset.as_partial_reflect(), registry) })
 }

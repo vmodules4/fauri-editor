@@ -12,7 +12,7 @@
 //!   status;
 //! * on the left the Hierarchy (the open file's entities by name; a click selects, the marks
 //!   fold) over the Project panel (the `.bsn` files of the project's folders, by folder; a click
-//!   opens one);
+//!   opens one - a scene or a prefab as it is, a material on a sphere);
 //! * on the right the Inspector: the selected entity's Transform and components with their
 //!   fields, read by reflection, and those the editor does not know as the file spells them;
 //! * the viewport between: a click selects what is under the cursor, outlined (`select`); the
@@ -26,6 +26,7 @@ mod args;
 pub mod files;
 mod fly;
 mod keys;
+mod material;
 mod open;
 mod restart;
 mod run;
@@ -60,6 +61,7 @@ impl Plugin for EditorPlugin {
         keys::plugin(app);
         fly::plugin(app);
         open::plugin(app);
+        material::plugin(app);
         select::plugin(app);
         restart::plugin(app);
     }

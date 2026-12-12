@@ -1,4 +1,4 @@
-//! The open file: one [`SceneInstance`] (`eng-scene` spawns it again when the file or one of its
+//! The open file (a scene, a prefab, or a material on a sphere - `material`): one [`SceneInstance`] (`eng-scene` spawns it again when the file or one of its
 //! prefabs changes), what came of loading it, the studio light for files that bring no light of
 //! their own, and the mouse as the pointing hand.
 
@@ -26,11 +26,13 @@ pub(crate) struct Opened {
     /// Frame the camera on it once it has bounds (opened, not reloaded).
     pub frame_pending: bool,
     pub error: Option<String>,
+    /// The open file is a material file of this type.
+    pub material: Option<String>,
 }
 
 impl Opened {
     pub(crate) fn new(path: Option<String>) -> Self {
-        Self { path, shown: None, root: None, handle: None, spawns: 0, frame_pending: false, error: None }
+        Self { path, shown: None, root: None, handle: None, spawns: 0, frame_pending: false, error: None, material: None }
     }
 }
 
@@ -68,7 +70,8 @@ fn choose(mut acts: MessageReader<Act>, files: Res<ViewerFiles>, mut opened: Res
 }
 
 /// A newly asked-for file replaces the open one.
-fn show(mut commands: Commands, server: Res<AssetServer>, mut opened: ResMut<Opened>, mut windows: Query<&mut Window, With<PrimaryWindow>>, mut title: Local<Option<String>>) {
+#[allow(clippy::too_many_arguments)]
+fn show(mut commands: Commands, server: Res<AssetServer>, files: Res<ViewerFiles>, mut scenes: ResMut<Assets<SceneFile>>, mut opened: ResMut<Opened>, mut windows: Query<&mut Window, With<PrimaryWindow>>, mut title: Local<Option<String>>) {
     if opened.path == opened.shown {
         return;
     }
@@ -77,7 +80,11 @@ fn show(mut commands: Commands, server: Res<AssetServer>, mut opened: ResMut<Ope
     }
     let path = opened.path.clone();
     opened.shown = path.clone();
-    opened.handle = path.as_ref().map(|path| server.load(path.clone()));
+    opened.material = path.as_ref().and_then(|path| crate::material::type_of(&files.dir, path));
+    opened.handle = path.as_ref().map(|path| match &opened.material {
+        Some(kind) => scenes.add(SceneFile::from_text(crate::material::preview(path, kind))),
+        None => server.load(path.clone()),
+    });
     opened.root = opened.handle.clone().map(|handle| commands.spawn((Name::new("Editor: open file"), SceneInstance(handle))).id());
     (opened.spawns, opened.error) = (0, None);
     opened.frame_pending = true;
@@ -91,7 +98,7 @@ type AnyLight = Or<(With<PointLight>, With<SpotLight>, With<DirectionalLight>)>;
 
 /// Counts the spawns, reports a file that did not load, and on the first spawn turns the studio
 /// light on for a file without lights of its own.
-fn watch(
+pub(crate) fn watch(
     server: Res<AssetServer>,
     mut opened: ResMut<Opened>,
     spawned: Query<Ref<SceneSpawned>>,

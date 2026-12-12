@@ -41,7 +41,8 @@ fn build(mut commands: Commands, shown: Res<Shown>, slots: Query<(Entity, &Slot)
             panel.spawn((header, BackgroundColor(HEADER))).with_child(label(title, 13.0, if section.unknown { DIM } else { TEXT }));
             for (name, value) in &section.fields {
                 panel.spawn(Node { padding: UiRect::left(Val::Px(8.0)), column_gap: Val::Px(6.0), ..default() }).with_children(|line| {
-                    line.spawn((label(name.clone(), 12.0, DIM), Node { width: Val::Px(110.0), flex_shrink: 0.0, ..default() }));
+                    // A long name is cut at the column's edge, not drawn over the value.
+                    line.spawn(Node { width: Val::Px(150.0), flex_shrink: 0.0, overflow: Overflow::clip(), ..default() }).with_child((label(name.clone(), 12.0, DIM), bevy::text::TextLayout { linebreak: bevy::text::LineBreak::NoWrap, ..default() }));
                     line.spawn((label(value.clone(), 12.0, TEXT), Node { flex_grow: 1.0, flex_shrink: 1.0, min_width: Val::Px(0.0), ..default() }));
                 });
             }
