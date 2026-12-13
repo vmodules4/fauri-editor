@@ -1,20 +1,23 @@
-# The open .blend -> the .glb the converter reads, and Skein's component types beside it
-# (types.json). Skein's components go to the BEVY_skein extension; custom properties
-# (`bsn:<type path>`, `bsn_material`) to glTF extras.
+# The open .blend -> the .glb the converter reads. Skein's components go to the BEVY_skein
+# extension; custom properties (`bsn:<type path>`, `bsn_material`) to glTF extras. The types are
+# the game's registry.json (`registry`): a component it no longer holds stops the export.
 
 import os
 
 import bpy
 
-from . import instances
+from . import instances, registry
 
 
 def export(out, game):
-    """Writes `out` and types.json beside it (`game`: the folder of import.ron); an error text,
-    or None."""
-    text = bpy.data.texts.get("skein-registry.json")
-    if text is None or text.as_string().strip() in ("", "{}"):
-        return "No component types in this file: open the game's editor and press Fetch Type Registry (Skein)."
+    """Writes `out` (`game`: the folder of import.ron); an error text, or None."""
+    error = registry.sync(game)
+    if error:
+        return error
+    lost = registry.stale()
+    if lost:
+        more = [f"... and {len(lost) - 8} more"] if len(lost) > 8 else []
+        return "\n".join(["The game's types changed (renamed or removed in the code); fix these components:"] + lost[:8] + more)
     instances.mark_lights()
     error = instances.mark(game)
     if error:
@@ -36,6 +39,4 @@ def export(out, game):
         export_skins=False,
         export_morph=False,
     )
-    with open(os.path.join(os.path.dirname(out), "types.json"), "w", encoding="utf-8") as file:
-        file.write(text.as_string())
     return None

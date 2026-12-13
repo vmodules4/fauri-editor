@@ -2,7 +2,8 @@
 //! folder's), `--open <asset path>`, `--camera <x>,<y>,<z>,<yaw>,<pitch>`
 //! (degrees), `--view <n>` (the file's viewpoint n, from 1, instead of framing it) and
 //! `--switch <label>` (that switch on; repeatable), `--select <name>/<name>/...` (the entity
-//! at that path of names selected). Switching the renderer starts the editor again
+//! at that path of names selected), `--registry` (write the project's type registry file and
+//! leave). Switching the renderer starts the editor again
 //! with them, so it opens the same file at the same place with the same switches. With the
 //! shell's `--screenshot`, they make pictures of a file from its viewpoints without a person.
 
@@ -26,6 +27,8 @@ pub struct EditorArgs {
     pub source: Option<String>,
     /// Build the editor again as soon as it starts (as F5), then start again without this.
     pub rebuild: bool,
+    /// Write the project's type registry file (`registry.json`) and leave.
+    pub registry: bool,
 }
 
 impl EditorArgs {
@@ -43,6 +46,7 @@ impl EditorArgs {
                 "--switch" => parsed.switches.push(value()?),
                 "--select" => parsed.select = Some(value()?),
                 "--rebuild" => parsed.rebuild = true,
+                "--registry" => parsed.registry = true,
                 "--source" => parsed.source = Some(value()?.replace('\\', "/")),
                 _ => return Err(format!("unknown argument {flag}")),
             }
@@ -57,7 +61,7 @@ impl EditorArgs {
         let mut args = args.into_iter();
         while let Some(arg) = args.next() {
             match arg.as_str() {
-                "--native" | "--rebuild" => {}
+                "--native" | "--rebuild" | "--registry" => {}
                 "--open" | "--camera" | "--view" | "--switch" | "--select" | "--source" => {
                     args.next();
                 }

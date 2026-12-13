@@ -1,16 +1,17 @@
-# A .blend -> the .glb the converter (engine/tools/asset-import, `blender` section) reads, and
-# the component types Skein used beside it, without the window (the Engine Export add-on does
+# A .blend -> the .glb the converter (engine/tools/asset-import, `blender` section) reads,
+# without the window (the Engine Export add-on does
 # the same on save):
 #
 #   blender --background <file.blend> --python editor/blender/export_glb.py -- <out.glb>
 #
-# writes <out.glb> and <out folder>/types.json (the registry stored in the .blend).
+# writes <out.glb>; the component types are the game's registry.json.
 
 import os
 import sys
 
 import bpy
 
+sys.dont_write_bytecode = True  # no __pycache__ among the sources
 sys.path.insert(0, os.path.dirname(__file__))
 from engine_export import project  # noqa: E402
 from engine_export.export import export  # noqa: E402

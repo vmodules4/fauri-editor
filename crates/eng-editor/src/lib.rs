@@ -75,7 +75,7 @@ impl Plugin for EditorPlugin {
         source::plugin(app, self.args.source.clone());
         restart::plugin(app);
         rebuild::plugin(app, &self.project, &self.dir, self.args.rebuild);
-        remote::plugin(app, self.asset_dir.clone());
+        remote::plugin(app, self.dir.clone(), self.asset_dir.clone(), self.args.registry);
     }
 }
 

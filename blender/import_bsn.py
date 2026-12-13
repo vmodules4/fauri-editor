@@ -2,7 +2,7 @@
 #
 #   blender --background --python editor/blender/import_bsn.py -- <assets dir> <file.bsn> <out.blend>
 #
-# The project's editor must be open (Skein reads the component types from it, port 15702).
+# The component types are the game's registry.json (the .blend must be in the game's folder).
 #
 # * each entity -> an object (an empty without a mesh), Bevy's Y-up turned into Blender's Z-up;
 # * Mesh3d -> the mesh of its .glb; a child "<name> [i]" with the i-th submesh is joined back
@@ -22,13 +22,14 @@ import sys
 
 import bpy
 
+sys.dont_write_bytecode = True  # no __pycache__ among the sources
 sys.path.insert(0, os.path.dirname(__file__))
 import bsn  # noqa: E402
 from bsn_emit import emit  # noqa: E402
 import lights  # noqa: E402
 import prefabs  # noqa: E402
 from transforms import place  # noqa: E402
-from engine_export import project  # noqa: E402
+from engine_export import project, registry  # noqa: E402
 import principled  # noqa: E402
 import skein_values  # noqa: E402
 
@@ -46,12 +47,14 @@ MESH = "bevy_mesh::components::Mesh3d"
 def main():
     assets, source, out = sys.argv[sys.argv.index("--") + 1:][:3]
     assets = os.path.abspath(assets)
-    print("FETCH", bpy.ops.wm.fetch_type_registry())
+    place = project.find(os.path.abspath(out))
+    error = registry.sync(place.game) if place else "the .blend is in no game folder (no import.ron above it)"
+    if error:
+        raise SystemExit(error)
     for obj in list(bpy.data.objects):
         bpy.data.objects.remove(obj)
     with open(os.path.join(assets, source), encoding="utf-8") as file:
         roots = bsn.parse(file.read())
-    place = project.find(os.path.abspath(out))
     builder = Builder(assets, prefabs.collection_for(roots, source), place.game if place else None)
     for root in roots:
         builder.node(root, None)

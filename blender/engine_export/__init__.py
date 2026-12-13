@@ -2,14 +2,15 @@
 # art/export/<name>.glb and runs the engine's converter on that file (asset-import --blender
 # ... --only), so the open editor shows the change; with "Push to Quest" on, the game's
 # push-quest.ps1 then sends the changed files to the headset (`devassets`). Errors show in a popup and in the sidebar
-# panel (3D view, N, tab Engine); the panel also exports by hand.
+# panel (3D view, N, tab Engine); the panel also exports by hand. The component types are the
+# game's registry.json, loaded into Skein when a file opens and before each export (`registry`).
 
 import os
 import subprocess
 
 import bpy
 
-from . import project
+from . import project, registry
 from .export import export
 
 state = {"busy": False, "ok": None, "lines": [], "process": None, "place": None, "queue": []}
@@ -152,6 +153,14 @@ def on_save(_filepath):
         bpy.app.timers.register(lambda: (start(), None)[1], first_interval=0.01)
 
 
+@bpy.app.handlers.persistent
+def on_load(_filepath):
+    """A game's file opens with the game's types of now."""
+    place = project.find(bpy.data.filepath)
+    if place is not None and hasattr(bpy.context.window_manager, "skein"):
+        registry.sync(place.game)
+
+
 class ENGINE_OT_export(bpy.types.Operator):
     """Export this file and convert it for the engine now"""
     bl_idname = "wm.engine_export"
@@ -195,10 +204,13 @@ def register():
     for cls in classes:
         bpy.utils.register_class(cls)
     bpy.app.handlers.save_post.append(on_save)
+    bpy.app.handlers.load_post.append(on_load)
 
 
 def unregister():
     if on_save in bpy.app.handlers.save_post:
         bpy.app.handlers.save_post.remove(on_save)
+    if on_load in bpy.app.handlers.load_post:
+        bpy.app.handlers.load_post.remove(on_load)
     for cls in reversed(classes):
         bpy.utils.unregister_class(cls)
