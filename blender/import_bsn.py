@@ -25,6 +25,9 @@ sys.path.insert(0, os.path.dirname(__file__))
 import bsn  # noqa: E402
 from bsn_emit import emit  # noqa: E402
 import lights  # noqa: E402
+import prefabs  # noqa: E402
+from transforms import place  # noqa: E402
+from engine_export import project  # noqa: E402
 import principled  # noqa: E402
 import skein_values  # noqa: E402
 
@@ -45,9 +48,10 @@ def main():
     print("FETCH", bpy.ops.wm.fetch_type_registry())
     for obj in list(bpy.data.objects):
         bpy.data.objects.remove(obj)
-    builder = Builder(assets)
     with open(os.path.join(assets, source), encoding="utf-8") as file:
         roots = bsn.parse(file.read())
+    place = project.find(os.path.abspath(out))
+    builder = Builder(assets, prefabs.collection_for(roots, source), place.game if place else None)
     for root in roots:
         builder.node(root, None)
     for line in builder.report:
@@ -57,18 +61,29 @@ def main():
 
 
 class Builder:
-    def __init__(self, assets):
+    def __init__(self, assets, collection, game):
         self.assets = assets
+        self.collection = collection
         self.materials = {}
         self.meshes = {}
         self.report = []
+        self.instances = prefabs.Instances(game, self.report)
 
     def node(self, node, parent):
         name = node["name"] or "Entity"
         patches = node["patches"]
+        if find(patches, prefabs.ISA) is not None:
+            obj = self.instances.make(node, name)
+            if obj is not None:
+                self.collection.objects.link(obj)
+                obj.parent = parent
+                self.components(obj, patches, name)
+                return obj
         parts = [(patches, name)] if find(patches, MESH) is not None else []
         children = []
-        for child in node["children"]:
+        # Under an instance kept as text: the places of inherited entities, not entities.
+        own = [c for c in node["children"] if not (find(patches, prefabs.ISA) is not None and prefabs.skeleton(c))]
+        for child in own:
             if parts and is_submesh(name, child):
                 parts.append((child["patches"], child["name"]))
             else:
@@ -76,7 +91,7 @@ class Builder:
         light = lights.light(patches, name)
         data = self.mesh([find(p, MESH) for p, _ in parts]) if parts else light
         obj = bpy.data.objects.new(name, data)
-        bpy.context.scene.collection.objects.link(obj)
+        self.collection.objects.link(obj)
         if data is None:
             obj.empty_display_size = 0.05
         obj.parent = parent
@@ -85,15 +100,21 @@ class Builder:
             self.paint(obj, [self.material(p, n) for p, n in parts])
         if parts and light is not None:
             self.report.append(f"{name}: a light on a mesh left out")
+        self.components(obj, patches, name)
+        for child in children:
+            self.node(child, obj)
+        return obj
+
+    def components(self, obj, patches, name):
+        """The components that are no transform, mesh, material or light: Skein's, or text."""
         for patch in patches:
             if patch["path"] in OWN or patch["path"].startswith(MATERIAL) or patch["path"] in lights.LIGHTS:
+                continue
+            if patch["path"] == prefabs.ISA and obj.instance_type == "COLLECTION":
                 continue
             if not skein_values.insert(obj, patch):
                 obj["bsn:" + patch["path"]] = emit(patch)
                 self.report.append(f"{name}: {patch['path']} kept as text")
-        for child in children:
-            self.node(child, obj)
-        return obj
 
     def mesh(self, values):
         """The mesh of these .glb parts (one per submesh), made once and shared."""
@@ -170,30 +191,6 @@ def find(patches, path):
         if patch["path"] == path:
             return patch["value"] if patch["value"] is not None else {}
     return None
-
-
-def place(obj, value, light=False):
-    """A Bevy transform (Y up) as the object's local transform (Z up), the way Blender's glTF
-    importer turns nodes: (x, y, z) -> (x, -z, y). A light shines down its -Z in Bevy and in
-    Blender alike, so it gets the turn the importer gives lights (+90 degrees about X)."""
-    fields = (value or {}).get("fields", {})
-    t = vec(fields.get("translation"), "xyz", 0.0)
-    r = vec(fields.get("rotation"), "xyzw", None) or [0.0, 0.0, 0.0, 1.0]
-    s = vec(fields.get("scale"), "xyz", 1.0)
-    obj.location = (t[0], -t[2], t[1])
-    obj.rotation_mode = "QUATERNION"
-    obj.rotation_quaternion = (r[3], r[0], -r[2], r[1])
-    obj.scale = (s[0], s[2], s[1])
-    if light:
-        from mathutils import Quaternion
-        obj.rotation_quaternion = obj.rotation_quaternion @ Quaternion((1.0, 0.0, 0.0), 1.5707963267948966)
-
-
-def vec(value, axes, default):
-    if value is None:
-        return [default] * len(axes) if default is not None else None
-    fields = value["fields"]
-    return [float(fields.get(axis, 1.0 if axis == "w" else 0.0)) for axis in axes]
 
 
 main()

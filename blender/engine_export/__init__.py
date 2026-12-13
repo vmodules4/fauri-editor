@@ -41,7 +41,7 @@ def start():
     state.update(place=place, ok=None, lines=[])
     if not place.listed:
         return fail(f"{place.source} is not in import.ron (section `blender`): the editor will not see it.")
-    error = export(place.glb)
+    error = export(place.glb, place.game)
     if error:
         return fail(error)
     exe = project.converter(place.game, bpy.path.abspath(prefs().converter))

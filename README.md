@@ -111,6 +111,7 @@ Edit → Preferences → Get Extensions → Install from Disk). Провероч
 | `import_bsn.py <assets> <файл.bsn> <out.blend>` | сцена или префаб движка → `.blend`: объекты, меши, материалы, компоненты Skein (нужен открытый редактор игры) |
 | `export_glb.py <out.glb>` (после `.blend`) | `.blend` → `.glb` (компоненты в расширении `BEVY_skein`) и `types.json` рядом |
 | `engine_export/` | аддон Engine Export: экспорт и конвертация по Ctrl+S (`install.ps1`; инструкция художника — `blender/README.md`) |
+| `prefabs.py`, `transforms.py`, `lights.py`, `principled.py` | префабы и экземпляры, положения, свет, материалы при переносе `.bsn` → `.blend` |
 | `bsn.py`, `bsn_emit.py`, `skein_values.py` | чтение и запись `.bsn`, перевод значений в Skein и Principled |
 
 Что Skein не редактирует (списки, словари), `import_bsn.py` кладёт текстом BSN в свойство

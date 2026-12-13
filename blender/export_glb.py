@@ -9,11 +9,17 @@
 import os
 import sys
 
-sys.path.insert(0, os.path.join(os.path.dirname(__file__), "engine_export"))
-from export import export  # noqa: E402
+import bpy
+
+sys.path.insert(0, os.path.dirname(__file__))
+from engine_export import project  # noqa: E402
+from engine_export.export import export  # noqa: E402
 
 out = os.path.abspath(sys.argv[sys.argv.index("--") + 1])
-error = export(out)
+place = project.find(bpy.data.filepath)
+if place is None:
+    raise SystemExit("this .blend is in no game folder (no import.ron above it)")
+error = export(out, place.game)
 if error:
     raise SystemExit(error)
 print("EXPORTED", out)

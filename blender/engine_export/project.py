@@ -67,3 +67,21 @@ def converter(game, configured):
             break
         folder = parent
     return max(found, key=os.path.getmtime) if found else None
+
+
+def jobs(game):
+    """The `blender` section of the game's import list: (source, target) pairs."""
+    with open(os.path.join(game, "import.ron"), encoding="utf-8") as file:
+        text = file.read()
+    at = text.find("blender:")
+    if at < 0:
+        return []
+    return re.findall(r'source:\s*"([^"]+)",\s*target:\s*"([^"]+)"', text[at:])
+
+
+def blend_of(game, source):
+    """The .blend whose export `source` is (art/export/<name>.glb -> art/<name>.blend)."""
+    parts = source.split("/")
+    if len(parts) < 2 or parts[-2] != "export":
+        return None
+    return os.path.normcase(os.path.abspath(os.path.join(game, *parts[:-2], os.path.splitext(parts[-1])[0] + ".blend")))

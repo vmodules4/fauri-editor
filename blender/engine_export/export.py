@@ -6,12 +6,18 @@ import os
 
 import bpy
 
+from . import instances
 
-def export(out):
-    """Writes `out` and types.json beside it; an error text, or None."""
+
+def export(out, game):
+    """Writes `out` and types.json beside it (`game`: the folder of import.ron); an error text,
+    or None."""
     text = bpy.data.texts.get("skein-registry.json")
     if text is None or text.as_string().strip() in ("", "{}"):
         return "No component types in this file: open the game's editor and press Fetch Type Registry (Skein)."
+    error = instances.mark(game)
+    if error:
+        return error
     os.makedirs(os.path.dirname(out), exist_ok=True)
     skein = bpy.context.scene.skein_extension_properties
     skein.enabled, skein.extras, skein.extensions = True, False, True
