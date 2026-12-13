@@ -5,7 +5,9 @@
 # In the folder: eng-hub.exe, eng-editor.exe (the editor on any project) and, for every project
 # whose project.ron names an editor package, that package's executable as <package>.exe - the
 # hub runs the one beside it. Projects default to every project.ron under games/. The hub still
-# looks for projects in this repository (and in the ones added by hand).
+# looks for projects in this repository (and in the ones added by hand). Also the converter
+# (asset-import.exe), which Blender's Engine Export add-on finds beside the hub, and that add-on
+# packed (engine_export.zip, installed by blender/install.ps1 or Blender's Install from Disk).
 param([string]$Out, [string[]]$Projects, [switch]$Debug)
 $ErrorActionPreference = 'Stop'
 $root = Split-Path $PSScriptRoot -Parent
@@ -47,6 +49,9 @@ Build "$PSScriptRoot\Cargo.toml" 'eng-hub'
 Build "$PSScriptRoot\Cargo.toml" 'eng-editor-app'
 Place "$target\$profile\eng-hub.exe" "$Out\eng-hub.exe"
 Place "$target\$profile\eng-editor.exe" "$Out\eng-editor.exe"
+Build "$root\engine\Cargo.toml" 'eng-asset-import'
+Place "$target\$profile\asset-import.exe" "$Out\asset-import.exe"
+& "$PSScriptRoot\blender\install.ps1" -Zip "$Out\engine_export.zip"
 
 if (-not $Projects) {
     $Projects = Get-ChildItem "$root\games" -Recurse -Depth 2 -Filter project.ron | ForEach-Object { $_.DirectoryName }

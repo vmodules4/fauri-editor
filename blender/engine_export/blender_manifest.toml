@@ -1,0 +1,14 @@
+schema_version = "1.0.0"
+
+id = "engine_export"
+version = "0.1.0"
+name = "Engine Export"
+tagline = "Save a .blend and see it in the engine's editor"
+maintainer = "Engine team"
+type = "add-on"
+blender_version_min = "5.2.0"
+license = ["SPDX:MIT"]
+
+# Runs the engine's converter (asset-import) on save.
+[permissions]
+files = "Writes the .glb export and runs the engine's converter"
