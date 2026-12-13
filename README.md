@@ -85,3 +85,16 @@ F — кадрировать выбранное. Файлы сцен, префа
 перечитывается дважды в секунду. Для снимков: `--source <путь>`.
 Для снимков без человека: `--open`, `--view <n>`, `--switch <имя>`, `--select <путь/имён>`,
 `--camera` и флаги оболочки `--screenshot`, `--exit-after`, `--background`.
+
+## Blender (Skein)
+
+Открытый редактор отдаёт список типов проекта по Bevy Remote Protocol на `127.0.0.1:15702`
+(`crates/eng-editor/src/remote.rs`): аддон Skein в Blender берёт его кнопкой Fetch Type Registry
+и показывает компоненты, которые художник вешает на объекты. Типы игры видны, только если открыт
+редактор игры (`ac-editor`), а не общий. Второй открытый редактор порт не занимает. В игру
+`bevy_remote` не попадает. Что из типов Skein умеет редактировать и в каком виде они попадают в
+`.glb` — `docs/blender-editor-plan.md`, этап 2.
+
+Нужны Blender 5.2 или новее и аддон Skein (`https://bevyskein.dev/releases/bevy_skein-0.1.16.zip`,
+Edit → Preferences → Get Extensions → Install from Disk). Проверка без окна Blender —
+`games/async-coop/tools/blender/skein_check.py`.

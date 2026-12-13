@@ -6,8 +6,9 @@ edition.workspace = true
 
 [dependencies]
 # The panels are Bevy UI (a tool's window, not a game's); the asset server watches the files;
-# a click selects by ray casting the meshes; `debug` names components without reflection.
-bevy = { workspace = true, features = ["bevy_ui", "bevy_ui_render", "bevy_text", "default_font", "file_watcher", "mesh_picking", "debug"] }
+# a click selects by ray casting the meshes; `debug` names components without reflection;
+# `bevy_remote` gives Blender (Skein) the type registry.
+bevy = { workspace = true, features = ["bevy_ui", "bevy_ui_render", "bevy_text", "default_font", "file_watcher", "mesh_picking", "debug", "bevy_remote"] }
 eng-editor-api = { workspace = true }
 eng-scene = { workspace = true }
 eng-input-core = { workspace = true }
@@ -18,3 +19,4 @@ eng-graphics-edges = { workspace = true }
 eng-material = { workspace = true }
 serde = { workspace = true }
 ron = { workspace = true }
+serde_json = "1"

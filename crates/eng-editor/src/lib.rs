@@ -31,6 +31,7 @@ mod keys;
 mod material;
 mod open;
 mod rebuild;
+mod remote;
 mod restart;
 mod run;
 mod select;
@@ -72,6 +73,7 @@ impl Plugin for EditorPlugin {
         source::plugin(app, self.args.source.clone());
         restart::plugin(app);
         rebuild::plugin(app, &self.project, &self.dir, self.args.rebuild);
+        remote::plugin(app);
     }
 }
 
