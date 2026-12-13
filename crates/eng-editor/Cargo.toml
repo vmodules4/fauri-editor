@@ -17,6 +17,7 @@ eng-shell-desktop = { workspace = true }
 eng-graphics-core = { workspace = true }
 eng-graphics-edges = { workspace = true }
 eng-material = { workspace = true }
+eng-graphics-native = { workspace = true }
 serde = { workspace = true }
 ron = { workspace = true }
 serde_json = "1"

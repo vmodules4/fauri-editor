@@ -30,6 +30,7 @@ mod fly;
 mod keys;
 mod material;
 mod open;
+mod quest;
 mod rebuild;
 mod remote;
 mod restart;
@@ -70,10 +71,11 @@ impl Plugin for EditorPlugin {
         open::plugin(app);
         material::plugin(app);
         select::plugin(app);
+        quest::plugin(app);
         source::plugin(app, self.args.source.clone());
         restart::plugin(app);
         rebuild::plugin(app, &self.project, &self.dir, self.args.rebuild);
-        remote::plugin(app);
+        remote::plugin(app, self.asset_dir.clone());
     }
 }
 

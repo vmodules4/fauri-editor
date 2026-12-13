@@ -23,6 +23,8 @@ def export(out):
         export_yup=True,
         export_cameras=False,
         export_lights=True,
+        # Watts -> candela (W / 4pi * 683): the converter's lumens are Blender's watts x 683.
+        export_import_convert_lighting_mode="SPEC",
         export_animations=False,
         export_skins=False,
         export_morph=False,

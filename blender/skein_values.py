@@ -1,8 +1,8 @@
 # Parsed BSN values (bsn.py) put into Blender: components as Skein components (only those whose
-# every field Skein can edit), StandardMaterial fields as a Principled material.
+# every field Skein can edit), ShaderMaterial fields as the shader's Skein component on a
+# material.
 
 import json
-import os
 
 import bpy
 
@@ -50,11 +50,16 @@ def is_component(types, path):
     return path in types and "Component" in types[path].get("reflectTypes", [])
 
 
-def add(obj, path):
+def add(target, path):
+    """Inserts a Skein component on an object or a material."""
     bpy.context.window_manager.selected_component = path
-    with bpy.context.temp_override(object=obj):
-        bpy.ops.object.insert_component()
-    return obj.skein_two[len(obj.skein_two) - 1]
+    if isinstance(target, bpy.types.Material):
+        with bpy.context.temp_override(material=target):
+            bpy.ops.material.insert_component()
+    else:
+        with bpy.context.temp_override(object=target):
+            bpy.ops.object.insert_component()
+    return target.skein_two[len(target.skein_two) - 1]
 
 
 def ref(entry):
@@ -100,47 +105,43 @@ def fill(types, group, value, path):
             setattr(group, key, plain(types, item, inner))
 
 
-# StandardMaterial -> Principled BSDF ----------------------------------------------------------
+# ShaderMaterial -> the shader's Skein component ------------------------------------------------
 
-def srgb_to_linear(c):
-    return c / 12.92 if c <= 0.04045 else ((c + 0.055) / 1.055) ** 2.4
-
-
-def color(value, default):
-    """A `bevy_color::color::Color` as linear RGBA."""
-    if value is None:
-        return default
-    inner = value["items"][0]["fields"]
-    rgba = [float(inner.get(k, 1.0)) for k in ("red", "green", "blue", "alpha")]
-    if value["path"].endswith("::Srgba"):
-        rgba = [srgb_to_linear(c) for c in rgba[:3]] + [rgba[3]]
-    return rgba
-
-
-def principled(material, fields, assets, report):
-    material.use_nodes = True
-    bsdf = material.node_tree.nodes["Principled BSDF"]
-    base = color(fields.get("base_color"), [1.0, 1.0, 1.0, 1.0])
-    bsdf.inputs["Base Color"].default_value = base
-    bsdf.inputs["Alpha"].default_value = base[3]
-    bsdf.inputs["Roughness"].default_value = float(fields.get("perceptual_roughness", 0.5))
-    bsdf.inputs["Metallic"].default_value = float(fields.get("metallic", 0.0))
-    texture = fields.get("base_color_texture")
-    if texture:
-        node = material.node_tree.nodes.new("ShaderNodeTexImage")
-        node.image = bpy.data.images.load(os.path.join(assets, texture), check_existing=True)
-        material.node_tree.links.new(node.outputs["Color"], bsdf.inputs["Base Color"])
-    emissive = fields.get("emissive")
-    if emissive:
-        e = [float(emissive["fields"].get(k, 0.0)) for k in ("red", "green", "blue")]
-        bsdf.inputs["Emission Color"].default_value = e + [1.0]
-        bsdf.inputs["Emission Strength"].default_value = 1.0
-    material.use_backface_culling = not fields.get("double_sided", False)
-    alpha = fields.get("alpha_mode")
-    if alpha is not None and alpha.get("path", "").endswith("::Blend"):
-        material.surface_render_method = "BLENDED"
-    for key in fields:
-        if key not in ("base_color", "base_color_texture", "perceptual_roughness", "metallic", "emissive", "double_sided", "alpha_mode", "cull_mode"):
-            report.append(f"{material.name}: {key} not carried into Blender")
-    if alpha is not None and not alpha.get("path", "").endswith(("::Blend", "::Opaque")):
-        report.append(f"{material.name}: alpha mode {alpha.get('path')} not carried into Blender")
+def shader_material(material, fields):
+    """Puts the `shader::<stem>` component the editor lists for the file's shader on `material`;
+    False when the registry has no such type (the shader is not in the project's assets)."""
+    types = registry()
+    shader = fields.get("shader", "")
+    found = next((path for path, entry in types.items() if path.startswith("shader::") and entry.get("shader") == shader), None)
+    if found is None:
+        return False
+    schema = types[found]
+    props = schema.get("properties", {})
+    params = fields.get("params", {})
+    group = getattr(add(material, found), hashed(found))
+    for key, entry in props.items():
+        inner = ref(entry)
+        if key in ("blend", "cull"):
+            value = fields.get(key, {"path": "Opaque" if key == "blend" else "Back"})["path"].rsplit("::", 1)[-1]
+        elif key == "depth_write":
+            value = fields.get(key, True)
+        elif key == "order":
+            value = float(fields.get(key, 0.0))
+        elif key.startswith("texture"):
+            value = fields.get(key, "")
+        else:
+            numbers = [float(n) for n in params.get(key, [])]
+            if types[inner]["kind"] == "Struct":
+                sub = getattr(group, key)
+                for axis, number in zip("xyzw", numbers):
+                    setattr(sub, axis, number)
+                continue
+            value = numbers[0] if numbers else 0.0
+            if types[inner].get("type") != "float":
+                value = int(value)
+        setattr(group, key, value)
+    # How it looks in Blender's viewport: its colour parameter, if it has one.
+    color = params.get("color") or params.get("tint")
+    if color and len(color) >= 3:
+        material.diffuse_color = [float(c) for c in color[:3]] + [1.0]
+    return True

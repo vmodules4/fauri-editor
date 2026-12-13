@@ -130,8 +130,12 @@ class Parser:
 
 
 def parse(text):
-    """The root nodes of a scene or prefab file."""
-    return Parser(text).nodes()
+    """The root nodes of a scene or prefab file. A scene file lists its roots in a top-level
+    `Children [...]` with no name of its own: those are the roots."""
+    nodes = Parser(text).nodes()
+    if len(nodes) == 1 and nodes[0]["name"] is None and not nodes[0]["patches"]:
+        return nodes[0]["children"]
+    return nodes
 
 
 def material(text):
