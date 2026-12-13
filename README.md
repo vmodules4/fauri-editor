@@ -114,7 +114,9 @@ Edit → Preferences → Get Extensions → Install from Disk). Провероч
 | `prefabs.py`, `transforms.py`, `lights.py`, `principled.py` | префабы и экземпляры, положения, свет, материалы при переносе `.bsn` → `.blend` |
 | `bsn.py`, `bsn_emit.py`, `skein_values.py` | чтение и запись `.bsn`, перевод значений в Skein и Principled |
 
-Что Skein не редактирует (списки, словари), `import_bsn.py` кладёт текстом BSN в свойство
+Служебные свойства, которые аддон и `import_bsn.py` ставят сами: `bsn_name` (исходное имя, когда
+Blender его поменял), `bsn_mesh` (файлы меша), `bsn_shadows` (тени лампы), `bsn_prefab`
+(экземпляр префаба). Что Skein не редактирует (списки, словари), `import_bsn.py` кладёт текстом BSN в свойство
 объекта `bsn:<тип>` — оно уходит в extras glTF и возвращается в сцену как есть. Материал не
 `StandardMaterial` (свой шейдер игры) остаётся ссылкой на файл: свойство материала
 `bsn_material`.

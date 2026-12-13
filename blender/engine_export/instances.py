@@ -11,6 +11,13 @@ import bpy
 from . import project
 
 
+def mark_lights():
+    """A light's Shadow box as `bsn_shadows` on its object (glTF lights carry no shadows)."""
+    for obj in bpy.data.objects:
+        if obj.type == "LIGHT":
+            obj["bsn_shadows"] = bool(obj.data.use_shadow)
+
+
 def mark(game):
     """Marks every collection instance; an error text, or None."""
     targets = {project.blend_of(game, source): target for source, target in project.jobs(game)}

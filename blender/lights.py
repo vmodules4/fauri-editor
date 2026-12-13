@@ -20,6 +20,8 @@ def light(patches, name):
     data = bpy.data.lights.new(name, kind)
     rgba = color(fields.get("color"), [1.0, 1.0, 1.0, 1.0])
     data.color = rgba[:3]
+    # glTF lights carry no shadows: Blender's Shadow box goes over as `bsn_shadows` (export).
+    data.use_shadow = bool(fields.get("shadow_maps_enabled", False))
     if kind == "SUN":
         data.energy = float(fields.get("illuminance", 100000.0)) / LUMENS_PER_WATT
     else:

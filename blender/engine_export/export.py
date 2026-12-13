@@ -15,6 +15,7 @@ def export(out, game):
     text = bpy.data.texts.get("skein-registry.json")
     if text is None or text.as_string().strip() in ("", "{}"):
         return "No component types in this file: open the game's editor and press Fetch Type Registry (Skein)."
+    instances.mark_lights()
     error = instances.mark(game)
     if error:
         return error

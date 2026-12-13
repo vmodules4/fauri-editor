@@ -14,7 +14,8 @@
 #   glTF export turns them back);
 # * components Skein edits -> Skein components; others (lists, maps, the game's assets) are kept
 #   as BSN text in custom properties `bsn:<type path>`, exported as glTF extras;
-# * Transform, Visibility::Inherited, Children, Prefab and PrefabEntityId are the converter's.
+# * Transform, Visibility::Inherited, Children, Prefab and PrefabEntityId are the converter's;
+# * a name Blender has to change (a .blend's names are unique) is kept as `bsn_name`.
 
 import os
 import sys
@@ -75,6 +76,7 @@ class Builder:
         if find(patches, prefabs.ISA) is not None:
             obj = self.instances.make(node, name)
             if obj is not None:
+                keep_name(obj, name)
                 self.collection.objects.link(obj)
                 obj.parent = parent
                 self.components(obj, patches, name)
@@ -91,6 +93,7 @@ class Builder:
         light = lights.light(patches, name)
         data = self.mesh([find(p, MESH) for p, _ in parts]) if parts else light
         obj = bpy.data.objects.new(name, data)
+        keep_name(obj, name)
         self.collection.objects.link(obj)
         if data is None:
             obj.empty_display_size = 0.05
@@ -141,6 +144,8 @@ class Builder:
         bpy.data.objects.remove(objects[0])
         # The model's folder (models/<name>/<name>_<i>.glb): the converter writes it back there.
         mesh.name = os.path.basename(os.path.dirname(paths[0]))
+        # The files it is written back to, one per part (`;`-separated: no string lists here).
+        mesh["bsn_mesh"] = ";".join(paths)
         self.meshes[paths] = mesh
         return mesh
 
@@ -176,6 +181,13 @@ class Builder:
             material["bsn_material"] = path
             self.report.append(f"{path}: {type_path} referenced by path")
         return material
+
+
+def keep_name(obj, name):
+    """Names are unique in a .blend (a second `Candle_Glow` becomes `Candle_Glow.001`): the
+    entity's own name, when Blender changed it, goes along as `bsn_name` (glTF extras)."""
+    if obj.name != name:
+        obj["bsn_name"] = name
 
 
 def is_submesh(name, child):
