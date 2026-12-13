@@ -1,6 +1,7 @@
 # Engine Export: saving a .blend of a game (a folder with import.ron above it) exports it to
 # art/export/<name>.glb and runs the engine's converter on that file (asset-import --blender
-# ... --only), so the open editor shows the change. Errors show in a popup and in the sidebar
+# ... --only), so the open editor shows the change; with "Push to Quest" on, the game's
+# push-quest.ps1 then sends the changed files to the headset (`devassets`). Errors show in a popup and in the sidebar
 # panel (3D view, N, tab Engine); the panel also exports by hand.
 
 import os
@@ -11,7 +12,7 @@ import bpy
 from . import project
 from .export import export
 
-state = {"busy": False, "ok": None, "lines": [], "process": None, "place": None}
+state = {"busy": False, "ok": None, "lines": [], "process": None, "place": None, "queue": []}
 
 
 class EnginePreferences(bpy.types.AddonPreferences):
@@ -24,9 +25,16 @@ class EnginePreferences(bpy.types.AddonPreferences):
         subtype="FILE_PATH",
     )
 
+    push_quest: bpy.props.BoolProperty(  # type: ignore
+        name="Push to Quest",
+        description="After the converter, run the game's push-quest.ps1: the changed files go to the app on the headset",
+        default=False,
+    )
+
     def draw(self, context):
         self.layout.prop(self, "on_save")
         self.layout.prop(self, "converter")
+        self.layout.prop(self, "push_quest")
 
 
 def prefs():
@@ -47,17 +55,28 @@ def start():
     exe = project.converter(place.game, bpy.path.abspath(prefs().converter))
     if exe is None:
         return fail("The converter (asset-import) is not found: build it, or set it in the add-on's preferences.")
-    command = [exe, "--blender", os.path.join(place.game, "import.ron"), place.assets, "--only", place.source]
-    flags = subprocess.CREATE_NO_WINDOW if os.name == "nt" else 0
-    if bpy.app.background:
-        done = subprocess.run(command, cwd=place.game, capture_output=True, text=True, creationflags=flags)
-        finish(done.returncode, done.stdout + done.stderr)
-        return True
-    state["process"] = subprocess.Popen(command, cwd=place.game, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, creationflags=flags)
-    state["busy"] = True
-    status("Engine: converting...")
-    bpy.app.timers.register(poll, first_interval=0.2)
+    steps = [("The converter", "converting", [exe, "--blender", os.path.join(place.game, "import.ron"), place.assets, "--only", place.source])]
+    push = os.path.join(place.game, "push-quest.ps1")
+    if prefs().push_quest and os.path.isfile(push):
+        steps.append(("Push to Quest", "sending to the Quest", ["pwsh", "-NoProfile", "-File", push]))
+    state.update(queue=steps, output="")
+    launch()
     return True
+
+
+def launch():
+    """Runs the next step: at once without the window, else in the background, polled."""
+    what, doing, command = state["queue"][0]
+    flags = subprocess.CREATE_NO_WINDOW if os.name == "nt" else 0
+    cwd = state["place"].game
+    if bpy.app.background:
+        done = subprocess.run(command, cwd=cwd, capture_output=True, text=True, creationflags=flags)
+        finish(done.returncode, done.stdout + done.stderr)
+        return
+    state["process"] = subprocess.Popen(command, cwd=cwd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, creationflags=flags)
+    state["busy"] = True
+    status(f"Engine: {doing}...")
+    bpy.app.timers.register(poll, first_interval=0.2)
 
 
 def poll():
@@ -69,7 +88,16 @@ def poll():
 
 
 def finish(code, output):
-    state.update(busy=False, process=None, lines=[line for line in output.splitlines() if line.strip()])
+    what, _, _ = state["queue"].pop(0)
+    state["output"] = state.get("output", "") + output
+    state.update(busy=False, process=None, lines=[line for line in state["output"].splitlines() if line.strip()])
+    if code != 0:
+        state["queue"] = []
+        fail(f"{what} failed:\n" + "\n".join([line for line in output.splitlines() if line.strip()][-8:]))
+        return
+    if state["queue"]:
+        launch()
+        return
     if code == 0:
         state["ok"] = True
         target = next((line.split(" -> ")[-1] for line in state["lines"] if line.startswith("converted ")), "")
@@ -77,8 +105,6 @@ def finish(code, output):
         status(f"Engine: {target} updated")
         if not bpy.app.background:
             bpy.app.timers.register(lambda: status(None), first_interval=4.0)
-    else:
-        fail("The converter failed:\n" + "\n".join(state["lines"][-8:]))
     redraw()
 
 
@@ -153,6 +179,7 @@ class ENGINE_PT_panel(bpy.types.Panel):
             return
         layout.label(text=place.source, icon="EXPORT" if place.listed else "ERROR")
         layout.prop(prefs(), "on_save")
+        layout.prop(prefs(), "push_quest")
         layout.operator(ENGINE_OT_export.bl_idname, icon="FILE_REFRESH")
         icon = "TIME" if state["busy"] else {True: "CHECKMARK", False: "ERROR"}.get(state["ok"], "BLANK1")
         box = layout.box()
