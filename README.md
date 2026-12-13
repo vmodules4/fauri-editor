@@ -96,5 +96,23 @@ F — кадрировать выбранное. Файлы сцен, префа
 `.glb` — `docs/blender-editor-plan.md`, этап 2.
 
 Нужны Blender 5.2 или новее и аддон Skein (`https://bevyskein.dev/releases/bevy_skein-0.1.16.zip`,
-Edit → Preferences → Get Extensions → Install from Disk). Проверка без окна Blender —
-`games/async-coop/tools/blender/skein_check.py`.
+Edit → Preferences → Get Extensions → Install from Disk). Проверочный скрипт без окна Blender
+держит игра (её типы): `<игра>/tools/blender/skein_check.py`.
+
+### Сцены из Blender
+
+Скрипты Blender в `blender/` (запуск `blender --background ... --python <скрипт> -- <аргументы>`):
+
+| Скрипт | Что делает |
+|---|---|
+| `import_bsn.py <assets> <файл.bsn> <out.blend>` | сцена или префаб движка → `.blend`: объекты, меши, материалы, компоненты Skein (нужен открытый редактор игры) |
+| `export_glb.py <out.glb>` (после `.blend`) | `.blend` → `.glb` (компоненты в расширении `BEVY_skein`) и `types.json` рядом |
+| `bsn.py`, `bsn_emit.py`, `skein_values.py` | чтение и запись `.bsn`, перевод значений в Skein и Principled |
+
+Что Skein не редактирует (списки, словари), `import_bsn.py` кладёт текстом BSN в свойство
+объекта `bsn:<тип>` — оно уходит в extras glTF и возвращается в сцену как есть. Материал не
+`StandardMaterial` (свой шейдер игры) остаётся ссылкой на файл: свойство материала
+`bsn_material`.
+
+`.glb` → `.bsn` делает конвертер движка: раздел `blender` списка импорта игры,
+`asset-import --blender <import.ron> <assets>` (`engine/tools/asset-import`, `config_blender.rs`).
