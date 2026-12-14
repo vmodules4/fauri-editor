@@ -25,8 +25,10 @@ import os
 
 import bpy
 
-LIBRARY = ("art", "looks.blend")
-MARK = "eng_look"
+from . import contract, skein
+
+# The material's mark: what its look was built of (the scene's own `eng_look` is look.py's).
+MARK = "eng_shader_look"
 SLOTS = ("texture0", "texture1", "texture2", "texture3")
 STATE = ("blend", "cull", "depth_write", "order") + SLOTS
 AXES = {"x": 0, "y": 1, "z": 2, "w": 3, "r": 0, "g": 1, "b": 2, "a": 3}
@@ -37,13 +39,11 @@ state = {"stamp": None, "absent": set()}
 def component(material):
     """The material's shader: its type (`shader::<name>`) and the component's fields by name
     (numbers, tuples of numbers, texts); None for a material without one."""
-    try:
-        from bl_ext.user_default.bevy_skein.property_groups import hash_over_64
-    except ImportError:
+    if not skein.enabled():
         return None
     for item in getattr(material, "skein_two", []):
         path = item.selected_type_path
-        group = getattr(item, hash_over_64(path), None) if path.startswith("shader::") else None
+        group = getattr(item, skein.hash_over_64(path), None) if path.startswith(contract.SHADER_PREFIX) else None
         if group is None:
             continue
         fields = {}
@@ -58,7 +58,7 @@ def component(material):
 
 def groups(game, names):
     """The look groups of those names: this file's, else linked from the game's library."""
-    path = os.path.join(game, *LIBRARY)
+    path = os.path.join(game, *contract.LOOKS_LIBRARY.split("/"))
     stamp = os.path.getmtime(path) if os.path.isfile(path) else None
     if stamp != state["stamp"]:
         # The looks were changed (or made): this file's copies of them are read again.
@@ -149,7 +149,7 @@ def build(material, path, fields, found, assets):
                 if clock is None:
                     clock = nodes.new("ShaderNodeValue")
                     clock.name = "time"
-                    clock.outputs[0].driver_add("default_value").driver.expression = "frame / 24"
+                    clock.outputs[0].driver_add("default_value").driver.expression = f"frame / {contract.FRAMES_PER_SECOND}"
                 links.new(clock.outputs[0], socket)
     for index, node in enumerate(nodes):
         node.location = (-260 * (len(nodes) - index), 0)

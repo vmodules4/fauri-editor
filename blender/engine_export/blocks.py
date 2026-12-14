@@ -11,6 +11,8 @@
 
 import bpy
 
+from .contract import BLOCK_BILLBOARD, BLOCK_SCENE_HEIGHT, BLOCK_TIME, FRAMES_PER_SECOND
+
 
 def group(name, inputs, output):
     tree = bpy.data.node_groups.new(name, "ShaderNodeTree")
@@ -27,14 +29,14 @@ def group(name, inputs, output):
 
 def ensure():
     """The blocks this file lacks are made."""
-    if "Engine Time" not in bpy.data.node_groups:
-        tree, _, result = group("Engine Time", [], ("Seconds", "NodeSocketFloat"))
+    if BLOCK_TIME not in bpy.data.node_groups:
+        tree, _, result = group(BLOCK_TIME, [], ("Seconds", "NodeSocketFloat"))
         clock = tree.nodes.new("ShaderNodeValue")
-        clock.outputs[0].driver_add("default_value").driver.expression = "frame / 24"
+        clock.outputs[0].driver_add("default_value").driver.expression = f"frame / {FRAMES_PER_SECOND}"
         tree.links.new(clock.outputs[0], result.inputs[0])
-    if "Engine Billboard" not in bpy.data.node_groups:
-        tree, given, result = group("Engine Billboard", [("Shader", "NodeSocketShader", None), ("Offset", "NodeSocketFloat", 0.0), ("Size", "NodeSocketFloat", 1.0)], ("Shader", "NodeSocketShader"))
+    if BLOCK_BILLBOARD not in bpy.data.node_groups:
+        tree, given, result = group(BLOCK_BILLBOARD, [("Shader", "NodeSocketShader", None), ("Offset", "NodeSocketFloat", 0.0), ("Size", "NodeSocketFloat", 1.0)], ("Shader", "NodeSocketShader"))
         tree.links.new(given.outputs["Shader"], result.inputs[0])
-    if "Engine Scene Height" not in bpy.data.node_groups:
-        tree, given, result = group("Engine Scene Height", [("Floor", "NodeSocketFloat", 0.0)], ("Height", "NodeSocketFloat"))
+    if BLOCK_SCENE_HEIGHT not in bpy.data.node_groups:
+        tree, given, result = group(BLOCK_SCENE_HEIGHT, [("Floor", "NodeSocketFloat", 0.0)], ("Height", "NodeSocketFloat"))
         tree.links.new(given.outputs["Floor"], result.inputs[0])

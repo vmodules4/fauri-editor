@@ -18,6 +18,8 @@
 
 import bpy
 
+from . import skein
+
 VERSION = 1
 MARK = "eng_look"
 LIGHTING = "eng_scene::data::SceneLighting"
@@ -25,10 +27,9 @@ LIGHTING = "eng_scene::data::SceneLighting"
 
 def ambient():
     """The scene's ambient light as linear (r, g, b), or None when it carries no SceneLighting."""
-    try:
-        from bl_ext.user_default.bevy_skein.property_groups import hash_over_64
-    except ImportError:
+    if not skein.enabled():
         return None
+    hash_over_64 = skein.hash_over_64
     for obj in bpy.context.scene.objects:
         for component in getattr(obj, "skein_two", []):
             if component.selected_type_path == LIGHTING:

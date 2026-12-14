@@ -20,7 +20,9 @@ import re
 
 import bpy
 
-KEY = "eng_nodes"
+from . import contract
+
+KEY = contract.NODES_KEY
 SETTINGS = ("operation", "use_clamp", "blend_type", "data_type", "factor_mode", "clamp_factor", "clamp_result", "vector_type", "interpolation_type", "clamp", "mode")
 
 
@@ -61,7 +63,7 @@ def made_of_nodes(material):
     """The nodes of a material that is to become a shader of the game, by name; else None."""
     if material.library is not None or "bsn_material" in material:
         return None
-    if any(item.selected_type_path.startswith("shader::") for item in getattr(material, "skein_two", [])):
+    if any(item.selected_type_path.startswith(contract.SHADER_PREFIX) for item in getattr(material, "skein_two", [])):
         return None
     top = surface(material)
     nodes = reached(top[0]) if top is not None else {}

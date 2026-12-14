@@ -27,13 +27,15 @@ import time
 
 import bpy
 
-from . import camera, dock, ids, layout, save
+from . import camera, dock, ids, layout, save, topics
 
 state = {
     "sock": None, "key": None, "inbox": queue.Queue(), "generation": 0, "tried": 0.0, "selected": None, "applied": None, "camera": None, "target": None,
     # The open file's place and when it was asked; what the editor shows and when it said so;
     # the last `dock` said and when.
     "here": None, "asked": 0.0, "editor": (None, 0.0), "dock": None, "docked": 0.0,
+    # Why the session would not take this Blender (another version of it), or None.
+    "refused": None,
 }
 
 
@@ -51,23 +53,30 @@ def send(message):
         state["sock"] = None
 
 
-def say(topic, data):
-    send({"say": {"topic": topic, "data": data}})
+def say(said):
+    """Says a topic (made by topics.py) to the project's other windows."""
+    send({"say": said})
 
 
 def dial(game, blend, target, generation):
     """On a thread: connects, says hello and what is open, then reads until the socket closes."""
     try:
         sock = socket.create_connection(("127.0.0.1", port()), timeout=0.5)
-        sock.sendall((json.dumps({"hello": {"role": "blender", "project": game}}) + "\n").encode("utf-8"))
+        sock.sendall((json.dumps(topics.hello(game)) + "\n").encode("utf-8"))
         answer = b""
         while not answer.endswith(b"\n"):
             answer += sock.recv(1)
-        if json.loads(answer) != "welcome" or state["generation"] != generation:
+        answer = json.loads(answer)
+        if answer != "welcome" or state["generation"] != generation:
+            if isinstance(answer, dict) and "refused" in answer:
+                # Another version of the session, or the project not open there: said in the panel.
+                state["refused"] = answer["refused"].get("why", "")
+                print("Engine link refused:", state["refused"])
             sock.close()
             return
+        state["refused"] = None
         sock.settimeout(None)
-        sock.sendall((json.dumps({"say": {"topic": "file", "data": {"target": target, "blend": blend}}}) + "\n").encode("utf-8"))
+        sock.sendall((json.dumps(topics.say(**topics.opened(target, blend))) + "\n").encode("utf-8"))
     except (OSError, ValueError):
         return
     if state["generation"] != generation:
@@ -142,8 +151,8 @@ def apply(event):
 
 def release():
     """The editor's window has no place in this one any more (another file here, the link off)."""
-    if state["dock"] and (state["dock"]["rect"] or state["dock"]["hidden"]):
-        say("dock", {"file": state["target"], "hidden": False, "hwnd": 0, "rect": None, "holes": []})
+    if state["dock"] and (state["dock"]["data"]["rect"] or state["dock"]["data"]["hidden"]):
+        say(topics.dock(state["target"]))
     state["dock"] = None
 
 
@@ -170,11 +179,11 @@ def place(window):
         area = layout.settle(window, save.prefs().start.lower())
         found = dock.place(window, area) if area is not None else None
     dock.state["note"] = "The editor's window comes here"
-    message = {"file": state["target"], "hidden": inside and found is None, **(found or {"hwnd": 0, "rect": None, "holes": []})}
+    message = topics.dock(state["target"], hidden=inside and found is None, **(found or {}))
     now = time.monotonic()
     if message != state["dock"] or now - state["docked"] > 1.0:
         state["dock"], state["docked"] = message, now
-        say("dock", message)
+        say(message)
 
 
 def pump():
@@ -196,19 +205,19 @@ def pump():
     while not state["inbox"].empty():
         apply(state["inbox"].get())
     if state["sock"] is None:
-        dock.state["note"] = "Open the project in the hub: the game's picture shows here"
+        dock.state["note"] = state["refused"] or "Open the project in the hub: the game's picture shows here"
         return
     active = bpy.context.view_layer.objects.active
     selected = active.get(ids.KEY) if active is not None and active.select_get() else None
     if selected != state["selected"]:
         state["selected"] = selected
         if selected != state["applied"]:
-            say("select", {"file": state["target"], "ids": [selected] if selected else []})
+            say(topics.select(state["target"], [selected] if selected else []))
         state["applied"] = None
     seen = camera.view()
     if seen is not None and seen != state["camera"]:
         state["camera"] = seen
-        say("camera", {"file": state["target"], "position": seen[0], "rotation": seen[1]})
+        say(topics.camera(state["target"], seen[0], seen[1]))
     if dock.WINDOWS and window is not None:
         place(window)
 

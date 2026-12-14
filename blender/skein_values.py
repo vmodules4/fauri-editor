@@ -6,6 +6,8 @@ import json
 
 import bpy
 
+from engine_export.contract import SHADER_PREFIX
+
 
 def registry():
     return json.loads(bpy.context.window_manager.skein.registry)
@@ -13,7 +15,7 @@ def registry():
 
 def hashed(type_path):
     # Skein keys long type paths by a hash (Blender property names stop at 63 characters).
-    from bl_ext.user_default.bevy_skein.property_groups import hash_over_64
+    from engine_export.skein import hash_over_64
     return hash_over_64(type_path)
 
 
@@ -112,7 +114,7 @@ def shader_material(material, fields):
     False when the registry has no such type (the shader is not in the project's assets)."""
     types = registry()
     shader = fields.get("shader", "")
-    found = next((path for path, entry in types.items() if path.startswith("shader::") and entry.get("shader") == shader), None)
+    found = next((path for path, entry in types.items() if path.startswith(SHADER_PREFIX) and entry.get("shader") == shader), None)
     if found is None:
         return False
     schema = types[found]

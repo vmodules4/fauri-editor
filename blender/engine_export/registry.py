@@ -39,7 +39,7 @@ def parsed(text):
 
 def stale():
     """What this file's components hold that the game's types do not, as lines."""
-    from bl_ext.user_default.bevy_skein.property_groups import hash_over_64
+    from .skein import hash_over_64
     types = parsed(bpy.context.window_manager.skein.registry) or {}
     lines = []
     for kind in KINDS:
