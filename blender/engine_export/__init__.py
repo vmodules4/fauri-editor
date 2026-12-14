@@ -2,13 +2,15 @@
 # <its folder>/export/<name>.glb and asks the engine to import it (`save`), so the open editor
 # shows the change. Errors show in a popup and in the sidebar panel (3D view, N, tab Engine);
 # the panel also exports by hand. The component types are the game's registry.json, loaded into
-# Skein when a file opens and before each export (`registry`).
+# Skein when a file opens and before each export (`registry`). While the hub is open, Blender
+# is linked with the engine's editor: the selection is shared and the editor's camera follows
+# this view (`link`); the objects are told apart by lasting ids (`ids`).
 
 import os
 
 import bpy
 
-from . import registry, save
+from . import ids, link, registry, save
 from .save import state
 
 
@@ -21,6 +23,11 @@ class EnginePreferences(bpy.types.AddonPreferences):
         description="The eng executable; empty: ENG_CLI, else the newest of the hub's folder and the builds above the game",
         subtype="FILE_PATH",
     )
+    link: bpy.props.BoolProperty(  # type: ignore
+        name="Link with the editor",
+        description="Share the selection with the engine's editor and let its camera follow this view (through the hub)",
+        default=True,
+    )
     push_quest: bpy.props.BoolProperty(  # type: ignore
         name="Push to Quest",
         description="After the import, send the changed files to the app on the headset (the game's push-quest.ps1)",
@@ -30,6 +37,7 @@ class EnginePreferences(bpy.types.AddonPreferences):
     def draw(self, context):
         self.layout.prop(self, "on_save")
         self.layout.prop(self, "eng")
+        self.layout.prop(self, "link")
         self.layout.prop(self, "push_quest")
 
 
@@ -46,11 +54,20 @@ def on_save(_filepath):
 
 
 @bpy.app.handlers.persistent
+def before_save(_filepath):
+    """The objects' ids are in the saved file."""
+    here = save.place()
+    if here is not None and not isinstance(here, str):
+        ids.assign()
+
+
+@bpy.app.handlers.persistent
 def on_load(_filepath):
     """A game's file opens with the game's types of now."""
     here = save.place()
     if here is not None and not isinstance(here, str) and hasattr(bpy.context.window_manager, "skein"):
         registry.sync(here.game)
+        ids.assign()
 
 
 class ENGINE_OT_export(bpy.types.Operator):
@@ -84,6 +101,8 @@ class ENGINE_PT_panel(bpy.types.Panel):
         layout.label(text=here.source, icon="EXPORT" if here.listed else "ERROR")
         layout.prop(save.prefs(), "on_save")
         layout.prop(save.prefs(), "push_quest")
+        layout.prop(save.prefs(), "link")
+        layout.label(text="Linked with the editor" if link.state["sock"] is not None else "No hub open: not linked", icon="LINKED" if link.state["sock"] is not None else "UNLINKED")
         layout.operator(ENGINE_OT_export.bl_idname, icon="FILE_REFRESH")
         icon = "TIME" if state["busy"] else {True: "CHECKMARK", False: "ERROR"}.get(state["ok"], "BLANK1")
         box = layout.box()
@@ -98,13 +117,21 @@ classes = (EnginePreferences, ENGINE_OT_export, ENGINE_PT_panel)
 def register():
     for cls in classes:
         bpy.utils.register_class(cls)
+    bpy.app.handlers.save_pre.append(before_save)
     bpy.app.handlers.save_post.append(on_save)
     bpy.app.handlers.load_post.append(on_load)
+    if not bpy.app.background:
+        bpy.app.timers.register(link.tick, first_interval=1.0, persistent=True)
 
 
 def unregister():
     if on_save in bpy.app.handlers.save_post:
         bpy.app.handlers.save_post.remove(on_save)
+    if before_save in bpy.app.handlers.save_pre:
+        bpy.app.handlers.save_pre.remove(before_save)
+    if bpy.app.timers.is_registered(link.tick):
+        bpy.app.timers.unregister(link.tick)
+    link.disconnect()
     if on_load in bpy.app.handlers.load_post:
         bpy.app.handlers.load_post.remove(on_load)
     for cls in reversed(classes):

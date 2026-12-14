@@ -67,7 +67,11 @@ pub enum Request {
     /// A problem the sender found with `blend` itself (its export failed).
     Report { blend: PathBuf, problem: String },
     Status,
-    /// To the project's other clients, as it is (`select`, `camera`...).
+    /// Show these objects of `file` (an asset path) in Blender, starting one if none has it.
+    Edit { file: String, ids: Vec<String> },
+    /// To the project's other clients, as it is: `open` (`file`), `select` (`file`, `ids`),
+    /// `camera` (`file`, `position`, `rotation`); `file` (`target`) tells the session what the
+    /// sender has open.
     Say { topic: String, data: Value },
 }
 
@@ -82,7 +86,13 @@ pub enum Event {
     Job(Job),
     /// The project's problems, all of them, whenever they change.
     Problems(Vec<Problem>),
-    Status { jobs: Vec<Job>, problems: Vec<Problem> },
+    Status {
+        jobs: Vec<Job>,
+        problems: Vec<Problem>,
+        /// The project's clients: role and what it has open.
+        #[serde(default)]
+        clients: Vec<String>,
+    },
     Said { from: String, topic: String, data: Value },
 }
 

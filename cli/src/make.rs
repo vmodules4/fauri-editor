@@ -58,6 +58,22 @@ pub fn open(args: &Args) -> Result<bool, String> {
     Ok(true)
 }
 
+/// Asks the session to show objects of an asset's source in Blender, as the editor's Enter does.
+pub fn edit(args: &Args) -> Result<bool, String> {
+    let [file, ids @ ..] = args.plain.as_slice() else { return Err("eng edit <asset path> [<object id>...] [--game <folder>]".to_owned()) };
+    let game = Game::above(Path::new(args.value("--game").unwrap_or(".")))?;
+    let mut client = Client::connect("eng", &game.dir).ok_or("no session runs on this project (open it in the hub, or `eng serve`)")?;
+    client.send(&Request::Edit { file: file.replace('\\', "/"), ids: ids.to_vec() }).map_err(|error| error.to_string())?;
+    client.send(&Request::Status).map_err(|error| error.to_string())?;
+    loop {
+        match client.event() {
+            Some(eng_session::Event::Refused { why }) => return Err(why),
+            Some(eng_session::Event::Status { .. }) | None => return Ok(true),
+            _ => {}
+        }
+    }
+}
+
 /// Says something to the project's other clients, as they say it to each other.
 pub fn say(args: &Args) -> Result<bool, String> {
     let [topic, data] = args.plain.as_slice() else { return Err("eng say <topic> <json> [--game <folder>]".to_owned()) };

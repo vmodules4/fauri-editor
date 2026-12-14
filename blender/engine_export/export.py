@@ -6,7 +6,7 @@ import os
 
 import bpy
 
-from . import instances, registry
+from . import ids, instances, registry
 
 
 def export(place):
@@ -19,6 +19,7 @@ def export(place):
     if lost:
         more = [f"... and {len(lost) - 8} more"] if len(lost) > 8 else []
         return "\n".join(["The game's types changed (renamed or removed in the code); fix these components:"] + lost[:8] + more)
+    ids.assign()
     instances.mark_lights()
     error = instances.mark(place.targets)
     if error:

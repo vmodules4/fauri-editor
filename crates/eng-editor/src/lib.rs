@@ -20,6 +20,10 @@
 //!   right mouse button held turns the camera, WASD moves it (`fly`), F frames the selection or
 //!   the file.
 //!
+//! With a session (the hub's) the editor is one of the project's windows (`session`): the
+//! selection is shared with Blender, the camera follows Blender's view (V), Enter shows the
+//! selected entity's object in Blender.
+//!
 //! F5 builds the editor again (the game's code changed) and starts it again on the same file
 //! (`rebuild`). The renderer (F9) starts the editor again with the other one on the same file and camera
 //! ([`EditorArgs`]); the native renderer does not draw the panels, the keys still work there.
@@ -101,6 +105,8 @@ pub(crate) enum Act {
     Restart,
     Panels,
     Select(Option<Entity>),
+    /// Show the selected entity's object in Blender.
+    Edit,
     Expand(Entity),
 }
 

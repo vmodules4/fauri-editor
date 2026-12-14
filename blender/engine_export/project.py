@@ -22,7 +22,8 @@ class Place:
         # The .blend files of the list -> what they become (prefabs/<name>.bsn).
         self.targets = {key(source["blend"]): source["target"] for source in sources}
         self.source = os.path.relpath(self.glb, game).replace("\\", "/")
-        self.listed = key(blend) in self.targets
+        self.key = key(blend)
+        self.listed = self.key in self.targets
 
 
 def key(path):

@@ -8,6 +8,7 @@
 //! eng new scene|prefab <name> [--game <folder>] [--open]
 //! eng open <file.blend>
 //! eng tools [install]
+//! eng edit <asset path> [<object id>...] [--game <folder>]
 //! eng say <topic> <json> [--game <folder>]
 //! eng report <file.blend> [<problem>]
 //! eng serve <game folder>...
@@ -24,6 +25,8 @@
 //!   the engine's template, imported at once; `--open`: then opened in Blender.
 //! * `open`: the file in Blender, and its scene in the project's open editor.
 //! * `tools`: where the programs are; `install`: the hub's own Blender with the add-ons.
+//! * `edit`: the asset's source in Blender with those objects selected (a Blender that has it
+//!   open selects them, else one is started), as Enter in the editor does.
 //! * `say`: a word to the project's windows (`eng say open '{"file": "scenes/room.bsn"}'`: the
 //!   open editor shows that file).
 //! * `report`: a problem Blender's add-on found with the file itself (no text: solved).
@@ -101,9 +104,10 @@ fn main() -> ExitCode {
         "open" => make::open(&parsed),
         "tools" => make::tools(&parsed),
         "say" => make::say(&parsed),
+        "edit" => make::edit(&parsed),
         "serve" => serve::serve(&parsed),
         "set" => commands::set(&parsed),
-        _ => Err("usage: eng import | check | status | sources | new | open | tools | report | serve | set  (see editor/README.md)".to_owned()),
+        _ => Err("usage: eng import | check | status | sources | new | open | edit | say | tools | report | serve | set  (see editor/README.md)".to_owned()),
     };
     match done {
         Ok(true) => ExitCode::SUCCESS,

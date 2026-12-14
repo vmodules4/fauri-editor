@@ -100,12 +100,15 @@ pub fn status(args: &Args) -> Result<bool, String> {
     if let Some(mut client) = Client::connect("eng", &game.dir) {
         client.send(&Request::Status).map_err(|error| error.to_string())?;
         loop {
-            let Event::Status { jobs, problems } = client.event().ok_or("the session went away")? else { continue };
+            let Event::Status { jobs, problems, clients } = client.event().ok_or("the session went away")? else { continue };
             for job in jobs.iter().filter(|job| !job.over()) {
                 println!("{:?}: {}", job.state, job.title);
             }
             for problem in &problems {
                 println!("problem [{}] {}: {}", problem.key, problem.title, problem.text);
+            }
+            for client in &clients {
+                println!("client: {client}");
             }
             println!("session: {} job(s) waiting or running, {} problem(s)", jobs.iter().filter(|job| !job.over()).count(), problems.len());
             return Ok(problems.is_empty());

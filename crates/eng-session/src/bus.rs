@@ -7,7 +7,7 @@ use std::io::{BufRead, BufReader, Write};
 use std::net::{TcpListener, TcpStream};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
-use std::sync::mpsc::{Sender, channel};
+use std::sync::mpsc::channel;
 
 use crate::game::{clean, same};
 use crate::import::From;
@@ -64,16 +64,16 @@ fn client(service: &Service, mut stream: TcpStream, id: u64) -> std::io::Result<
             }
         }
     });
-    service.state().clients.push((id, project.clone(), role.clone()));
+    service.state().clients.push(crate::state::Client { id, project: project.clone(), role: role.clone(), file: None });
     for line in lines.map_while(Result::ok) {
         let Ok(request) = serde_json::from_str::<Request>(&line) else { continue };
         handle(service, &project, id, &role, request, &send);
     }
-    service.state().clients.retain(|(client, _, _)| *client != id);
+    service.state().clients.retain(|client| client.id != id);
     Ok(())
 }
 
-fn handle(service: &Service, project: &Path, id: u64, role: &str, request: Request, answer: &Sender<Envelope>) {
+fn handle(service: &Service, project: &Path, id: u64, role: &str, request: Request, answer: &std::sync::mpsc::Sender<Envelope>) {
     let reply = |event: Event| {
         let _ = answer.send(Envelope { project: project.to_path_buf(), origin: 0, event });
     };
@@ -99,9 +99,34 @@ fn handle(service: &Service, project: &Path, id: u64, role: &str, request: Reque
             let view = service.view();
             let jobs = view.jobs.into_iter().filter(|job| same(&job.project, project)).collect();
             let problems = view.problems.into_iter().filter(|(of, _)| same(of, project)).map(|(_, problem)| problem).collect();
-            reply(Event::Status { jobs, problems });
+            reply(Event::Status { jobs, problems, clients: service.clients(project) });
         }
-        Request::Say { topic, data } => service.say(project, id, role, &topic, data),
+        Request::Edit { file, ids } => {
+            if let Err(why) = service.edit(project, &file, ids) {
+                reply(Event::Refused { why });
+            }
+        }
+        Request::Say { topic, data } => {
+            if let ("file", Some(target)) = (topic.as_str(), data.get("target").and_then(serde_json::Value::as_str)) {
+                service.opened(project, id, target);
+            }
+            service.say(project, id, role, &topic, data);
+        }
+    }
+}
+
+fn send(stream: &mut TcpStream, request: &Request) -> std::io::Result<()> {
+    let mut line = serde_json::to_string(request)?;
+    line.push('\n');
+    stream.write_all(line.as_bytes())
+}
+
+/// The sending end of a [`Client`].
+pub struct Sender(TcpStream);
+
+impl Sender {
+    pub fn send(&mut self, request: &Request) -> std::io::Result<()> {
+        send(&mut self.0, request)
     }
 }
 
@@ -121,9 +146,12 @@ impl Client {
     }
 
     pub fn send(&mut self, request: &Request) -> std::io::Result<()> {
-        let mut line = serde_json::to_string(request)?;
-        line.push('\n');
-        self.stream.write_all(line.as_bytes())
+        send(&mut self.stream, request)
+    }
+
+    /// A second end to send from, for a thread other than the one that reads.
+    pub fn sender(&self) -> std::io::Result<Sender> {
+        Ok(Sender(self.stream.try_clone()?))
     }
 
     /// The next event; none when the session is gone.

@@ -1,65 +1,20 @@
 //! The session: the open projects, the queue of jobs (run one at a time by `worker`), the
-//! recent jobs and the problems. Everything that wants something done asks here - the hub's
-//! buttons, the bus's clients, the watcher of the sources - and everything that shows what
-//! goes on reads [`View`] or listens ([`Service::subscribe`]).
+//! recent jobs and the problems (`state`). Everything that wants something done asks here - the
+//! hub's buttons, the bus's clients, the watcher of the sources - and everything that shows
+//! what goes on reads [`View`] or listens ([`Service::subscribe`]).
 
-use std::collections::VecDeque;
 use std::path::{Path, PathBuf};
 use std::sync::mpsc::{Receiver, Sender, channel};
-use std::sync::{Arc, Condvar, Mutex, MutexGuard};
+use std::sync::{Arc, MutexGuard};
 
-use serde_json::Value;
+use serde_json::{Value, json};
 
-use crate::game::{Game, same};
 use crate::create::Kind;
+use crate::game::{Game, same};
 use crate::import::From;
-use crate::proto::{Envelope, Event, Job, JobState, Problem};
+use crate::proto::{Envelope, Event, Job, Problem};
 use crate::sources::{self, Source};
-
-/// How many finished jobs are remembered.
-const KEPT: usize = 40;
-
-#[derive(Debug, Clone)]
-pub(crate) enum Work {
-    Import { source: Source, from: From, push: bool },
-    /// A program run in the project folder; its failure is the problem `key`.
-    Command { key: String, program: String, args: Vec<String> },
-    /// The hub's own Blender, installed and prepared.
-    Install,
-    /// A new scene or prefab from the template, imported at once.
-    New { kind: Kind, name: String },
-}
-
-pub(crate) struct Task {
-    pub id: u64,
-    pub game: Game,
-    pub work: Work,
-}
-
-pub(crate) struct Open {
-    pub game: Game,
-    pub sources: Vec<Source>,
-}
-
-#[derive(Default)]
-pub(crate) struct State {
-    pub projects: Vec<Open>,
-    pub queue: VecDeque<Task>,
-    pub jobs: Vec<Job>,
-    pub problems: Vec<(PathBuf, Problem)>,
-    listeners: Vec<Sender<Envelope>>,
-    /// The bus's clients: connection, project, role.
-    pub clients: Vec<(u64, PathBuf, String)>,
-    next: u64,
-    version: u64,
-    pub stop: bool,
-}
-
-#[derive(Default)]
-pub(crate) struct Inner {
-    pub state: Mutex<State>,
-    pub wake: Condvar,
-}
+pub(crate) use crate::state::{Inner, Open, State, Task, Work};
 
 /// What a window shows: the jobs (oldest first) and the problems, with a number that changes
 /// when they do.
@@ -72,59 +27,6 @@ pub struct View {
 
 #[derive(Clone)]
 pub struct Service(pub(crate) Arc<Inner>);
-
-impl State {
-    pub fn emit(&mut self, project: &Path, origin: u64, event: Event) {
-        self.version += 1;
-        let envelope = Envelope { project: project.to_path_buf(), origin, event };
-        self.listeners.retain(|listener| listener.send(envelope.clone()).is_ok());
-    }
-
-    pub fn problems_of(&self, project: &Path) -> Vec<Problem> {
-        self.problems.iter().filter(|(of, _)| same(of, project)).map(|(_, problem)| problem.clone()).collect()
-    }
-
-    /// Sets the problem `key` (or with no text, solves it) and tells the listeners.
-    pub fn problem(&mut self, project: &Path, key: &str, title: &str, text: Option<String>) {
-        let before = self.problems.len();
-        self.problems.retain(|(of, problem)| !(same(of, project) && problem.key == key));
-        if text.is_none() && self.problems.len() == before {
-            return;
-        }
-        if let Some(text) = text {
-            self.problems.push((project.to_path_buf(), Problem { key: key.to_owned(), title: title.to_owned(), text }));
-        }
-        let all = self.problems_of(project);
-        self.emit(project, 0, Event::Problems(all));
-    }
-
-    pub fn enqueue(&mut self, game: &Game, title: String, work: Work) -> u64 {
-        self.next += 1;
-        let job = Job { id: self.next, project: game.dir.clone(), title, state: JobState::Queued, text: String::new() };
-        self.jobs.push(job.clone());
-        let over = self.jobs.iter().filter(|job| job.over()).count();
-        if over > KEPT {
-            // The oldest finished ones go.
-            let mut extra = over - KEPT;
-            self.jobs.retain(|job| {
-                let goes = job.over() && extra > 0;
-                extra -= usize::from(goes);
-                !goes
-            });
-        }
-        self.queue.push_back(Task { id: job.id, game: game.clone(), work });
-        self.emit(&game.dir, 0, Event::Job(job));
-        self.next
-    }
-
-    /// The job's new state, told to the listeners.
-    pub fn update(&mut self, id: u64, state: JobState, text: String) {
-        let Some(job) = self.jobs.iter_mut().find(|job| job.id == id) else { return };
-        (job.state, job.text) = (state, text);
-        let job = job.clone();
-        self.emit(&job.project.clone(), 0, Event::Job(job));
-    }
-}
 
 impl Service {
     /// Starts the session's two threads: the worker and the watcher of the sources.
@@ -233,7 +135,40 @@ impl Service {
 
     /// A client of that role (`editor`, `blender`) is connected for the project.
     pub fn has_client(&self, dir: &Path, role: &str) -> bool {
-        self.state().clients.iter().any(|(_, of, has)| has == role && same(of, dir))
+        self.state().clients.iter().any(|client| client.role == role && same(&client.project, dir))
+    }
+
+    /// The project's clients, as lines: role and what it has open.
+    pub fn clients(&self, dir: &Path) -> Vec<String> {
+        self.state().clients.iter().filter(|client| same(&client.project, dir)).map(|client| format!("{} {}", client.role, client.file.as_deref().unwrap_or("")).trim().to_owned()).collect()
+    }
+
+    /// A client says what it has open (an asset path); what waited to be selected there is
+    /// said to it.
+    pub fn opened(&self, dir: &Path, client: u64, file: &str) {
+        let mut state = self.state();
+        if let Some(found) = state.clients.iter_mut().find(|found| found.id == client) {
+            found.file = Some(file.to_owned());
+        }
+        if let Some(ids) = state.pending.remove(file) {
+            state.emit(dir, 0, Event::Said { from: "session".into(), topic: "select".into(), data: json!({ "file": file, "ids": ids }) });
+        }
+    }
+
+    /// Shows the objects `ids` of `file` (an asset path made in Blender) in Blender: the
+    /// Blender that has the file open selects them; with none, one is started on its `.blend`
+    /// and selects them when it has it open.
+    pub fn edit(&self, dir: &Path, file: &str, ids: Vec<String>) -> Result<(), String> {
+        let source = self.sources(dir).into_iter().find(|source| source.target == file).ok_or_else(|| format!("{file} is not made in Blender"))?;
+        let mut state = self.state();
+        let open = state.clients.iter().any(|client| client.role == "blender" && same(&client.project, dir) && client.file.as_deref() == Some(file));
+        if open {
+            state.emit(dir, 0, Event::Said { from: "session".into(), topic: "select".into(), data: json!({ "file": file, "ids": ids }) });
+            return Ok(());
+        }
+        state.pending.insert(file.to_owned(), ids);
+        drop(state);
+        crate::launch::blender(&source.blend, None)
     }
 
     /// A problem something else found (`text` none: it is solved).
