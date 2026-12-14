@@ -28,6 +28,9 @@ pub struct Settings {
     /// What the Blender in use was last prepared with (`toolchain::prepare`).
     #[serde(default)]
     pub prepared: Option<String>,
+    /// The projects whose `after_import` action runs after each import (the hub's switch).
+    #[serde(default)]
+    pub after_import: Vec<PathBuf>,
 }
 
 impl Settings {

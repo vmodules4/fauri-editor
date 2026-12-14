@@ -99,9 +99,40 @@ impl Service {
         Ok(ids)
     }
 
-    /// Queues a program run in the project folder.
-    pub fn command(&self, dir: &Path, title: &str, key: &str, program: &str, args: &[String]) -> Result<u64, String> {
-        self.queue(dir, title.to_owned(), Work::Command { key: key.to_owned(), program: program.to_owned(), args: args.to_vec() })
+    /// Runs the project's action of that name (`project.ron`, read again now) with the
+    /// further arguments: queued as a job, or - a detached one, a window of its own - started at
+    /// once beside the queue. Its failure is the problem `action:<name>`.
+    pub fn run(&self, dir: &Path, name: &str, more: &[String]) -> Result<u64, String> {
+        let game = Game::open(dir)?;
+        let action = game.project.actions.iter().find(|action| action.name == name).ok_or_else(|| format!("{} has no action \"{name}\" (project.ron, `actions`)", game.project.name))?;
+        let work = Work::Command { key: format!("action:{name}"), program: action.program.clone(), args: action.args.iter().chain(more).cloned().collect() };
+        if !action.detached {
+            return self.queue(dir, name.to_owned(), work);
+        }
+        if !self.knows(dir) {
+            return Err("the session does not have that project open".to_owned());
+        }
+        let id = self.state().begin(&game, name.to_owned());
+        let service = self.clone();
+        std::thread::spawn(move || crate::worker::alone(&service, Task { id, game, work }));
+        Ok(id)
+    }
+
+    /// Whether the project's `after_import` action runs after each import (kept in the hub's
+    /// settings).
+    pub fn after_import(&self, dir: &Path) -> bool {
+        crate::tools::Settings::load().after_import.iter().any(|project| same(project, dir))
+    }
+
+    pub fn set_after_import(&self, dir: &Path, on: bool) -> Result<(), String> {
+        let mut settings = crate::tools::Settings::load();
+        settings.after_import.retain(|project| !same(project, dir));
+        if on {
+            settings.after_import.push(crate::game::clean(dir));
+        }
+        settings.save()?;
+        self.state().version += 1;
+        Ok(())
     }
 
     /// Queues the install of the hub's own Blender (a job of the project that asked).

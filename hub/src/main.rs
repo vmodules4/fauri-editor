@@ -3,7 +3,8 @@
 //! (`session`: from then on its sources are imported when they change, and the jobs and the
 //! problems show here) and shows its page (`page`): its scenes and prefabs, each opened in
 //! Blender and in the project's editor side by side by one button, new ones made from a
-//! template, the editor alone, and Blender installed when the machine has none. The session is
+//! template, the editor alone, Blender installed when the machine has none, and the project's
+//! own actions (play, build, send to a headset) with the devices connected. The session is
 //! served to the editor, Blender and the `eng` command (`eng_session::bus`).
 //!
 //!   cargo run --manifest-path editor/Cargo.toml -p eng-hub [-- --root <folder to look for projects in>]
@@ -16,6 +17,7 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod act;
+mod devices;
 mod list;
 mod page;
 mod projects;
@@ -70,6 +72,10 @@ enum Does {
     New(Kind),
     /// The hub's own Blender.
     Install,
+    /// That action of the project (`project.ron`).
+    Run(usize),
+    /// The switch of the project's action after an import.
+    AfterImport,
 }
 
 fn main() -> AppExit {
@@ -104,7 +110,7 @@ fn main() -> AppExit {
         })
         .insert_resource(ClearColor(BACKGROUND))
         .insert_resource(Hub { root, added, entries, status, running: Vec::new(), dialog: None, dirty: true, page: Page::Projects, name: String::new() })
-        .add_plugins(session::plugin)
+        .add_plugins((session::plugin, devices::plugin))
         .add_systems(Startup, (list::spawn, move |session: Res<session::Session>, mut hub: ResMut<Hub>| {
             for (index, dir) in watched.iter().enumerate() {
                 match session.service.open(dir) {

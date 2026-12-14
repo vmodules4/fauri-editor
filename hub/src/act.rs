@@ -113,6 +113,22 @@ pub fn press(buttons: Query<(&Interaction, &Does), Changed<Interaction>>, mut hu
                     Err(error) => error,
                 };
             }
+            (Does::Run(at), Some((index, dir))) => {
+                let Some(action) = hub.entries.get(index).and_then(|entry| entry.project.as_ref().ok()).and_then(|project| project.actions.get(at)).map(|action| action.name.clone()) else { continue };
+                // An unattended run must not put a window on the screen.
+                let more: Vec<String> = if launch::unattended() { ["--background", "--mute", "--exit-after", "20"].map(str::to_owned).to_vec() } else { Vec::new() };
+                hub.status = match session.service.run(&dir, &action, &more) {
+                    Ok(_) => format!("{action}..."),
+                    Err(error) => error,
+                };
+            }
+            (Does::AfterImport, Some((_, dir))) => {
+                let on = !session.service.after_import(&dir);
+                if let Err(error) = session.service.set_after_import(&dir, on) {
+                    hub.status = error;
+                }
+                hub.dirty = true;
+            }
             (Does::Remove(index), _) => {
                 let Some(dir) = hub.entries.get(index).map(|entry| entry.dir.clone()) else { continue };
                 hub.added.retain(|added| *added != dir);

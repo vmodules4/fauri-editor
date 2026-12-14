@@ -64,6 +64,12 @@ pub enum Request {
     New { kind: crate::create::Kind, name: String },
     /// The hub's own Blender, installed and prepared.
     Install,
+    /// The project's action of that name (`project.ron`), with further arguments.
+    Run {
+        action: String,
+        #[serde(default)]
+        args: Vec<String>,
+    },
     /// A problem the sender found with `blend` itself (its export failed).
     Report { blend: PathBuf, problem: String },
     Status,

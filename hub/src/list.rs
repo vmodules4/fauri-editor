@@ -19,6 +19,8 @@ pub const DIM: Color = Color::srgb(0.56, 0.57, 0.62);
 pub enum Part {
     Title,
     List,
+    /// The project's actions and devices.
+    Tools,
     Bar,
 }
 
@@ -57,6 +59,7 @@ pub fn spawn(mut commands: Commands) {
         page.spawn((Part::Title, row.clone()));
         page.spawn((Part::List, RelativeCursorPosition::default(), ScrollPosition::default(), Node { flex_grow: 1.0, min_height: Val::Px(0.0), overflow: Overflow::scroll_y(), ..column.clone() }));
         page.spawn((Problems, RelativeCursorPosition::default(), ScrollPosition::default(), Node { flex_shrink: 0.0, max_height: Val::Percent(40.0), overflow: Overflow::scroll_y(), ..column.clone() }));
+        page.spawn((Part::Tools, Node { flex_wrap: FlexWrap::Wrap, row_gap: Val::Px(6.0), ..row.clone() }));
         page.spawn((Part::Bar, row));
         page.spawn((Status, label("", 13.0, DIM)));
     });
@@ -78,7 +81,7 @@ pub fn scroll(wheel: Res<AccumulatedMouseScroll>, mut lists: Query<(&RelativeCur
     }
 }
 
-pub fn build(mut commands: Commands, mut hub: ResMut<Hub>, session: Res<Session>, parts: Query<(Entity, &Part)>, mut statuses: Query<&mut Text, With<Status>>) {
+pub fn build(mut commands: Commands, mut hub: ResMut<Hub>, session: Res<Session>, devices: Res<crate::devices::Devices>, parts: Query<(Entity, &Part)>, mut statuses: Query<&mut Text, With<Status>>) {
     for mut text in &mut statuses {
         if text.0 != hub.status {
             text.0.clone_from(&hub.status);
@@ -97,7 +100,7 @@ pub fn build(mut commands: Commands, mut hub: ResMut<Hub>, session: Res<Session>
         node.despawn_related::<Children>();
         match (&project, part) {
             (Some((dir, project)), part) => {
-                node.with_children(|node| crate::page::fill(node, *part, dir, project, &hub.name, &session));
+                node.with_children(|node| crate::page::fill(node, *part, dir, project, &hub.name, &session, &devices));
             }
             (None, Part::Title) => {
                 node.with_child(label("Projects", 22.0, TEXT));
@@ -108,6 +111,7 @@ pub fn build(mut commands: Commands, mut hub: ResMut<Hub>, session: Res<Session>
                     button(bar, "Refresh", Does::Refresh);
                 });
             }
+            (None, Part::Tools) => {}
             (None, Part::List) => {
                 node.with_children(|list| projects(list, &hub));
             }

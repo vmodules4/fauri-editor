@@ -94,6 +94,10 @@ fn handle(service: &Service, project: &Path, id: u64, role: &str, request: Reque
             Ok(id) => reply(Event::Accepted { ids: vec![id] }),
             Err(why) => reply(Event::Refused { why }),
         },
+        Request::Run { action, args } => match service.run(project, &action, &args) {
+            Ok(id) => reply(Event::Accepted { ids: vec![id] }),
+            Err(why) => reply(Event::Refused { why }),
+        },
         Request::Report { blend, problem } => service.report_source(project, &blend, (!problem.is_empty()).then_some(problem)),
         Request::Status => {
             let view = service.view();

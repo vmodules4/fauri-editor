@@ -1,6 +1,8 @@
 //! A project's page: its scenes and prefabs made in Blender, each with what goes on with it
 //! and a button that opens it in Blender and in the project's editor; below them the name of a
-//! new one and the buttons that make it; and where Blender is, or the button that installs it.
+//! new one and the buttons that make it; where Blender is, or the button that installs it; and
+//! the project's own actions (`project.ron`) as buttons, with the switch of the one run after
+//! each import and the devices connected.
 
 use std::path::Path;
 
@@ -13,7 +15,7 @@ use crate::Does;
 use crate::list::{DIM, Part, TEXT, button, card, label};
 use crate::session::Session;
 
-pub fn fill(node: &mut ChildSpawnerCommands, part: Part, dir: &Path, project: &Project, name: &str, session: &Session) {
+pub fn fill(node: &mut ChildSpawnerCommands, part: Part, dir: &Path, project: &Project, name: &str, session: &Session, devices: &crate::devices::Devices) {
     match part {
         Part::Title => {
             button(node, "< Projects", Does::Back);
@@ -21,6 +23,17 @@ pub fn fill(node: &mut ChildSpawnerCommands, part: Part, dir: &Path, project: &P
             node.spawn(label(dir.display().to_string(), 12.0, DIM));
         }
         Part::List => sources(node, dir, session),
+        Part::Tools => {
+            for (index, action) in project.actions.iter().enumerate() {
+                button(node, &action.name, Does::Run(index));
+            }
+            if let Some(after) = &project.after_import {
+                button(node, &format!("After import: {after} [{}]", if session.service.after_import(dir) { "on" } else { "off" }), Does::AfterImport);
+            }
+            if project.devices {
+                node.spawn(label(devices.line(), 12.0, DIM));
+            }
+        }
         Part::Bar => {
             button(node, "Editor", Does::Editor);
             node.spawn(label(format!("New: {name}_"), 14.0, TEXT));

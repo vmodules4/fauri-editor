@@ -42,8 +42,9 @@ pub fn import(args: &Args) -> Result<bool, String> {
     if chosen.is_empty() {
         println!("nothing to import: the assets are made of the sources as they are");
     }
-    if ok && push && game.dir.join("push-quest.ps1").is_file() {
-        let done = eng_session::run::run(Command::new("pwsh").args(["-NoProfile", "-File", "push-quest.ps1"]).current_dir(&game.dir))?;
+    let after = game.project.after_import.as_ref().and_then(|name| game.project.actions.iter().find(|action| &action.name == name));
+    if let (true, true, Some(action)) = (ok, push, after) {
+        let done = eng_session::run::run(Command::new(&action.program).args(&action.args).current_dir(&game.dir))?;
         println!("{}", done.tail(if done.ok { 1 } else { 10 }));
         ok = done.ok;
     }
@@ -150,9 +151,24 @@ pub fn report(args: &Args) -> Result<bool, String> {
 }
 
 pub fn set(args: &Args) -> Result<bool, String> {
-    let [what, file] = args.plain.as_slice() else { return Err("eng set blender <blender executable> | auto".to_owned()) };
+    let [what, file] = args.plain.as_slice() else { return Err("eng set blender <blender executable> | auto\neng set after-import on | off [--game <folder>]".to_owned()) };
+    if what == "after-import" {
+        let game = eng_session::Game::above(Path::new(args.value("--game").unwrap_or(".")))?;
+        let mut settings = tools::Settings::load();
+        settings.after_import.retain(|project| !same(project, &game.dir));
+        if file == "on" {
+            settings.after_import.push(game.dir.clone());
+        }
+        settings.save()?;
+        println!("{}: after an import {}", game.project.name, match (&game.project.after_import, file == "on") {
+            (Some(action), true) => format!("\"{action}\" runs"),
+            (None, true) => "nothing runs (project.ron names no `after_import`)".to_owned(),
+            (_, false) => "nothing runs".to_owned(),
+        });
+        return Ok(true);
+    }
     if what != "blender" {
-        return Err(format!("eng set: {what} is not a setting (blender)"));
+        return Err(format!("eng set: {what} is not a setting (blender, after-import)"));
     }
     if file == "auto" {
         let mut settings = tools::Settings::load();

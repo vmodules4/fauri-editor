@@ -47,8 +47,6 @@ def start():
     command = [here.eng, "import", here.blend, "--exported"]
     for link in instances.links():
         command += ["--link", os.path.abspath(link)]
-    if prefs().push_quest:
-        command.append("--push")
     if bpy.app.background:
         done = subprocess.run(command, capture_output=True, text=True, creationflags=FLAGS)
         finish(done.returncode, done.stdout + done.stderr)

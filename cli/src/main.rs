@@ -8,23 +8,29 @@
 //! eng new scene|prefab <name> [--game <folder>] [--open]
 //! eng open <file.blend>
 //! eng tools [install]
+//! eng run <action> [--game <folder>] [-- <further arguments>]
+//! eng actions [--game <folder>]
+//! eng devices
 //! eng edit <asset path> [<object id>...] [--game <folder>]
 //! eng say <topic> <json> [--game <folder>]
 //! eng report <file.blend> [<problem>]
 //! eng serve <game folder>...
 //! eng set blender <blender executable> | auto
+//! eng set after-import on | off [--game <folder>]
 //! ```
 //!
 //! * `import`: a `.blend` (or with none every stale source, `--force`: every source) -> the
 //!   game's assets. `--exported`: the caller has written the export itself (Blender's add-on
-//!   on save, with the files the `.blend` links). `--push`: then send the changed assets to
-//!   the headset (the game's `push-quest.ps1`).
+//!   on save, with the files the `.blend` links). `--push`: then run the project's
+//!   `after_import` action (send the changed assets to a headset).
 //! * `check`: is what git holds what the code and the sources make; exit 1 when not.
 //! * `status`: the session's jobs and problems, or without one the stale sources.
 //! * `new`: a scene (`art/scenes/<name>.blend`) or a prefab (`art/prefabs/<name>.blend`) from
 //!   the engine's template, imported at once; `--open`: then opened in Blender.
 //! * `open`: the file in Blender, and its scene in the project's open editor.
 //! * `tools`: where the programs are; `install`: the hub's own Blender with the add-ons.
+//! * `run`: one of the project's own actions (`project.ron`: play, build, send to a headset),
+//!   `actions` lists them; `devices`: the Android devices connected (adb).
 //! * `edit`: the asset's source in Blender with those objects selected (a Blender that has it
 //!   open selects them, else one is started), as Enter in the editor does.
 //! * `say`: a word to the project's windows (`eng say open '{"file": "scenes/room.bsn"}'`: the
@@ -36,6 +42,7 @@
 //! through it - its window shows the job and the problem; without one `import` does the work
 //! itself. The game is the project above the file, the folder given, or the current folder.
 
+mod act;
 mod commands;
 mod make;
 mod serve;
@@ -48,16 +55,21 @@ use eng_session::Game;
 /// The arguments after the command: the plain ones, the flags, and the options with a value.
 pub struct Args {
     pub plain: Vec<String>,
+    /// What follows a lone `--`, as it is.
+    pub rest: Vec<String>,
     flags: Vec<String>,
     values: Vec<(String, String)>,
 }
 
 impl Args {
     fn parse(args: impl IntoIterator<Item = String>, with_value: &[&str]) -> Result<Self, String> {
-        let mut parsed = Self { plain: Vec::new(), flags: Vec::new(), values: Vec::new() };
+        let mut parsed = Self { plain: Vec::new(), rest: Vec::new(), flags: Vec::new(), values: Vec::new() };
         let mut args = args.into_iter();
         while let Some(arg) = args.next() {
-            if with_value.contains(&arg.as_str()) {
+            if arg == "--" {
+                parsed.rest = args.collect();
+                break;
+            } else if with_value.contains(&arg.as_str()) {
                 parsed.values.push((arg.clone(), args.next().ok_or(format!("{arg} needs a value"))?));
             } else if arg.starts_with("--") {
                 parsed.flags.push(arg);
@@ -104,10 +116,13 @@ fn main() -> ExitCode {
         "open" => make::open(&parsed),
         "tools" => make::tools(&parsed),
         "say" => make::say(&parsed),
+        "run" => act::run(&parsed),
+        "actions" => act::actions(&parsed),
+        "devices" => act::devices(&parsed),
         "edit" => make::edit(&parsed),
         "serve" => serve::serve(&parsed),
         "set" => commands::set(&parsed),
-        _ => Err("usage: eng import | check | status | sources | new | open | edit | say | tools | report | serve | set  (see editor/README.md)".to_owned()),
+        _ => Err("usage: eng import | check | status | sources | new | open | run | actions | devices | edit | say | tools | report | serve | set  (see editor/README.md)".to_owned()),
     };
     match done {
         Ok(true) => ExitCode::SUCCESS,

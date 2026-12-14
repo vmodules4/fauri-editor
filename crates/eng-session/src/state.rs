@@ -111,6 +111,15 @@ impl State {
         self.next
     }
 
+    /// A job that runs on a thread of its own, beside the queue: listed as running at once.
+    pub fn begin(&mut self, game: &Game, title: String) -> u64 {
+        self.next += 1;
+        let job = Job { id: self.next, project: game.dir.clone(), title, state: JobState::Running, text: String::new() };
+        self.jobs.push(job.clone());
+        self.emit(&game.dir, 0, Event::Job(job));
+        self.next
+    }
+
     /// The job's new state, told to the listeners.
     pub fn update(&mut self, id: u64, state: JobState, text: String) {
         let Some(job) = self.jobs.iter_mut().find(|job| job.id == id) else { return };

@@ -17,9 +17,6 @@ use crate::run::run;
 use crate::service::{Service, Task, Work};
 use crate::watch::Seen;
 
-/// The game's own script that sends its changed assets to the headset, run after an import
-/// that asked for it.
-const PUSH: &str = "push-quest.ps1";
 /// How often the sources are listed again.
 const RELIST: Duration = Duration::from_secs(4);
 const TOOLS: [&str; 3] = ["tools:blender", "tools:converter", "tools:scripts"];
@@ -38,6 +35,32 @@ struct End {
     then: Vec<(String, Work)>,
 }
 
+/// Runs a job that is not in the queue (a detached action) to its end.
+pub(crate) fn alone(service: &Service, task: Task) {
+    let end = run_task(service, &task);
+    finish(service, &task, end);
+}
+
+fn finish(service: &Service, task: &Task, end: End) {
+    let mut state = service.state();
+    let dir = &task.game.dir;
+    match end.result {
+        Ok(text) => {
+            for key in &end.solved {
+                state.problem(dir, key, "", None);
+            }
+            state.update(task.id, JobState::Done, text);
+            for (title, work) in end.then {
+                state.enqueue(&task.game, title, work);
+            }
+        }
+        Err((key, title, text)) => {
+            state.problem(dir, &key, &title, Some(text.clone()));
+            state.update(task.id, JobState::Failed, text);
+        }
+    }
+}
+
 fn work(service: &Service) {
     loop {
         let task = {
@@ -54,23 +77,7 @@ fn work(service: &Service) {
             }
         };
         let end = run_task(service, &task);
-        let mut state = service.state();
-        let dir = &task.game.dir;
-        match end.result {
-            Ok(text) => {
-                for key in &end.solved {
-                    state.problem(dir, key, "", None);
-                }
-                state.update(task.id, JobState::Done, text);
-                for (title, work) in end.then {
-                    state.enqueue(&task.game, title, work);
-                }
-            }
-            Err((key, title, text)) => {
-                state.problem(dir, &key, &title, Some(text.clone()));
-                state.update(task.id, JobState::Failed, text);
-            }
-        }
+        finish(service, &task, end);
     }
 }
 
@@ -87,12 +94,15 @@ fn run_task(service: &Service, task: &Task) -> End {
     let mut say = |text: String| service.state().update(task.id, JobState::Running, text);
     match &task.work {
         Work::Import { source, from, push } => {
-            let wants_push = *push && game.dir.join(PUSH).is_file();
-            let push = || ("Push to Quest".to_owned(), Work::Command { key: "push".into(), program: "pwsh".into(), args: ["-NoProfile", "-File", PUSH].map(str::to_owned).to_vec() });
+            // What the project does after an import (send the assets to a headset), when the
+            // request or the hub's switch asks for it.
+            let after = (*push || service.after_import(&game.dir)).then_some(game.project.after_import.as_ref()).flatten().and_then(|name| game.project.actions.iter().find(|action| &action.name == name));
+            let queued = |name: &str| service.state().queue.iter().any(|task| matches!(&task.work, Work::Command { key, .. } if key == &format!("action:{name}")));
+            let then = after.filter(|action| !queued(&action.name)).map(|action| (action.name.clone(), Work::Command { key: format!("action:{}", action.name), program: action.program.clone(), args: action.args.clone() }));
             End {
                 result: import(game, source, from).map_err(|failure| problem(game, source, failure)),
                 solved: std::iter::once(format!("import:{}", source.source)).chain(TOOLS.map(str::to_owned)).collect(),
-                then: wants_push.then(push).into_iter().collect(),
+                then: then.into_iter().collect(),
             }
         }
         Work::Command { key, program, args } => {

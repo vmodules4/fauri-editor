@@ -16,6 +16,7 @@
 pub mod bus;
 pub mod check;
 pub mod create;
+pub mod devices;
 pub mod game;
 pub mod import;
 pub mod launch;

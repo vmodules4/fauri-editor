@@ -28,17 +28,11 @@ class EnginePreferences(bpy.types.AddonPreferences):
         description="Share the selection with the engine's editor and let its camera follow this view (through the hub)",
         default=True,
     )
-    push_quest: bpy.props.BoolProperty(  # type: ignore
-        name="Push to Quest",
-        description="After the import, send the changed files to the app on the headset (the game's push-quest.ps1)",
-        default=False,
-    )
 
     def draw(self, context):
         self.layout.prop(self, "on_save")
         self.layout.prop(self, "eng")
         self.layout.prop(self, "link")
-        self.layout.prop(self, "push_quest")
 
 
 @bpy.app.handlers.persistent
@@ -100,7 +94,6 @@ class ENGINE_PT_panel(bpy.types.Panel):
             return
         layout.label(text=here.source, icon="EXPORT" if here.listed else "ERROR")
         layout.prop(save.prefs(), "on_save")
-        layout.prop(save.prefs(), "push_quest")
         layout.prop(save.prefs(), "link")
         layout.label(text="Linked with the editor" if link.state["sock"] is not None else "No hub open: not linked", icon="LINKED" if link.state["sock"] is not None else "UNLINKED")
         layout.operator(ENGINE_OT_export.bl_idname, icon="FILE_REFRESH")

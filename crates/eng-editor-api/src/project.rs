@@ -14,6 +14,17 @@
 //!     // The scene's depth for materials that read it (exact ground fog); off when it costs the
 //!     // frame too much. The game passes the same to `eng_graphics_core::SceneLightPlugin`.
 //!     scene_depth: true,
+//!     // What the hub's page offers to do with the project, as buttons (`eng run <name>`): a
+//!     // program run in the project folder. `detached`: it is a window of its own (the game)
+//!     // and runs beside the session's other jobs, which otherwise go one at a time.
+//!     actions: [
+//!         (name: "Play", program: "cargo", args: ["run", "-p", "my-game", "--"], detached: true),
+//!         (name: "Push to Quest", program: "pwsh", args: ["-NoProfile", "-File", "push-quest.ps1"]),
+//!     ],
+//!     // The action run after each import while the hub's switch for it is on.
+//!     after_import: Some("Push to Quest"),
+//!     // The page shows the Android devices connected (adb).
+//!     devices: true,
 //! )
 //! ```
 
@@ -35,6 +46,24 @@ pub struct Project {
     pub editor: Option<String>,
     #[serde(default = "default_scene_depth")]
     pub scene_depth: bool,
+    #[serde(default)]
+    pub actions: Vec<Action>,
+    #[serde(default)]
+    pub after_import: Option<String>,
+    #[serde(default)]
+    pub devices: bool,
+}
+
+/// Something the hub's page offers to do with the project: a program run in its folder.
+#[derive(Debug, Clone, PartialEq, Deserialize)]
+pub struct Action {
+    pub name: String,
+    pub program: String,
+    #[serde(default)]
+    pub args: Vec<String>,
+    /// A window of its own: runs beside the session's queue of jobs.
+    #[serde(default)]
+    pub detached: bool,
 }
 
 fn default_scene_depth() -> bool {
@@ -106,8 +135,10 @@ mod tests {
 
     #[test]
     fn a_project_file_reads_with_defaults() {
-        let project = Project::parse(r#"(name: "Game", editor: Some("game-editor"))"#).unwrap();
-        assert_eq!(project, Project { name: "Game".into(), assets: "assets".into(), folders: vec!["scenes".into(), "prefabs".into(), "materials".into()], editor: Some("game-editor".into()), scene_depth: true });
+        let project = Project::parse(r#"(name: "Game", editor: Some("game-editor"), actions: [(name: "Play", program: "cargo", args: ["run"], detached: true), (name: "Pack", program: "pack")], after_import: Some("Pack"))"#).unwrap();
+        let actions = vec![Action { name: "Play".into(), program: "cargo".into(), args: vec!["run".into()], detached: true }, Action { name: "Pack".into(), program: "pack".into(), args: Vec::new(), detached: false }];
+        assert_eq!(project, Project { name: "Game".into(), assets: "assets".into(), folders: vec!["scenes".into(), "prefabs".into(), "materials".into()], editor: Some("game-editor".into()), scene_depth: true, actions, after_import: Some("Pack".into()), devices: false });
+        assert!(Project::parse(r#"(name: "Game")"#).unwrap().actions.is_empty());
         assert!(Project::parse("(assets: \"x\")").is_err());
     }
 
