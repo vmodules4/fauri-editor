@@ -69,6 +69,18 @@ impl Lock {
         text
     }
 
+    /// Drops the sources that are no longer among `current` (their `.blend` was deleted or moved
+    /// out of the list); the files only they made, to delete.
+    pub fn forget(&mut self, current: &[Source]) -> Vec<String> {
+        let gone: Vec<String> = self.0.keys().filter(|name| !current.iter().any(|source| &source.source == *name)).cloned().collect();
+        let mut files: Vec<String> = gone.iter().filter_map(|name| self.0.remove(name)).flat_map(|entry| entry.outputs).collect();
+        let kept: std::collections::BTreeSet<&String> = self.0.values().flat_map(|entry| &entry.outputs).collect();
+        files.retain(|file| !kept.contains(file));
+        files.sort();
+        files.dedup();
+        files
+    }
+
     /// The files the other sources make, each with one source that makes it.
     pub fn others(&self, source: &str) -> BTreeMap<String, String> {
         self.0.iter().filter(|(other, _)| *other != source).flat_map(|(other, entry)| entry.outputs.iter().map(move |file| (file.clone(), other.clone()))).collect()
@@ -154,6 +166,10 @@ mod tests {
         lock.record(&game, &hall, &[], made(&["scenes/hall.bsn", "textures/oak.png"])).unwrap();
         assert_eq!(lock.others("art/export/room.glb")["textures/oak.png"], "art/export/hall.glb");
         assert_eq!(lock.record(&game, &source, &[], made(&["scenes/room.bsn"])).unwrap(), ["materials/wood.bsn"]);
+        // The hall's .blend is gone: its own files go, the room keeps its own.
+        lock.record(&game, &source, &[], made(&["scenes/room.bsn", "textures/oak.png"])).unwrap();
+        assert_eq!(lock.forget(std::slice::from_ref(&source)), ["scenes/hall.bsn"]);
+        assert!(!lock.0.contains_key("art/export/hall.glb"));
         // A lock of before the files were listed reads, with none.
         assert!(Lock::parse("# x\nart/export/a.glb\t0123\n").0["art/export/a.glb"].outputs.is_empty());
         std::fs::remove_dir_all(&dir).unwrap();

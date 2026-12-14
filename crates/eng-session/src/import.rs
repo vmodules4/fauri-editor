@@ -46,6 +46,10 @@ fn work(game: &Game, source: &Source, from: &From) -> Result<String, Failure> {
     };
     let converter = tools::converter(game).map_err(|error| Failure::Tool("converter", error))?;
     let mut lock = Lock::load(game);
+    // A source whose .blend is gone makes nothing any more: its files go (unless the list
+    // cannot be read now, or lacks this very source - then nothing is taken for gone).
+    let known = crate::sources::list(game).ok().filter(|all| all.iter().any(|one| one.source == source.source));
+    let mut gone = known.map(|all| lock.forget(&all)).unwrap_or_default();
     // The files the other sources make, which this one must not make differently.
     let others = std::env::temp_dir().join(format!("eng-others-{}-{}.txt", std::process::id(), NEXT.fetch_add(1, Ordering::Relaxed)));
     let listed: String = lock.others(&source.source).iter().map(|(file, other)| format!("{file}\t{other}\n")).collect();
@@ -57,7 +61,7 @@ fn work(game: &Game, source: &Source, from: &From) -> Result<String, Failure> {
         return Err(Failure::Source(format!("the converter failed:\n{}", done.tail(8))));
     }
     let made = done.text.lines().filter_map(|line| line.strip_prefix("MADE ")).map(|file| file.trim().to_owned()).collect();
-    let gone = lock.record(game, source, &links, made).map_err(Failure::Source)?;
+    gone.extend(lock.record(game, source, &links, made).map_err(Failure::Source)?);
     for file in &gone {
         let path = game.assets.join(file);
         let _ = std::fs::remove_file(&path);
@@ -65,8 +69,7 @@ fn work(game: &Game, source: &Source, from: &From) -> Result<String, Failure> {
         let _ = path.parent().map(std::fs::remove_dir);
     }
     lock.save(game).map_err(Failure::Source)?;
-    let removed = if gone.is_empty() { String::new() } else { format!(" ({} files no longer made removed)", gone.len()) };
-    Ok(done.text.lines().find(|line| line.starts_with("converted ")).map(|line| format!("{line}{removed}")).unwrap_or_else(|| done.tail(1)))
+    let removed = if gone.is_empty() { String::new() } else { format!(" ({} files no longer made removed)", gone.len()) };    Ok(done.text.lines().find(|line| line.starts_with("converted ")).map(|line| format!("{line}{removed}")).unwrap_or_else(|| done.tail(1)))
 }
 
 /// Tells apart the lists of other sources' files this process writes (with its id: another's).
