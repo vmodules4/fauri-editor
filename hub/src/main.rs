@@ -1,19 +1,23 @@
-//! The hub: the game projects (folders with a `project.ron`) found under the hub's
-//! Cargo workspace and the ones added by hand (`list`); Open starts the project's editor
-//! (`projects`) and takes the project into the hub's session (`session`): from then on its
-//! sources are imported when they change, and the jobs and the problems show here. The
-//! session is served to the editor, Blender and the `eng` command (`eng_session::bus`).
+//! The hub: the game projects (folders with a `project.ron`) found under the hub's Cargo
+//! workspace and the ones added by hand (`list`). Open takes a project into the hub's session
+//! (`session`: from then on its sources are imported when they change, and the jobs and the
+//! problems show here) and shows its page (`page`): its scenes and prefabs, each opened in
+//! Blender and in the project's editor side by side by one button, new ones made from a
+//! template, the editor alone, and Blender installed when the machine has none. The session is
+//! served to the editor, Blender and the `eng` command (`eng_session::bus`).
 //!
 //!   cargo run --manifest-path editor/Cargo.toml -p eng-hub [-- --root <folder to look for projects in>]
 //!
-//! `--session <project folder>` takes that project into the session at once, without its
-//! editor (repeatable). `--shot <seconds>:<file.png>` (testing): the window off the screen, a
-//! screenshot at that time, then the hub quits.
+//! `--session <project folder>` opens that project's page at once (repeatable: the others are
+//! only taken into the session). `--shot <seconds>:<file.png>` (testing): the window off the
+//! screen, a screenshot at that time, then the hub quits.
 
 // A built editor is started by a double click: no console window beside it.
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+mod act;
 mod list;
+mod page;
 mod projects;
 mod session;
 
@@ -22,9 +26,17 @@ use std::sync::Mutex;
 use std::sync::mpsc::Receiver;
 
 use bevy::prelude::*;
+use eng_session::create::Kind;
 use projects::{Entry, News};
 
 const BACKGROUND: Color = Color::srgb(0.11, 0.11, 0.13);
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Page {
+    Projects,
+    /// The page of that entry.
+    Project(usize),
+}
 
 #[derive(Resource)]
 struct Hub {
@@ -36,8 +48,11 @@ struct Hub {
     running: Vec<(String, Mutex<Receiver<News>>)>,
     /// The open folder dialog's answer.
     dialog: Option<Mutex<Receiver<Option<PathBuf>>>>,
-    /// The list must be built again.
+    /// The page must be built again.
     dirty: bool,
+    page: Page,
+    /// The name typed for a new scene or prefab.
+    name: String,
 }
 
 #[derive(Component, Clone, Copy)]
@@ -46,6 +61,15 @@ enum Does {
     Remove(usize),
     Add,
     Refresh,
+    /// Back to the projects.
+    Back,
+    /// The project's editor alone.
+    Editor,
+    /// That source of the project in Blender and in the editor.
+    Source(usize),
+    New(Kind),
+    /// The hub's own Blender.
+    Install,
 }
 
 fn main() -> AppExit {
@@ -61,12 +85,12 @@ fn main() -> AppExit {
             _ => eprintln!("unknown argument {arg}"),
         }
     }
-    let root = root.canonicalize().map(|path| PathBuf::from(path.to_string_lossy().trim_start_matches(r"\\?\"))).unwrap_or(root);
+    let root = eng_session::game::clean(&root);
     let added = projects::added();
     let entries = projects::all(&root, &added);
     let status = format!("{} project(s) under {}", entries.len(), root.display());
     let position = if shot.is_some() { bevy::window::WindowPosition::At(IVec2::new(-20_000, -20_000)) } else { default() };
-    let window = Window { title: "Engine Hub".into(), resolution: (900, 600).into(), position, focused: shot.is_none(), ..default() };
+    let window = Window { title: "Engine Hub".into(), resolution: (900, 640).into(), position, focused: shot.is_none(), ..default() };
     App::new()
         .add_plugins(DefaultPlugins.set(WindowPlugin { primary_window: Some(window), ..default() }))
         .add_systems(Update, move |time: Res<Time>, mut commands: Commands, mut exit: MessageWriter<AppExit>, mut taken: Local<bool>| {
@@ -79,95 +103,17 @@ fn main() -> AppExit {
             }
         })
         .insert_resource(ClearColor(BACKGROUND))
-        .insert_resource(Hub { root, added, entries, status, running: Vec::new(), dialog: None, dirty: true })
+        .insert_resource(Hub { root, added, entries, status, running: Vec::new(), dialog: None, dirty: true, page: Page::Projects, name: String::new() })
         .add_plugins(session::plugin)
-        .add_systems(Startup, move |session: Res<session::Session>| {
-            for dir in &watched {
-                if let Err(error) = session.0.open(dir) {
-                    warn!("{}: {error}", dir.display());
+        .add_systems(Startup, (list::spawn, move |session: Res<session::Session>, mut hub: ResMut<Hub>| {
+            for (index, dir) in watched.iter().enumerate() {
+                match session.service.open(dir) {
+                    Ok(()) if index == 0 => hub.page = hub.entries.iter().position(|entry| eng_session::game::same(&entry.dir, dir)).map_or(Page::Projects, Page::Project),
+                    Ok(()) => {}
+                    Err(error) => warn!("{}: {error}", dir.display()),
                 }
             }
-        })
-        .add_systems(Startup, list::spawn)
-        .add_systems(Update, (press, poll, list::build).chain())
+        }))
+        .add_systems(Update, (act::press, act::type_name, act::poll, list::build, list::scroll).chain())
         .run()
-}
-
-fn press(buttons: Query<(&Interaction, &Does), Changed<Interaction>>, mut hub: ResMut<Hub>, session: Res<session::Session>) {
-    for (interaction, does) in &buttons {
-        if *interaction != Interaction::Pressed {
-            continue;
-        }
-        match *does {
-            Does::Open(index) => {
-                let Some(entry) = hub.entries.get(index) else { continue };
-                let name = entry.project.as_ref().map(|project| project.name.clone()).unwrap_or_default();
-                match projects::open(entry) {
-                    Ok(news) => {
-                        // Its sources are watched from now on, whatever the editor does.
-                        if let Err(error) = session.0.open(&entry.dir) {
-                            warn!("{name}: {error}");
-                        }
-                        hub.status = format!("{name}: starting the editor (the first time it is built, which takes a while)...");
-                        hub.running.push((name, Mutex::new(news)));
-                    }
-                    Err(error) => hub.status = format!("{name}: {error}"),
-                }
-            }
-            Does::Remove(index) => {
-                let Some(dir) = hub.entries.get(index).map(|entry| entry.dir.clone()) else { continue };
-                hub.added.retain(|added| *added != dir);
-                projects::save_added(&hub.added);
-                refresh(&mut hub);
-            }
-            Does::Add if hub.dialog.is_none() => {
-                let (send, answer) = std::sync::mpsc::channel();
-                std::thread::spawn(move || send.send(rfd::FileDialog::new().set_title("A project folder (with a project.ron)").pick_folder()));
-                hub.dialog = Some(Mutex::new(answer));
-            }
-            Does::Add => {}
-            Does::Refresh => refresh(&mut hub),
-        }
-    }
-}
-
-fn refresh(hub: &mut Hub) {
-    hub.entries = projects::all(&hub.root, &hub.added);
-    hub.dirty = true;
-}
-
-/// The folder dialog's answer and the editors' news.
-fn poll(mut hub: ResMut<Hub>) {
-    let picked = hub.dialog.as_ref().and_then(|dialog| dialog.lock().ok()?.try_recv().ok());
-    if let Some(picked) = picked {
-        hub.dialog = None;
-        match picked {
-            Some(dir) if dir.join(eng_editor_api::project::PROJECT_FILE).is_file() => {
-                if !hub.added.contains(&dir) {
-                    hub.added.push(dir);
-                    projects::save_added(&hub.added);
-                }
-                refresh(&mut hub);
-            }
-            Some(dir) => hub.status = format!("{} has no {}", dir.display(), eng_editor_api::project::PROJECT_FILE),
-            None => {}
-        }
-    }
-    let mut status = None;
-    hub.running.retain(|(name, news)| {
-        let Ok(news) = news.lock() else { return false };
-        while let Ok(item) = news.try_recv() {
-            match item {
-                News::Line(line) => status = Some(format!("{name}: {line}")),
-                News::Ended(end) => {
-                    status = Some(format!("{name}: the editor closed ({end})"));
-                    return false;
-                }
-            }
-        }
-        true
-    });
-    if let Some(status) = status {
-        hub.status = status;
-    }
 }

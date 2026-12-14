@@ -5,9 +5,13 @@
 //! eng check [<game folder>] [--editor <the game's editor executable>] [--no-types]
 //! eng status [<game folder>]
 //! eng sources [<file or folder of the game>] [--json]
+//! eng new scene|prefab <name> [--game <folder>] [--open]
+//! eng open <file.blend>
+//! eng tools [install]
+//! eng say <topic> <json> [--game <folder>]
 //! eng report <file.blend> [<problem>]
 //! eng serve <game folder>...
-//! eng set blender <blender executable>
+//! eng set blender <blender executable> | auto
 //! ```
 //!
 //! * `import`: a `.blend` (or with none every stale source, `--force`: every source) -> the
@@ -16,6 +20,12 @@
 //!   the headset (the game's `push-quest.ps1`).
 //! * `check`: is what git holds what the code and the sources make; exit 1 when not.
 //! * `status`: the session's jobs and problems, or without one the stale sources.
+//! * `new`: a scene (`art/scenes/<name>.blend`) or a prefab (`art/prefabs/<name>.blend`) from
+//!   the engine's template, imported at once; `--open`: then opened in Blender.
+//! * `open`: the file in Blender, and its scene in the project's open editor.
+//! * `tools`: where the programs are; `install`: the hub's own Blender with the add-ons.
+//! * `say`: a word to the project's windows (`eng say open '{"file": "scenes/room.bsn"}'`: the
+//!   open editor shows that file).
 //! * `report`: a problem Blender's add-on found with the file itself (no text: solved).
 //! * `serve`: the session without the hub's window, until it is stopped.
 //!
@@ -24,6 +34,7 @@
 //! itself. The game is the project above the file, the folder given, or the current folder.
 
 mod commands;
+mod make;
 mod serve;
 
 use std::path::{Path, PathBuf};
@@ -86,9 +97,13 @@ fn main() -> ExitCode {
         "status" => commands::status(&parsed),
         "sources" => commands::sources(&parsed),
         "report" => commands::report(&parsed),
+        "new" => make::new(&parsed),
+        "open" => make::open(&parsed),
+        "tools" => make::tools(&parsed),
+        "say" => make::say(&parsed),
         "serve" => serve::serve(&parsed),
         "set" => commands::set(&parsed),
-        _ => Err("usage: eng import | check | status | sources | report | serve | set  (see editor/README.md)".to_owned()),
+        _ => Err("usage: eng import | check | status | sources | new | open | tools | report | serve | set  (see editor/README.md)".to_owned()),
     };
     match done {
         Ok(true) => ExitCode::SUCCESS,

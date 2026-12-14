@@ -25,7 +25,7 @@ pub fn import(args: &Args) -> Result<bool, String> {
     let all = sources::list(&game)?;
     let lock = Lock::load(&game);
     let chosen: Vec<_> = match &blend {
-        Some(blend) => vec![all.iter().find(|source| same(&source.blend, blend)).ok_or_else(|| format!("{} is not in import.ron (section `blender`): nothing is made of it.", game.relative(blend)))?],
+        Some(blend) => vec![all.iter().find(|source| same(&source.blend, blend)).ok_or_else(|| format!("nothing is made of {}: put it below art/scenes or art/prefabs, or name it in import.ron (section `blender`).", game.relative(blend)))?],
         None => all.iter().filter(|source| force || !lock.fresh(&game, source)).collect(),
     };
     let from = if exported { From::Exported { links: links.iter().map(|link| clean(link)).collect() } } else { From::Blend };
@@ -51,7 +51,7 @@ pub fn import(args: &Args) -> Result<bool, String> {
 }
 
 /// Waits for the jobs the session made of the request, printing each as it ends.
-fn through(client: &mut Client) -> Result<bool, String> {
+pub fn through(client: &mut Client) -> Result<bool, String> {
     let (mut waiting, mut over, mut ok): (Option<Vec<u64>>, Vec<Job>, bool) = (None, Vec::new(), true);
     loop {
         match client.event().ok_or("the session went away")? {
@@ -147,9 +147,16 @@ pub fn report(args: &Args) -> Result<bool, String> {
 }
 
 pub fn set(args: &Args) -> Result<bool, String> {
-    let [what, file] = args.plain.as_slice() else { return Err("eng set blender <blender executable>".to_owned()) };
+    let [what, file] = args.plain.as_slice() else { return Err("eng set blender <blender executable> | auto".to_owned()) };
     if what != "blender" {
         return Err(format!("eng set: {what} is not a setting (blender)"));
+    }
+    if file == "auto" {
+        let mut settings = tools::Settings::load();
+        settings.blender = None;
+        settings.save()?;
+        println!("Blender: {}", tools::blender().map_or_else(|error| error, |file| file.display().to_string()));
+        return Ok(true);
     }
     let file = clean(Path::new(file));
     if !file.is_file() {

@@ -11,6 +11,7 @@ use std::sync::{Arc, Condvar, Mutex, MutexGuard};
 use serde_json::Value;
 
 use crate::game::{Game, same};
+use crate::create::Kind;
 use crate::import::From;
 use crate::proto::{Envelope, Event, Job, JobState, Problem};
 use crate::sources::{self, Source};
@@ -23,6 +24,10 @@ pub(crate) enum Work {
     Import { source: Source, from: From, push: bool },
     /// A program run in the project folder; its failure is the problem `key`.
     Command { key: String, program: String, args: Vec<String> },
+    /// The hub's own Blender, installed and prepared.
+    Install,
+    /// A new scene or prefab from the template, imported at once.
+    New { kind: Kind, name: String },
 }
 
 pub(crate) struct Task {
@@ -43,6 +48,8 @@ pub(crate) struct State {
     pub jobs: Vec<Job>,
     pub problems: Vec<(PathBuf, Problem)>,
     listeners: Vec<Sender<Envelope>>,
+    /// The bus's clients: connection, project, role.
+    pub clients: Vec<(u64, PathBuf, String)>,
     next: u64,
     version: u64,
     pub stop: bool,
@@ -161,8 +168,12 @@ impl Service {
         let sources = sources::list(&game);
         let mut state = self.state();
         state.problem(&game.dir, "sources", "The import list", sources.as_ref().err().cloned());
-        if let (Ok(sources), Some(open)) = (sources, state.projects.iter_mut().find(|open| same(&open.game.dir, dir))) {
+        if let (Ok(sources), Some(open)) = (sources, state.projects.iter_mut().find(|open| same(&open.game.dir, dir)))
+            && open.sources != sources
+        {
             open.sources = sources;
+            // Who shows the sources reads them again.
+            state.version += 1;
         }
     }
 
@@ -174,7 +185,7 @@ impl Service {
         let open = state.projects.iter().find(|open| same(&open.game.dir, dir)).ok_or("the session does not have that project open")?;
         let game = open.game.clone();
         let chosen: Vec<Source> = match blend {
-            Some(blend) => vec![open.sources.iter().find(|source| same(&source.blend, blend)).cloned().ok_or_else(|| format!("{} is not in import.ron (section `blender`): nothing is made of it.", game.relative(blend)))?],
+            Some(blend) => vec![open.sources.iter().find(|source| same(&source.blend, blend)).cloned().ok_or_else(|| format!("nothing is made of {}: put it below art/scenes or art/prefabs, or name it in import.ron (section `blender`).", game.relative(blend)))?],
             None => {
                 let lock = crate::lock::Lock::load(&game);
                 open.sources.iter().filter(|source| force || !lock.fresh(&game, source)).cloned().collect()
@@ -188,12 +199,41 @@ impl Service {
 
     /// Queues a program run in the project folder.
     pub fn command(&self, dir: &Path, title: &str, key: &str, program: &str, args: &[String]) -> Result<u64, String> {
-        let mut state = self.state();
-        let game = state.projects.iter().find(|open| same(&open.game.dir, dir)).map(|open| open.game.clone()).ok_or("the session does not have that project open")?;
-        let id = state.enqueue(&game, title.to_owned(), Work::Command { key: key.to_owned(), program: program.to_owned(), args: args.to_vec() });
-        drop(state);
+        self.queue(dir, title.to_owned(), Work::Command { key: key.to_owned(), program: program.to_owned(), args: args.to_vec() })
+    }
+
+    /// Queues the install of the hub's own Blender (a job of the project that asked).
+    pub fn install(&self, dir: &Path) -> Result<u64, String> {
+        self.queue(dir, format!("Install Blender {}", crate::toolchain::BLENDER_VERSION), Work::Install)
+    }
+
+    /// Queues a new scene or prefab; when it is made and imported the session says `created`
+    /// (`blend`, `target`) to the project's clients and listeners.
+    pub fn create(&self, dir: &Path, kind: Kind, name: &str) -> Result<u64, String> {
+        let game = self.game(dir).ok_or("the session does not have that project open")?;
+        crate::create::place(&game, kind, name)?;
+        self.queue(dir, format!("New {} {name}", kind.word()), Work::New { kind, name: name.to_owned() })
+    }
+
+    fn queue(&self, dir: &Path, title: String, work: Work) -> Result<u64, String> {
+        let game = self.game(dir).ok_or("the session does not have that project open")?;
+        let id = self.state().enqueue(&game, title, work);
         self.wake();
         Ok(id)
+    }
+
+    pub fn game(&self, dir: &Path) -> Option<Game> {
+        self.state().projects.iter().find(|open| same(&open.game.dir, dir)).map(|open| open.game.clone())
+    }
+
+    /// The project's sources as the session last read them.
+    pub fn sources(&self, dir: &Path) -> Vec<Source> {
+        self.state().projects.iter().find(|open| same(&open.game.dir, dir)).map(|open| open.sources.clone()).unwrap_or_default()
+    }
+
+    /// A client of that role (`editor`, `blender`) is connected for the project.
+    pub fn has_client(&self, dir: &Path, role: &str) -> bool {
+        self.state().clients.iter().any(|(_, of, has)| has == role && same(of, dir))
     }
 
     /// A problem something else found (`text` none: it is solved).

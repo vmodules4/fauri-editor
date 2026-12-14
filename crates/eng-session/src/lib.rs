@@ -15,13 +15,16 @@
 
 pub mod bus;
 pub mod check;
+pub mod create;
 pub mod game;
 pub mod import;
+pub mod launch;
 pub mod lock;
 pub mod proto;
 pub mod run;
 pub mod service;
 pub mod sources;
+pub mod toolchain;
 pub mod tools;
 mod watch;
 mod worker;

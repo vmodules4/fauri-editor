@@ -23,20 +23,20 @@ def prefs():
     return bpy.context.preferences.addons[__package__].preferences
 
 
-def place():
-    return project.find(bpy.data.filepath, bpy.path.abspath(prefs().eng))
+def place(fresh=False):
+    return project.find(bpy.data.filepath, bpy.path.abspath(prefs().eng), fresh)
 
 
 def start():
     """Exports the open file and asks for its import; False when the file is no game's."""
-    here = place()
+    here = place(fresh=True)
     if here is None:
         return False
     state.update(ok=None, lines=[])
     if isinstance(here, str):
         return fail(here)
     if not here.listed:
-        return fail(f"{here.source} is not in import.ron (section `blender`): nothing is made of this file.")
+        return fail(f"Nothing is made of this file: put it below art/scenes or art/prefabs, or name it in import.ron (section `blender`).")
     os.makedirs(os.path.dirname(here.claim), exist_ok=True)
     open(here.claim, "w").close()
     error = export(here)

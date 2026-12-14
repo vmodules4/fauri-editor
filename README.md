@@ -122,7 +122,10 @@ eng check [<игра>] [--editor <exe редактора игры>] [--no-types]
 eng status [<игра>]            # задачи и проблемы сервиса; без сервиса — устаревшие источники
 eng sources [<игра>] [--json]  # что из чего делается
 eng serve <игра>...            # сервис без окна хаба
-eng set blender <blender.exe>  # где Blender (иначе BLENDER или PATH)
+eng new scene|prefab <имя> [--open]   # новый файл из шаблона, сразу импортирован
+eng open <file.blend>          # файл в Blender, его сцена — в открытом редакторе проекта
+eng tools [install]            # где программы; install — свой Blender хаба с аддонами
+eng set blender <blender.exe> | auto   # свой Blender вместо найденного
 ```
 
 `eng check` — то, что в git, равно тому, что делают код и источники: `registry.json` равен типам
@@ -133,9 +136,28 @@ eng set blender <blender.exe>  # где Blender (иначе BLENDER или PATH)
 делает работу сам.
 
 Что где ищется (`tools.rs`): конвертер — `ENG_ASSET_IMPORT`, рядом с exe, иначе самая свежая
-сборка в `target/` над проектом; Blender — `BLENDER`, настройка `eng set blender`, `PATH`;
-скрипты Blender — `blender/` рядом с exe, иначе исходники. `build-hub.ps1` кладёт всё это в
-папку хаба.
+сборка в `target/` над проектом; Blender — `BLENDER`, настройка `eng set blender`, Blender хаба,
+`PATH`; скрипты Blender — `blender/` рядом с exe, иначе исходники. `build-hub.ps1` кладёт всё это
+в папку хаба.
+
+**Blender хаба** (`toolchain.rs`): закреплённая версия (5.2.5) распаковывается в
+`%LOCALAPPDATA%\eng-hub\tools` (или `ENG_TOOLS_DIR`) с папкой `portable` — его настройки и
+аддоны лежат при нём, другой Blender на машине не затрагивается. Архивы берутся из
+`ENG_TOOLS_DOWNLOADS` (папка с файлами, для машин без сети), из папки загрузок хаба, иначе
+скачиваются (`curl`); SHA-256 каждого сверяется с записанным в коде. В любой используемый
+Blender хаб перед запуском кладёт Engine Export из своей сборки (`setup_blender.py`): аддон не
+бывает старше хаба.
+
+**Страница проекта в хабе**: сцены и префабы из Blender (источники), у каждого — что с ним
+происходит и кнопка Open: Blender с файлом слева, редактор проекта с его сценой справа (открытый
+редактор получает по шине `open` и переключается, иначе запускается с `--open`, `--window-at`,
+`--windowed`). Имя и кнопки Scene / Prefab создают новый файл из шаблона (`new_blend.py`):
+`art/scenes/<имя>.blend` или `art/prefabs/<имя>.blend`, сразу импортируют и открывают.
+
+**Правило вместо списка.** `.blend` ниже `art/scenes` становится `scenes/<...>.bsn`, ниже
+`art/prefabs` — `prefabs/<...>.bsn` (префаб), без строки в `import.ron`; подпапки сохраняются.
+Правило читает конвертер (`config_blender.rs`, поле `folders` раздела `blender`; по умолчанию эти
+две папки), поэтому все — хаб, `eng`, аддон — видят один список.
 
 ## Blender (Skein)
 
@@ -167,6 +189,8 @@ Edit → Preferences → Get Extensions → Install from Disk). Провероч
 |---|---|
 | `import_bsn.py <assets> <файл.bsn> <out.blend>` | сцена или префаб движка → `.blend`: объекты, меши, материалы, компоненты Skein (типы — из `registry.json` игры) |
 | `export_glb.py <out.glb>` (после `.blend`) | `.blend` → `.glb` (компоненты в расширении `BEVY_skein`) |
+| `setup_blender.py <папка аддона> <eng> [<zip Skein>]` | ставит в Blender Engine Export из этой сборки и Skein, включает их (запускает хаб) |
+| `new_blend.py <out.blend> scene\|prefab <target>` | новый `.blend` из шаблона (запускает хаб, `eng new`) |
 | `engine_export/` | аддон Engine Export: экспорт и конвертация по Ctrl+S (`install.ps1`; инструкция художника — `blender/README.md`) |
 | `prefabs.py`, `transforms.py`, `lights.py`, `principled.py` | префабы и экземпляры, положения, свет, материалы при переносе `.bsn` → `.blend` |
 | `bsn.py`, `bsn_emit.py`, `skein_values.py` | чтение и запись `.bsn`, перевод значений в Skein и Principled |

@@ -10,6 +10,8 @@ edition.workspace = true
 # `bevy_remote` gives Blender (Skein) the type registry.
 bevy = { workspace = true, features = ["bevy_ui", "bevy_ui_render", "bevy_text", "default_font", "file_watcher", "mesh_picking", "debug", "bevy_remote"] }
 eng-editor-api = { workspace = true }
+# The project's session (the hub's): the editor is one of its clients.
+eng-session = { workspace = true }
 eng-scene = { workspace = true }
 eng-input-core = { workspace = true }
 eng-input-desktop = { workspace = true }

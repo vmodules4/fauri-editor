@@ -60,6 +60,10 @@ pub enum Request {
         #[serde(default)]
         push: bool,
     },
+    /// A new scene or prefab of that name, from the template.
+    New { kind: crate::create::Kind, name: String },
+    /// The hub's own Blender, installed and prepared.
+    Install,
     /// A problem the sender found with `blend` itself (its export failed).
     Report { blend: PathBuf, problem: String },
     Status,

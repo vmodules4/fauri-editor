@@ -4,7 +4,9 @@
 //!
 //! * the converter: `ENG_ASSET_IMPORT`, beside this executable, else the newest build in a
 //!   Cargo target folder above the project or above this executable;
-//! * Blender: `BLENDER`, the hub's settings (`eng set blender <file>`), `blender` on the PATH;
+//! * Blender: `BLENDER`, the hub's settings (`eng set blender <file>`), the one the hub
+//!   installed (`toolchain`), `blender` on the PATH;
+//! * `eng`: `ENG_CLI`, beside this executable, else the newest build as for the converter;
 //! * the scripts (`export_glb.py` and the add-on): `blender/` beside this executable, else the
 //!   sources this was built from.
 
@@ -23,6 +25,9 @@ const EXE: &str = std::env::consts::EXE_SUFFIX;
 pub struct Settings {
     #[serde(default)]
     pub blender: Option<PathBuf>,
+    /// What the Blender in use was last prepared with (`toolchain::prepare`).
+    #[serde(default)]
+    pub prepared: Option<String>,
 }
 
 impl Settings {
@@ -74,7 +79,14 @@ pub fn converter(game: &Game) -> Result<PathBuf, String> {
 pub fn blender() -> Result<PathBuf, String> {
     let chosen = Settings::load().blender.filter(|file| file.is_file());
     let on_path = || std::env::var_os("PATH").and_then(|paths| std::env::split_paths(&paths).map(|folder| folder.join(format!("blender{EXE}"))).find(|file| file.is_file()));
-    from_env("BLENDER").or(chosen).or_else(on_path).ok_or_else(|| "Blender is not found: say where it is with `eng set blender <blender executable>`.".to_owned())
+    let managed = || crate::toolchain::managed().ok().filter(|file| file.is_file());
+    from_env("BLENDER").or(chosen).or_else(managed).or_else(on_path).ok_or_else(|| "Blender is not found: install it from the hub (or `eng tools install`), or say where it is with `eng set blender <file>`.".to_owned())
+}
+
+/// The `eng` command, which Blender's add-on calls.
+pub fn eng() -> Result<PathBuf, String> {
+    let own = std::env::current_exe().ok().filter(|file| file.file_stem().is_some_and(|name| name == "eng"));
+    from_env("ENG_CLI").or(own).or_else(|| newest("eng", Path::new(""))).ok_or_else(|| "The engine's command (eng) is not found beside the hub.".to_owned())
 }
 
 /// The folder of the engine's Blender scripts.

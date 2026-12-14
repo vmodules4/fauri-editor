@@ -2416,6 +2416,7 @@ dependencies = [
  "eng-input-desktop",
  "eng-material",
  "eng-scene",
+ "eng-session",
  "eng-shell-desktop",
  "ron",
  "serde",
@@ -2481,6 +2482,7 @@ dependencies = [
  "rfd",
  "ron",
  "serde",
+ "serde_json",
 ]
 
 [[package]]

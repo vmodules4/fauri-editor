@@ -36,6 +36,7 @@ mod remote;
 mod restart;
 mod run;
 mod select;
+mod session;
 mod source;
 mod ui;
 
@@ -54,6 +55,8 @@ pub(crate) struct EditorPlugin {
     pub asset_dir: std::path::PathBuf,
     pub args: EditorArgs,
     pub native: bool,
+    /// An unattended run (`--background`): it keeps to itself.
+    pub background: bool,
 }
 
 impl Plugin for EditorPlugin {
@@ -76,6 +79,9 @@ impl Plugin for EditorPlugin {
         restart::plugin(app);
         rebuild::plugin(app, &self.project, &self.dir, self.args.rebuild);
         remote::plugin(app, self.dir.clone(), self.asset_dir.clone(), self.args.registry);
+        if (!self.background || self.args.session) && !self.args.registry {
+            session::plugin(app, self.dir.clone());
+        }
     }
 }
 

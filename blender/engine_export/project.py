@@ -1,11 +1,12 @@
 # Where a .blend belongs: the game folder above it (the one with project.ron), the export of
 # this .blend (<its folder>/export/<name>.glb) and what the game's import list makes of it.
 # The list is read by the engine's own command (`eng sources --json`), not here; the answer is
-# kept until the list changes.
+# kept for a few seconds (the panel asks at every redraw), a save asks again.
 
 import json
 import os
 import subprocess
+import time
 
 _cache = {}
 
@@ -40,7 +41,7 @@ def game_of(blend):
         folder = parent
 
 
-def find(blend, configured=""):
+def find(blend, configured="", fresh=False):
     """The place of `blend`; None when no game folder is above it; an error text when the
     engine's command is missing or cannot read the game's list."""
     if not blend:
@@ -51,14 +52,13 @@ def find(blend, configured=""):
     exe = eng(game, configured)
     if exe is None:
         return "The engine's command (eng) is not found: build the hub (editor/build-hub.ps1), or set it in the add-on's preferences."
-    listed = os.path.join(game, "import.ron")
-    stamp = (exe, os.path.getmtime(listed) if os.path.isfile(listed) else 0)
-    if _cache.get(game, (None, None))[0] != stamp:
+    at, sources = _cache.get(game, (0.0, None))
+    if fresh or sources is None or time.monotonic() - at > 3.0:
         flags = subprocess.CREATE_NO_WINDOW if os.name == "nt" else 0
         done = subprocess.run([exe, "sources", game, "--json"], capture_output=True, text=True, creationflags=flags)
         if done.returncode != 0:
             return "The game's import list cannot be read:\n" + (done.stderr or done.stdout).strip()
-        _cache[game] = (stamp, json.loads(done.stdout)["sources"])
+        _cache[game] = (time.monotonic(), json.loads(done.stdout)["sources"])
     return Place(game, os.path.abspath(blend), _cache[game][1], exe)
 
 

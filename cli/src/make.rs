@@ -1,0 +1,98 @@
+//! `eng new`, `eng open` and `eng tools`: making a scene or prefab, opening a file in Blender,
+//! and the programs the session runs.
+
+use std::path::Path;
+
+use eng_session::bus::Client;
+use eng_session::create::Kind;
+use eng_session::game::{clean, same};
+use eng_session::import::{Failure, From};
+use eng_session::{Game, Request, create, import, launch, sources, toolchain, tools};
+use serde_json::json;
+
+use crate::Args;
+
+pub fn new(args: &Args) -> Result<bool, String> {
+    let (kind, name) = match args.plain.as_slice() {
+        [kind, name] if kind == "scene" => (Kind::Scene, name),
+        [kind, name] if kind == "prefab" => (Kind::Prefab, name),
+        _ => return Err("eng new scene|prefab <name> [--game <folder>] [--open]".to_owned()),
+    };
+    let game = Game::above(Path::new(args.value("--game").unwrap_or(".")))?;
+    let blend = create::place(&game, kind, name)?;
+    let ok = match Client::connect("eng", &game.dir) {
+        Some(mut client) => {
+            client.send(&Request::New { kind, name: name.clone() }).map_err(|error| error.to_string())?;
+            crate::commands::through(&mut client)?
+        }
+        None => {
+            create::create(&game, kind, name)?;
+            let source = sources::list(&game)?.into_iter().find(|source| same(&source.blend, &blend)).ok_or("the import list does not take the new file as a source")?;
+            match import::import(&game, &source, &From::Blend) {
+                Ok(text) => println!("{text}"),
+                Err(Failure::Tool(_, text) | Failure::Source(text)) => return Err(text),
+            }
+            true
+        }
+    };
+    println!("{}", game.relative(&blend));
+    if ok && args.flag("--open") {
+        launch::blender(&blend, None)?;
+    }
+    Ok(ok)
+}
+
+/// Opens a `.blend` in Blender and, when an editor is open on the project, its scene there.
+pub fn open(args: &Args) -> Result<bool, String> {
+    let blend = clean(Path::new(args.plain.first().ok_or("eng open <file.blend>")?));
+    if !blend.is_file() {
+        return Err(format!("no {}", blend.display()));
+    }
+    let game = Game::above(&blend)?;
+    if let (Some(mut client), Some(source)) = (Client::connect("eng", &game.dir), sources::list(&game)?.into_iter().find(|source| same(&source.blend, &blend))) {
+        client.send(&Request::Say { topic: "open".into(), data: json!({ "file": source.target }) }).map_err(|error| error.to_string())?;
+        client.send(&Request::Status).map_err(|error| error.to_string())?;
+        while !matches!(client.event(), Some(eng_session::Event::Status { .. }) | None) {}
+    }
+    launch::blender(&blend, None)?;
+    Ok(true)
+}
+
+/// Says something to the project's other clients, as they say it to each other.
+pub fn say(args: &Args) -> Result<bool, String> {
+    let [topic, data] = args.plain.as_slice() else { return Err("eng say <topic> <json> [--game <folder>]".to_owned()) };
+    let data = serde_json::from_str(data).map_err(|error| format!("{data}: {error}"))?;
+    let game = Game::above(Path::new(args.value("--game").unwrap_or(".")))?;
+    let mut client = Client::connect("eng", &game.dir).ok_or("no session runs on this project (open it in the hub, or `eng serve`)")?;
+    client.send(&Request::Say { topic: topic.clone(), data }).map_err(|error| error.to_string())?;
+    client.send(&Request::Status).map_err(|error| error.to_string())?;
+    while !matches!(client.event(), Some(eng_session::Event::Status { .. }) | None) {}
+    Ok(true)
+}
+
+/// Where the programs are; `install`: the hub's own Blender, with the add-ons.
+pub fn tools(args: &Args) -> Result<bool, String> {
+    match args.plain.first().map(String::as_str) {
+        Some("install") => {
+            let blender = toolchain::install(&mut |line| println!("{line}"))?;
+            println!("Blender is ready: {}", blender.display());
+            Ok(true)
+        }
+        Some(other) => Err(format!("eng tools [install]: not {other}")),
+        None => {
+            let game = Game::above(Path::new(args.value("--game").unwrap_or("."))).ok();
+            let show = |name: &str, found: Result<std::path::PathBuf, String>| match found {
+                Ok(file) => println!("{name:<10} {}", file.display()),
+                Err(error) => println!("{name:<10} - {error}"),
+            };
+            show("blender", tools::blender());
+            show("eng", tools::eng());
+            show("scripts", tools::scripts());
+            match &game {
+                Some(game) => show("converter", tools::converter(game)),
+                None => println!("converter  (looked for from a project: --game <folder>)"),
+            }
+            Ok(tools::blender().is_ok())
+        }
+    }
+}

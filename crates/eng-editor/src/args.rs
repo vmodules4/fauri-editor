@@ -3,7 +3,7 @@
 //! (degrees), `--view <n>` (the file's viewpoint n, from 1, instead of framing it) and
 //! `--switch <label>` (that switch on; repeatable), `--select <name>/<name>/...` (the entity
 //! at that path of names selected), `--registry` (write the project's type registry file and
-//! leave). Switching the renderer starts the editor again
+//! leave), `--session` (hear the project's session even with `--background`). Switching the renderer starts the editor again
 //! with them, so it opens the same file at the same place with the same switches. With the
 //! shell's `--screenshot`, they make pictures of a file from its viewpoints without a person.
 
@@ -29,6 +29,8 @@ pub struct EditorArgs {
     pub rebuild: bool,
     /// Write the project's type registry file (`registry.json`) and leave.
     pub registry: bool,
+    /// Be a client of the project's session even when unattended (`--background`).
+    pub session: bool,
 }
 
 impl EditorArgs {
@@ -47,6 +49,7 @@ impl EditorArgs {
                 "--select" => parsed.select = Some(value()?),
                 "--rebuild" => parsed.rebuild = true,
                 "--registry" => parsed.registry = true,
+                "--session" => parsed.session = true,
                 "--source" => parsed.source = Some(value()?.replace('\\', "/")),
                 _ => return Err(format!("unknown argument {flag}")),
             }

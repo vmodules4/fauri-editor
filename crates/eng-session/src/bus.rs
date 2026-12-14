@@ -64,10 +64,12 @@ fn client(service: &Service, mut stream: TcpStream, id: u64) -> std::io::Result<
             }
         }
     });
-    for line in lines {
-        let Ok(request) = serde_json::from_str::<Request>(&line?) else { continue };
+    service.state().clients.push((id, project.clone(), role.clone()));
+    for line in lines.map_while(Result::ok) {
+        let Ok(request) = serde_json::from_str::<Request>(&line) else { continue };
         handle(service, &project, id, &role, request, &send);
     }
+    service.state().clients.retain(|(client, _, _)| *client != id);
     Ok(())
 }
 
@@ -84,6 +86,14 @@ fn handle(service: &Service, project: &Path, id: u64, role: &str, request: Reque
                 Err(why) => reply(Event::Refused { why }),
             }
         }
+        Request::New { kind, name } => match service.create(project, kind, &name) {
+            Ok(id) => reply(Event::Accepted { ids: vec![id] }),
+            Err(why) => reply(Event::Refused { why }),
+        },
+        Request::Install => match service.install(project) {
+            Ok(id) => reply(Event::Accepted { ids: vec![id] }),
+            Err(why) => reply(Event::Refused { why }),
+        },
         Request::Report { blend, problem } => service.report_source(project, &blend, (!problem.is_empty()).then_some(problem)),
         Request::Status => {
             let view = service.view();

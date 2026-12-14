@@ -4,6 +4,8 @@
 # the panel also exports by hand. The component types are the game's registry.json, loaded into
 # Skein when a file opens and before each export (`registry`).
 
+import os
+
 import bpy
 
 from . import registry, save
@@ -33,7 +35,8 @@ class EnginePreferences(bpy.types.AddonPreferences):
 
 @bpy.app.handlers.persistent
 def on_save(_filepath):
-    if not save.prefs().on_save or state["busy"]:
+    # A Blender the session itself runs (ENG_SESSION_JOB) is one of its jobs: it asks for nothing.
+    if not save.prefs().on_save or state["busy"] or os.environ.get("ENG_SESSION_JOB"):
         return
     if bpy.app.background:
         save.start()

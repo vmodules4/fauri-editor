@@ -57,10 +57,12 @@ pub enum News {
 }
 
 /// Starts the project's editor (`eng_session::tools::editor`: the executable built beside the
-/// hub, else Cargo builds and runs the package); its news come on the returned channel.
-pub fn open(entry: &Entry) -> Result<Receiver<News>, String> {
+/// hub, else Cargo builds and runs the package) with these further arguments; its news come
+/// on the returned channel.
+pub fn open(entry: &Entry, args: &[String]) -> Result<Receiver<News>, String> {
     let mut command = eng_session::tools::editor(&eng_session::Game::open(&entry.dir)?)?;
     let mut child = command
+        .args(args)
         .stdout(Stdio::null())
         .stderr(Stdio::piped())
         .spawn()

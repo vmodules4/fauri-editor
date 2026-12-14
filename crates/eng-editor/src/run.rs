@@ -39,7 +39,7 @@ pub fn run(extend: impl FnOnce(&mut App)) -> AppExit {
     let asset_dir = project.asset_dir(&dir);
     shell_args.watch_assets = true;
     shell_args.asset_dir = Some(asset_dir.to_string_lossy().into_owned());
-    let native = shell_args.native;
+    let (native, background) = (shell_args.native, shell_args.background);
     let shell = DesktopShell {
         title: format!("{} - Editor", project.name),
         size: (1600, 900),
@@ -67,6 +67,6 @@ pub fn run(extend: impl FnOnce(&mut App)) -> AppExit {
         if !app.is_plugin_added::<eng_graphics_core::SceneLightPlugin>() {
             app.add_plugins(eng_graphics_core::SceneLightPlugin { scene_depth: project.scene_depth });
         }
-        app.init_state::<EditorScreen>().add_plugins((DesktopInputPlugin, EditorPlugin { project, dir, asset_dir, args, native }));
+        app.init_state::<EditorScreen>().add_plugins((DesktopInputPlugin, EditorPlugin { project, dir, asset_dir, args, native, background }));
     })
 }
