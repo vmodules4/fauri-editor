@@ -1,27 +1,39 @@
 //! The hub: the game projects (folders with a `project.ron`) found under the hub's Cargo
-//! workspace and the ones added by hand (`list`). Open takes a project into the hub's session
+//! workspace and the ones added by hand (`home`). Open takes a project into the hub's session
 //! (`session`: from then on its sources are imported when they change, and the jobs and the
-//! problems show here) and shows its page (`page`): its scenes and prefabs, each opened in
-//! Blender and in the project's editor side by side by one button, new ones made from a
-//! template, the editor alone, Blender installed when the machine has none, and the project's
-//! own actions (play, build, send to a headset) with the devices connected. The session is
-//! served to the editor, Blender and the `eng` command (`eng_session::bus`).
+//! problems show here) and shows its page (`page`), in sections: its scenes and its prefabs,
+//! each opened in Blender and in the editor side by side by one button, new ones made from a
+//! template; the project's own actions (play, build, send to a headset) with the devices
+//! connected; the setup - the Blender in use, taken from the ones the machine has (only the
+//! add-ons go into it) or downloaded by the hub; and the problems. The window is laid out in
+//! `frame`, its pieces look as `ui` makes them; the buttons act in `act`, which starts programs
+//! through `start` and hears of them in `news`. The session is served to the editor, Blender
+//! and the `eng` command (`eng_session::bus`).
 //!
 //!   cargo run --manifest-path editor/Cargo.toml -p eng-hub [-- --root <folder to look for projects in>]
 //!
 //! `--session <project folder>` opens that project's page at once (repeatable: the others are
-//! only taken into the session). `--shot <seconds>:<file.png>` (testing): the window off the
-//! screen, a screenshot at that time, then the hub quits.
+//! only taken into the session), `--section scenes|prefabs|run|setup|problems` at that
+//! section. `--shot <seconds>:<file.png>` (testing, repeatable): the window off the screen, a
+//! screenshot at each of those times, then the hub quits.
 
 // A built editor is started by a double click: no console window beside it.
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod act;
 mod devices;
-mod list;
+mod frame;
+mod home;
+mod machine;
+mod news;
 mod page;
 mod projects;
+mod run_page;
 mod session;
+mod setup;
+mod sources;
+mod start;
+mod ui;
 
 use std::path::PathBuf;
 use std::sync::Mutex;
@@ -31,13 +43,29 @@ use bevy::prelude::*;
 use eng_session::create::Kind;
 use projects::{Entry, News};
 
-const BACKGROUND: Color = Color::srgb(0.11, 0.11, 0.13);
-
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Page {
     Projects,
     /// The page of that entry.
     Project(usize),
+}
+
+/// A project's page is in sections: the sidebar's items.
+#[derive(Clone, Copy, PartialEq, Eq, Default)]
+enum Section {
+    #[default]
+    Scenes,
+    Prefabs,
+    Run,
+    Setup,
+    Problems,
+}
+
+/// What the open file dialog picks.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Pick {
+    Project,
+    Blender,
 }
 
 #[derive(Resource)]
@@ -48,13 +76,16 @@ struct Hub {
     status: String,
     /// The editors started, by project name, and their news.
     running: Vec<(String, Mutex<Receiver<News>>)>,
-    /// The open folder dialog's answer.
-    dialog: Option<Mutex<Receiver<Option<PathBuf>>>>,
+    /// The open file dialog's answer.
+    dialog: Option<(Pick, Mutex<Receiver<Option<PathBuf>>>)>,
     /// The page must be built again.
     dirty: bool,
     page: Page,
+    section: Section,
     /// The name typed for a new scene or prefab.
     name: String,
+    /// The windows started and not there yet (`start`): the status line turns its spinner.
+    waits: Vec<start::Wait>,
 }
 
 #[derive(Component, Clone, Copy)]
@@ -65,13 +96,23 @@ enum Does {
     Refresh,
     /// Back to the projects.
     Back,
-    /// The project's editor alone.
+    /// That section of the project's page.
+    Go(Section),
+    /// The editor alone.
     Editor,
     /// That source of the project in Blender and in the editor.
     Source(usize),
+    /// That source in the editor alone.
+    View(usize),
     New(Kind),
-    /// The hub's own Blender.
+    /// The hub's own Blender, downloaded.
     Install,
+    /// That Blender of the ones found (`machine`): only the add-ons go into it.
+    Use(usize),
+    /// A Blender picked as a file.
+    Pick,
+    /// Search the disks for Blenders unpacked by hand.
+    Find,
     /// That action of the project (`project.ron`).
     Run(usize),
     /// The switch of the project's action after an import.
@@ -81,13 +122,15 @@ enum Does {
 fn main() -> AppExit {
     let mut args = std::env::args().skip(1);
     let mut root = PathBuf::from(concat!(env!("CARGO_MANIFEST_DIR"), "/../.."));
-    let mut shot: Option<(f32, String)> = None;
+    let mut shots: Vec<(f32, String)> = Vec::new();
     let mut watched: Vec<PathBuf> = Vec::new();
+    let mut section: Option<Section> = None;
     while let Some(arg) = args.next() {
         match arg.as_str() {
             "--root" => root = args.next().map(PathBuf::from).unwrap_or(root),
             "--session" => watched.extend(args.next().map(PathBuf::from)),
-            "--shot" => shot = args.next().and_then(|text| text.split_once(':').and_then(|(at, file)| Some((at.parse().ok()?, file.to_owned())))),
+            "--section" => section = args.next().and_then(|name| [("scenes", Section::Scenes), ("prefabs", Section::Prefabs), ("run", Section::Run), ("setup", Section::Setup), ("problems", Section::Problems)].into_iter().find(|(word, _)| *word == name).map(|(_, section)| section)),
+            "--shot" => shots.extend(args.next().and_then(|text| text.split_once(':').and_then(|(at, file)| Some((at.parse::<f32>().ok()?, file.to_owned()))))),
             _ => eprintln!("unknown argument {arg}"),
         }
     }
@@ -95,31 +138,36 @@ fn main() -> AppExit {
     let added = projects::added();
     let entries = projects::all(&root, &added);
     let status = format!("{} project(s) under {}", entries.len(), root.display());
-    let position = if shot.is_some() { bevy::window::WindowPosition::At(IVec2::new(-20_000, -20_000)) } else { default() };
-    let window = Window { title: "Engine Hub".into(), resolution: (900, 640).into(), position, focused: shot.is_none(), ..default() };
+    let position = if shots.is_empty() { default() } else { bevy::window::WindowPosition::At(IVec2::new(-20_000, -20_000)) };
+    let window = Window { title: "Engine Hub".into(), resolution: (1040, 680).into(), position, focused: shots.is_empty(), ..default() };
+    shots.sort_by(|one, other| one.0.total_cmp(&other.0));
+    let last = shots.last().map(|shot| shot.0);
     App::new()
         .add_plugins(DefaultPlugins.set(WindowPlugin { primary_window: Some(window), ..default() }))
-        .add_systems(Update, move |time: Res<Time>, mut commands: Commands, mut exit: MessageWriter<AppExit>, mut taken: Local<bool>| {
-            let Some((at, file)) = &shot else { return };
-            if !*taken && time.elapsed_secs() > *at {
-                *taken = true;
+        .add_systems(Update, move |time: Res<Time>, mut commands: Commands, mut exit: MessageWriter<AppExit>, mut taken: Local<usize>| {
+            let Some(last) = last else { return };
+            if let Some((_, file)) = shots.get(*taken).filter(|shot| time.elapsed_secs() > shot.0) {
+                *taken += 1;
                 commands.spawn(bevy::render::view::screenshot::Screenshot::primary_window()).observe(bevy::render::view::screenshot::save_to_disk(file.clone()));
-            } else if *taken && time.elapsed_secs() > at + 1.0 {
+            } else if time.elapsed_secs() > last + 1.0 {
                 exit.write(AppExit::Success);
             }
         })
-        .insert_resource(ClearColor(BACKGROUND))
-        .insert_resource(Hub { root, added, entries, status, running: Vec::new(), dialog: None, dirty: true, page: Page::Projects, name: String::new() })
-        .add_plugins((session::plugin, devices::plugin))
-        .add_systems(Startup, (list::spawn, move |session: Res<session::Session>, mut hub: ResMut<Hub>| {
+        .insert_resource(ClearColor(ui::BACKGROUND))
+        .insert_resource(Hub { root, added, entries, status, running: Vec::new(), dialog: None, dirty: true, page: Page::Projects, section: section.unwrap_or_default(), name: String::new(), waits: Vec::new() })
+        .add_plugins((session::plugin, devices::plugin, machine::plugin))
+        .add_systems(Startup, (frame::spawn, move |session: Res<session::Session>, mut hub: ResMut<Hub>| {
             for (index, dir) in watched.iter().enumerate() {
                 match session.service.open(dir) {
-                    Ok(()) if index == 0 => hub.page = hub.entries.iter().position(|entry| eng_session::game::same(&entry.dir, dir)).map_or(Page::Projects, Page::Project),
+                    Ok(()) if index == 0 => {
+                        hub.page = hub.entries.iter().position(|entry| eng_session::game::same(&entry.dir, dir)).map_or(Page::Projects, Page::Project);
+                        hub.status = format!("{}: its sources are watched and imported when they change", dir.display());
+                    }
                     Ok(()) => {}
                     Err(error) => warn!("{}: {error}", dir.display()),
                 }
             }
         }))
-        .add_systems(Update, (act::press, act::type_name, act::poll, list::build, list::scroll).chain())
+        .add_systems(Update, (act::press, act::type_name, news::poll, start::waited, frame::build, frame::status, frame::scroll, ui::hover, ui::spin).chain())
         .run()
 }

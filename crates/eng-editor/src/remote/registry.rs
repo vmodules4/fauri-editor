@@ -1,8 +1,11 @@
 //! The project's type registry as a file (`registry.json` beside `project.ron`): the component
 //! types and all they are made of, with the material shaders' types. Blender's add-on and the
 //! converter read the file, so neither needs the editor open; it is kept in git, where a change
-//! of the game's types shows as a change of the file. The editor writes it when it starts and
-//! on each `registry.schema` request, only when it differs.
+//! of the game's types shows as a change of the file. The program that knows the game's types
+//! writes it when it starts and on each `registry.schema` request, only when it differs: the
+//! engine's editor for a project without code of its own, else the package the project names
+//! (`types` in `project.ron`). The engine's editor on such a project leaves the file alone and
+//! serves it, with the shaders as they are now.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
@@ -18,14 +21,28 @@ pub(crate) const FILE: &str = "registry.json";
 
 /// Bevy's registry cut down to the components and the project's material shaders.
 pub(crate) fn schema(world: &World) -> BrpResult {
-    let mut all = export_registry_types(In(None), world)?;
+    let project = world.get_resource::<Project>();
+    let kept = project.filter(|project| !project.writes).and_then(|project| serde_json::from_str::<Value>(&std::fs::read_to_string(project.dir.join(FILE)).ok()?).ok());
+    let mut all = match kept {
+        Some(file) => file,
+        None => export_registry_types(In(None), world)?,
+    };
     let Some(map) = all.as_object_mut() else { return Ok(all) };
-    if let Some(project) = world.get_resource::<Project>() {
+    if let Some(project) = project {
         for shader in shaders::scan(&project.assets) {
             map.insert(shader.type_path.clone(), shader.schema());
         }
     }
-    Ok(Value::Object(components(map).into_iter().collect()))
+    Ok(Value::Object(components(map).into_iter().map(|(path, entry)| (path, steady(entry))).collect()))
+}
+
+/// The entry with its `reflectTypes` in one order: Bevy lists them as its registry holds
+/// them, which differs from one build to the next.
+fn steady(mut entry: Value) -> Value {
+    if let Some(types) = entry.get_mut("reflectTypes").and_then(Value::as_array_mut) {
+        types.sort_by(|a, b| a.as_str().cmp(&b.as_str()));
+    }
+    entry
 }
 
 /// The component types and every type they refer to, by type path.
@@ -72,7 +89,7 @@ pub(crate) fn write(dir: &Path, types: &Value) -> std::io::Result<bool> {
 
 /// Brings the project's file up to date, and says so.
 pub(crate) fn save(world: &World) {
-    let Some(project) = world.get_resource::<Project>() else { return };
+    let Some(project) = world.get_resource::<Project>().filter(|project| project.writes) else { return };
     match schema(world).map_err(|error| error.message).and_then(|types| write(&project.dir, &types).map_err(|error| error.to_string())) {
         Ok(true) => info!("{FILE}: the project's types written"),
         Ok(false) => {}

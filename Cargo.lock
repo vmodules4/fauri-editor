@@ -2418,6 +2418,7 @@ dependencies = [
  "eng-scene",
  "eng-session",
  "eng-shell-desktop",
+ "raw-window-handle",
  "ron",
  "serde",
  "serde_json",

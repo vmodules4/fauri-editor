@@ -2,6 +2,10 @@
 //! Project panel on the left (`hierarchy`, `project`), the Inspector on the right
 //! (`inspector`); the 3D view shows between them. Lists are rows of buttons, built again only
 //! when what they show changes ([`fill`]); the wheel scrolls the list under the cursor.
+//!
+//! Inside Blender's window (`crate::dock`) the view has an area's width, and Blender its own
+//! outliner: the side panels are hidden there, the toolbar stays (wrapping to more lines),
+//! and Tab shows the side panels.
 
 mod hierarchy;
 mod inspect;
@@ -13,6 +17,7 @@ use bevy::input::mouse::{AccumulatedMouseScroll, MouseScrollUnit};
 use bevy::prelude::*;
 use bevy::ui::RelativeCursorPosition;
 
+use crate::dock::Dock;
 use crate::{Act, Native};
 
 pub(crate) const LEFT: f32 = 280.0;
@@ -30,7 +35,7 @@ pub(crate) const DIM: Color = Color::srgb(0.55, 0.56, 0.6);
 pub(crate) const ACCENT: Color = Color::srgb(0.95, 0.6, 0.2);
 
 /// The panels are shown (Tab hides them; never with the native renderer, which does not draw
-/// them).
+/// them). Inside Blender's window: the side panels are shown, the toolbar always is.
 #[derive(Resource)]
 pub(crate) struct PanelShown(pub bool);
 
@@ -40,6 +45,10 @@ pub(crate) struct OverView(pub bool);
 
 #[derive(Component)]
 struct Panels;
+
+/// The panels beside the 3D view, below the toolbar.
+#[derive(Component)]
+struct Sides;
 
 /// A panel that takes the cursor from the 3D view.
 #[derive(Component)]
@@ -115,15 +124,16 @@ fn section(parent: &mut ChildSpawnerCommands, title: &str, slot: Slot) {
 fn spawn(mut commands: Commands, title: &str) {
     let full = Node { position_type: PositionType::Absolute, width: Val::Percent(100.0), height: Val::Percent(100.0), ..column(0.0) };
     commands.spawn((Panels, full)).with_children(|root| {
-        let bar = Node { height: Val::Px(TOP), align_items: AlignItems::Center, column_gap: Val::Px(10.0), padding: UiRect::horizontal(Val::Px(8.0)), overflow: Overflow::clip(), ..default() };
+        // A narrow window (an area of Blender's) wraps the bar to more lines.
+        let bar = Node { min_height: Val::Px(TOP), flex_shrink: 0.0, flex_wrap: FlexWrap::Wrap, align_items: AlignItems::Center, column_gap: Val::Px(10.0), padding: UiRect::horizontal(Val::Px(8.0)), overflow: Overflow::clip(), ..default() };
         root.spawn((Blocks, RelativeCursorPosition::default(), bar, BackgroundColor(HEADER))).with_children(|bar| {
             bar.spawn(label(title.to_owned(), 13.0, ACCENT));
             for slot in [Slot::Views, Slot::Switches] {
-                bar.spawn((slot, Node { column_gap: Val::Px(2.0), align_items: AlignItems::Center, ..default() }));
+                bar.spawn((slot, Node { column_gap: Val::Px(2.0), flex_wrap: FlexWrap::Wrap, align_items: AlignItems::Center, ..default() }));
             }
             bar.spawn((Slot::Status, label("", 12.0, DIM), Node { flex_grow: 1.0, ..default() }));
         });
-        root.spawn(Node { flex_grow: 1.0, min_height: Val::Px(0.0), ..default() }).with_children(|body| {
+        root.spawn((Sides, Node { flex_grow: 1.0, min_height: Val::Px(0.0), ..default() })).with_children(|body| {
             body.spawn((Blocks, RelativeCursorPosition::default(), Node { width: Val::Px(LEFT), ..column(1.0) }, BackgroundColor(BACKGROUND))).with_children(|left| {
                 section(left, "Hierarchy", Slot::Hierarchy);
                 section(left, "Project", Slot::Files);
@@ -136,16 +146,27 @@ fn spawn(mut commands: Commands, title: &str) {
     });
 }
 
-fn show(shown: Res<PanelShown>, mut panels: Query<&mut Visibility, With<Panels>>) {
-    if shown.is_changed() {
-        for mut visibility in &mut panels {
-            *visibility = if shown.0 { Visibility::Inherited } else { Visibility::Hidden };
-        }
+fn show(mut shown: ResMut<PanelShown>, dock: Res<Dock>, native: Res<Native>, mut inside: Local<bool>, mut panels: Query<&mut Visibility, (With<Panels>, Without<Sides>)>, mut sides: Query<&mut Visibility, With<Sides>>) {
+    if *inside != dock.inside() {
+        // Into Blender's window: the side panels hide; out of it: they are back.
+        *inside = dock.inside();
+        shown.0 = !*inside && !native.0;
+    }
+    if !shown.is_changed() {
+        return;
+    }
+    let (all, beside) = if *inside { (!native.0, shown.0) } else { (shown.0, true) };
+    let visible = |on: bool| if on { Visibility::Inherited } else { Visibility::Hidden };
+    for mut visibility in &mut panels {
+        *visibility = visible(all);
+    }
+    for mut visibility in &mut sides {
+        *visibility = visible(beside);
     }
 }
 
-fn over_view(shown: Res<PanelShown>, blocks: Query<&RelativeCursorPosition, With<Blocks>>, mut over: ResMut<OverView>) {
-    let view = !shown.0 || !blocks.iter().any(RelativeCursorPosition::cursor_over);
+fn over_view(blocks: Query<(&RelativeCursorPosition, &InheritedVisibility), With<Blocks>>, mut over: ResMut<OverView>) {
+    let view = !blocks.iter().any(|(cursor, shown)| shown.get() && cursor.cursor_over());
     if over.0 != view {
         over.0 = view;
     }

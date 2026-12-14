@@ -1,21 +1,30 @@
 //! The editor as a client of the project's session (`eng_session::bus`, served by the hub or
 //! `eng serve`): it hears what the hub and Blender say to the project's windows, and says what
-//! is selected here. With no session the editor works alone and looks for one again every few
-//! seconds.
+//! is selected and looked at here. With no session the editor works alone and looks for one
+//! again every few seconds.
 //!
 //! * `open` (`file`: an asset path): show that scene or prefab - the hub's page opens a file in
 //!   Blender and here at once;
 //! * `select` (`file`, `ids`): the object selected in Blender is selected here, and the entity
 //!   selected here is said to Blender - by the lasting ids (`eng_scene::SourceId`) of the open
 //!   file's own entities (what is inside a prefab's instance stands for the instance);
-//! * `camera` (`file`, `position`, `rotation`): Blender's view, followed while the switch
-//!   "Follow Blender" is on;
+//! * `camera` (`file`, `position`, `rotation`): Blender's view is followed, and the camera
+//!   moved here is said to Blender, whose view follows - while the switch "Camera link" is on;
+//! * `shows` (`file`, `fresh`, `fov`): what is open here and the camera's vertical angle, said
+//!   when the file changes and every two seconds, so a Blender with that file knows its editor
+//!   is there and looks through the same lens (`fresh`: just connected);
+//! * `dock` (`file`, `hwnd`, `rect`, `holes`, `hidden`): the place Blender keeps for this
+//!   window inside its own (`crate::dock`); no `rect`: hidden (Blender's layout without the
+//!   view), or a window of its own;
+//! * `layout` (`file`, `to`): Alt+F7 here asks Blender for its next layout of the view;
 //! * Enter ("Blender" in the toolbar) asks the session to show the selected entity in Blender:
 //!   the file it is made in - the prefab's for what is inside an instance - is opened there
 //!   and the object selected.
 //!
 //! An unattended editor (`--background`, `--registry`) does not connect - nothing must change
 //! what it shows - unless `--session` asks for it.
+
+mod say;
 
 use std::path::PathBuf;
 use std::sync::mpsc::{Receiver, channel};
@@ -26,11 +35,12 @@ use bevy::prelude::*;
 use eng_scene::{IsA, SourceId};
 use eng_session::bus::{Client, Sender};
 use eng_session::{Event, Request};
-use serde_json::{Value, json};
+use serde_json::Value;
 
-use crate::{Act, EditorToggleApp, EditorToggles, Selected, open::Opened};
+use crate::dock::{Dock, Place, Wanted};
+use crate::{Act, EditorToggleApp, EditorToggles, open::Opened};
 
-pub(crate) const FOLLOW: &str = "Follow Blender";
+pub(crate) const LINK: &str = "Camera link";
 
 #[derive(Resource)]
 struct Link {
@@ -40,6 +50,24 @@ struct Link {
     out: Arc<Mutex<Option<Sender>>>,
     /// The selection taken from the session: not said back.
     told: Option<Option<Entity>>,
+    /// The camera as Blender has it: heard from it, or said to it.
+    pose: Option<Transform>,
+    /// The camera was moved here and Blender has not been told yet.
+    moved: bool,
+    /// A session was there at the last look.
+    linked: bool,
+    /// The file last said as open here.
+    shown: Option<String>,
+    /// When the camera, the open file and Blender's place for the window were last said or
+    /// heard (seconds since the start).
+    at: Times,
+}
+
+#[derive(Default)]
+struct Times {
+    camera: f32,
+    shows: f32,
+    dock: f32,
 }
 
 impl Link {
@@ -73,7 +101,11 @@ pub(crate) fn plugin(app: &mut App, dir: PathBuf) {
             std::thread::sleep(Duration::from_secs(2));
         }
     });
-    app.add_editor_toggle(FOLLOW, KeyCode::KeyV, true).insert_resource(Link { heard: Mutex::new(heard), out, told: None }).add_systems(Update, (hear, tell, edit).chain());
+    app.add_editor_toggle(LINK, KeyCode::KeyV, true)
+        .insert_resource(Link { heard: Mutex::new(heard), out, told: None, pose: None, moved: false, linked: false, shown: None, at: Times::default() })
+        .add_systems(Update, (hear, say::shows, say::tell, say::edit, say::layout).chain())
+        // After everything that moves the camera this frame.
+        .add_systems(PostUpdate, say::look);
 }
 
 /// The open file's own entities: below its root and inside no prefab's instance.
@@ -110,7 +142,19 @@ fn numbers<const N: usize>(value: Option<&Value>) -> Option<[f32; N]> {
     list.try_into().ok()
 }
 
-fn hear(mut link: ResMut<Link>, own: Own, toggles: Res<EditorToggles>, mut cameras: Query<&mut Transform, With<Camera3d>>, mut acts: MessageWriter<Act>) {
+fn whole<const N: usize>(value: Option<&Value>) -> Option<[i32; N]> {
+    numbers::<N>(value).map(|list| list.map(|number| number as i32))
+}
+
+/// Blender's place for this window, as a `dock` message spells it.
+fn place(data: &Value) -> Option<Place> {
+    let parent = data.get("hwnd").and_then(Value::as_i64).filter(|handle| *handle != 0)? as isize;
+    let holes = data.get("holes").and_then(Value::as_array).into_iter().flatten().filter_map(|hole| whole::<4>(Some(hole))).collect();
+    Some(Place { parent, rect: whole::<4>(data.get("rect"))?, holes })
+}
+
+#[allow(clippy::too_many_arguments)]
+fn hear(time: Res<Time<Real>>, mut link: ResMut<Link>, own: Own, toggles: Res<EditorToggles>, mut dock: ResMut<Dock>, mut cameras: Query<&mut Transform, With<Camera3d>>, mut acts: MessageWriter<Act>) {
     let heard: Vec<(String, Value)> = link.heard.lock().map(|heard| heard.try_iter().collect()).unwrap_or_default();
     for (topic, data) in heard {
         let file = data.get("file").and_then(Value::as_str).map(|file| file.replace('\\', "/"));
@@ -125,48 +169,27 @@ fn hear(mut link: ResMut<Link>, own: Own, toggles: Res<EditorToggles>, mut camer
                 link.told = Some(found);
                 acts.write(Act::Select(found));
             }
-            ("camera", _) if here && toggles.is_on(FOLLOW) => {
+            ("camera", _) if here && toggles.is_on(LINK) => {
                 if let (Some(position), Some(rotation)) = (numbers::<3>(data.get("position")), numbers::<4>(data.get("rotation"))) {
+                    let pose = Transform::from_translation(Vec3::from(position)).with_rotation(Quat::from_array(rotation).normalize());
                     for mut transform in &mut cameras {
-                        *transform = Transform::from_translation(Vec3::from(position)).with_rotation(Quat::from_array(rotation).normalize());
+                        *transform = pose;
                     }
+                    (link.pose, link.moved) = (Some(pose), false);
+                }
+            }
+            ("dock", _) if here => {
+                let wanted = match place(&data) {
+                    Some(place) => Wanted::Inside(place),
+                    None if data.get("hidden").and_then(Value::as_bool) == Some(true) => Wanted::Hidden,
+                    None => Wanted::Own,
+                };
+                link.at.dock = time.elapsed_secs();
+                if dock.wanted != wanted {
+                    dock.wanted = wanted;
                 }
             }
             _ => {}
         }
-    }
-}
-
-/// The selection made here is said to the session's other windows.
-fn tell(mut link: ResMut<Link>, selected: Res<Selected>, own: Own) {
-    if !selected.is_changed() {
-        return;
-    }
-    if link.told.take() == Some(selected.0) {
-        return;
-    }
-    let Some(file) = own.opened.path.clone() else { return };
-    let id = selected.0.and_then(|entity| own.id(own.instance(entity).unwrap_or(entity), own.opened.root));
-    link.send(&Request::Say { topic: "select".into(), data: json!({ "file": file, "ids": id.into_iter().collect::<Vec<_>>() }) });
-}
-
-/// Enter: the selected entity's object in Blender, in the file it is made in.
-fn edit(mut acts: MessageReader<Act>, link: Res<Link>, selected: Res<Selected>, own: Own) {
-    if !acts.read().any(|act| *act == Act::Edit) {
-        return;
-    }
-    let Some(open) = own.opened.path.clone() else { return };
-    let (file, id) = match selected.0 {
-        None => (open, None),
-        Some(entity) => match own.instance(entity) {
-            // Inside an instance: the prefab's file and the object there.
-            Some(instance) => (own.instances.get(instance).map(|isa| isa.source.to_string_lossy().replace('\\', "/")).unwrap_or(open), own.id(entity, Some(instance))),
-            None => (open, own.id(entity, own.opened.root)),
-        },
-    };
-    if link.send(&Request::Edit { file: file.clone(), ids: id.into_iter().collect() }) {
-        info!("Blender: {file}");
-    } else {
-        warn!("Blender: no session to ask (open the project from the hub)");
     }
 }

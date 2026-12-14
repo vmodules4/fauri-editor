@@ -35,6 +35,7 @@ fn build(
     switches.push(Row::new(format!("Renderer: {} [F9]", if native.0 { "native" } else { "Bevy" }), Act::Renderer));
     switches.push(Row::new("Rebuild [F5]", Act::Rebuild));
     switches.push(Row::new("Blender [Enter]", Act::Edit));
+    switches.push(Row::new("Layout [Alt+F7]", Act::Layout));
     for (index, (slot, rows)) in [(Slot::Views, views), (Slot::Switches, switches)].into_iter().enumerate() {
         if built[index].as_ref() != Some(&rows) && fill(&mut commands, &slots, slot, &rows) {
             built[index] = Some(rows);

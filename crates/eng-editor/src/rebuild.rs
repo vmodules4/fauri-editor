@@ -3,8 +3,8 @@
 //! change in the game's code (a component, a system, a material's fields) gets into the editor.
 //! Scenes, materials, textures and shaders need none of this: their files are watched.
 //!
-//! The package is the project's `editor` (in the project's workspace), else the editor's own
-//! `eng-editor-app`. A running executable cannot be written over, but it can be renamed: the
+//! The package is the one that runs: the project's own (`types` in `project.ron`, in the
+//! project's workspace) when this program links the game's code, else the editor's `eng-editor-app`. A running executable cannot be written over, but it can be renamed: the
 //! running one is moved aside (`<name>.old.exe`, or `.old1.exe`... while an older one still runs) and the new one takes its place - built there
 //! by Cargo when the editor runs from the target folder, copied there when it runs from a built
 //! hub's folder. A failed build puts the old one back and leaves the editor running; all of
@@ -44,8 +44,9 @@ enum News {
     Done(Result<(), String>),
 }
 
-pub(crate) fn plugin(app: &mut App, project: &project::Project, dir: &Path, at_once: bool) {
-    let (package, workspace) = match &project.editor {
+/// `own`: the game's package this program is (it links the game's code), if it is one.
+pub(crate) fn plugin(app: &mut App, own: Option<&String>, dir: &Path, at_once: bool) {
+    let (package, workspace) = match own {
         Some(package) => (package.clone(), project::workspace_of(dir)),
         None => (OWN_EDITOR.to_owned(), project::workspace_of(Path::new(env!("CARGO_MANIFEST_DIR")))),
     };

@@ -1,7 +1,7 @@
 //! Is what git holds what the game's code and its sources make (`eng check`):
 //!
-//! 1. `registry.json`: the project's editor writes the types again (`--registry`); the file
-//!    must already be that;
+//! 1. `registry.json`: the program that knows the game's types (`tools::types_writer`) writes
+//!    them again (`--registry`); the file must already be that;
 //! 2. every source is exported by Blender without its window - a component whose type or field
 //!    the game no longer has stops here - and converted;
 //! 3. the assets and `import.lock` must then be as git has them (a `.blend` committed without
@@ -23,8 +23,8 @@ const REGISTRY: &str = "registry.json";
 /// How the types file is checked against the code.
 pub enum Types {
     Skip,
-    /// With the project's editor: that executable, or the one `tools::editor` finds (Cargo
-    /// builds it when it is not built).
+    /// With the program that writes them: that executable, or the one `tools::types_writer`
+    /// names (Cargo builds it when it is not built).
     Editor(Option<PathBuf>),
 }
 
@@ -40,7 +40,7 @@ pub fn check(game: &Game, types: &Types, say: &mut dyn FnMut(String)) -> (usize,
     match types {
         Types::Skip => say(format!("{REGISTRY} is not checked against the code")),
         Types::Editor(editor) => {
-            say(format!("{REGISTRY}: asking the project's editor for the types"));
+            say(format!("{REGISTRY}: writing the game's types again"));
             problems.extend(registry(game, editor.as_deref()).err());
         }
     }
@@ -96,11 +96,11 @@ fn registry(game: &Game, editor: Option<&Path>) -> Result<(), String> {
             command.arg("--project").arg(&game.dir);
             command
         }
-        None => tools::editor(game)?,
+        None => tools::types_writer(game)?,
     };
     let done = run(command.args(["--registry", "--background", "--mute"]))?;
     if !done.ok {
-        return Err(format!("the editor's --registry run failed:\n{}", done.tail(6)));
+        return Err(format!("the --registry run failed:\n{}", done.tail(6)));
     }
     if read() != before {
         return Err(format!("{REGISTRY} was behind the game's code: commit the one just written"));

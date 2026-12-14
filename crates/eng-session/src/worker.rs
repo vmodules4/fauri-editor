@@ -84,7 +84,7 @@ fn work(service: &Service) {
 /// A failed import as a problem: a missing program is one problem whatever the source.
 fn problem(game: &Game, source: &crate::sources::Source, failure: Failure) -> (String, String, String) {
     match failure {
-        Failure::Tool(tool, text) => (format!("tools:{tool}"), "A program is missing".to_owned(), text),
+        Failure::Tool(tool, text) => (format!("tools:{tool}"), if tool == "blender" { "Blender is not ready" } else { "A program is missing" }.to_owned(), text),
         Failure::Source(text) => (format!("import:{}", source.source), game.relative(&source.blend), text),
     }
 }
@@ -118,6 +118,10 @@ fn run_task(service: &Service, task: &Task) -> End {
         Work::Install => {
             let result = crate::toolchain::install(&mut say).map(|blender| format!("Blender is ready: {}", blender.display()));
             End { result: result.map_err(|text| ("tools:install".to_owned(), "Installing Blender".to_owned(), text)), solved: vec!["tools:install".into(), "tools:blender".into()], then: Vec::new() }
+        }
+        Work::Choose(blender) => {
+            let result = crate::toolchain::choose(blender, &mut say).map(|()| format!("Blender is ready: {}", blender.display()));
+            End { result: result.map_err(|text| ("tools:install".to_owned(), "Setting up Blender".to_owned(), text)), solved: vec!["tools:install".into(), "tools:blender".into()], then: Vec::new() }
         }
         Work::New { kind, name } => {
             let key = format!("new:{name}");

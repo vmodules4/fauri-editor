@@ -1,6 +1,6 @@
 //! The viewer's keys, as the panel's acts: PageDown / PageUp the next / previous file, F frame,
 //! 1-9 a viewpoint, each switch's key, Tab the panels, F9 the renderer, F5 a rebuild, Enter the selection in Blender. And what the switch and
-//! panels acts do.
+//! panels acts do. Alt+F7 asks Blender for its next layout of the view (as it does in Blender).
 
 use bevy::prelude::*;
 
@@ -44,8 +44,13 @@ fn keys(input: Res<ButtonInput<KeyCode>>, toggles: Res<EditorToggles>, mut acts:
     ];
     let views = VIEW_KEYS.into_iter().enumerate().map(|(index, key)| (key, Act::View(index)));
     let switches = toggles.0.iter().enumerate().map(|(index, toggle)| (toggle.key, Act::Toggle(index)));
+    let alt = input.any_pressed([KeyCode::AltLeft, KeyCode::AltRight]);
+    if alt && input.just_pressed(KeyCode::F7) {
+        acts.write(Act::Layout);
+    }
     for (key, act) in fixed.into_iter().chain(views).chain(switches) {
-        if input.just_pressed(key) {
+        // With Alt a key is somebody else's (Blender's Alt+F... shortcuts).
+        if input.just_pressed(key) && !alt {
             acts.write(act);
         }
     }

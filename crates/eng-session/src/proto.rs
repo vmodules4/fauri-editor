@@ -64,6 +64,8 @@ pub enum Request {
     New { kind: crate::create::Kind, name: String },
     /// The hub's own Blender, installed and prepared.
     Install,
+    /// That Blender, already on the machine, made the one in use (only the add-ons go in).
+    Choose { blender: PathBuf },
     /// The project's action of that name (`project.ron`), with further arguments.
     Run {
         action: String,
@@ -76,7 +78,10 @@ pub enum Request {
     /// Show these objects of `file` (an asset path) in Blender, starting one if none has it.
     Edit { file: String, ids: Vec<String> },
     /// To the project's other clients, as it is: `open` (`file`), `select` (`file`, `ids`),
-    /// `camera` (`file`, `position`, `rotation`); `file` (`target`) tells the session what the
+    /// `camera` (`file`, `position`, `rotation`), `shows` (`file`, `fresh`, `fov`: what the
+    /// editor has open and its camera's angle), `dock` (`file`, `hwnd`, `rect`, `holes`,
+    /// `hidden`: Blender's place for the editor's window inside its own), `layout` (`file`,
+    /// `to`: Blender's next layout of the view); `file` (`target`) tells the session what the
     /// sender has open.
     Say { topic: String, data: Value },
 }

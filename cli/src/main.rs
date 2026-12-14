@@ -2,7 +2,7 @@
 //!
 //! ```text
 //! eng import [<file.blend>] [--force] [--exported [--link <file.blend>]...] [--push] [--game <folder>]
-//! eng check [<game folder>] [--editor <the game's editor executable>] [--no-types]
+//! eng check [<game folder>] [--editor <the executable that writes the game's types>] [--no-types]
 //! eng status [<game folder>]
 //! eng sources [<file or folder of the game>] [--json]
 //! eng new scene|prefab <name> [--game <folder>] [--open]
@@ -28,7 +28,9 @@
 //! * `new`: a scene (`art/scenes/<name>.blend`) or a prefab (`art/prefabs/<name>.blend`) from
 //!   the engine's template, imported at once; `--open`: then opened in Blender.
 //! * `open`: the file in Blender, and its scene in the project's open editor.
-//! * `tools`: where the programs are; `install`: the hub's own Blender with the add-ons.
+//! * `tools`: where the programs are and which Blenders the machine has; `install`: download
+//!   the hub's own Blender. `set blender`: use that Blender (new enough): only the add-ons go
+//!   into it.
 //! * `run`: one of the project's own actions (`project.ron`: play, build, send to a headset),
 //!   `actions` lists them; `devices`: the Android devices connected (adb).
 //! * `edit`: the asset's source in Blender with those objects selected (a Blender that has it

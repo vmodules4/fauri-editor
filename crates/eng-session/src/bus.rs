@@ -94,6 +94,10 @@ fn handle(service: &Service, project: &Path, id: u64, role: &str, request: Reque
             Ok(id) => reply(Event::Accepted { ids: vec![id] }),
             Err(why) => reply(Event::Refused { why }),
         },
+        Request::Choose { blender } => match service.choose(project, &blender) {
+            Ok(id) => reply(Event::Accepted { ids: vec![id] }),
+            Err(why) => reply(Event::Refused { why }),
+        },
         Request::Run { action, args } => match service.run(project, &action, &args) {
             Ok(id) => reply(Event::Accepted { ids: vec![id] }),
             Err(why) => reply(Event::Refused { why }),

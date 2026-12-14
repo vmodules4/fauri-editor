@@ -3,7 +3,9 @@
 //! (degrees), `--view <n>` (the file's viewpoint n, from 1, instead of framing it) and
 //! `--switch <label>` (that switch on; repeatable), `--select <name>/<name>/...` (the entity
 //! at that path of names selected), `--registry` (write the project's type registry file and
-//! leave), `--session` (hear the project's session even with `--background`). Switching the renderer starts the editor again
+//! leave), `--session` (hear the project's session even with `--background`), `--dock` (the
+//! window stays hidden until Blender gives it a place inside its own, or some seconds pass).
+//! Switching the renderer starts the editor again
 //! with them, so it opens the same file at the same place with the same switches. With the
 //! shell's `--screenshot`, they make pictures of a file from its viewpoints without a person.
 
@@ -31,6 +33,8 @@ pub struct EditorArgs {
     pub registry: bool,
     /// Be a client of the project's session even when unattended (`--background`).
     pub session: bool,
+    /// Wait hidden for a place inside Blender's window.
+    pub dock: bool,
 }
 
 impl EditorArgs {
@@ -50,6 +54,7 @@ impl EditorArgs {
                 "--rebuild" => parsed.rebuild = true,
                 "--registry" => parsed.registry = true,
                 "--session" => parsed.session = true,
+                "--dock" => parsed.dock = true,
                 "--source" => parsed.source = Some(value()?.replace('\\', "/")),
                 _ => return Err(format!("unknown argument {flag}")),
             }
@@ -108,7 +113,8 @@ mod tests {
 
     #[test]
     fn the_file_and_the_camera_are_read() {
-        let parsed = EditorArgs::parse(args("--project games/x --open prefabs\\manual.bsn --camera 1,2,3,90,-10 --view 2 --switch Blind --switch Grid")).unwrap();
+        let parsed = EditorArgs::parse(args("--project games/x --open prefabs\\manual.bsn --camera 1,2,3,90,-10 --view 2 --switch Blind --switch Grid --dock")).unwrap();
+        assert!(parsed.dock && !parsed.session);
         assert_eq!(parsed.open.as_deref(), Some("prefabs/manual.bsn"));
         assert_eq!(parsed.project, Some("games/x".into()));
         assert_eq!(parsed.camera, Some((Vec3::new(1.0, 2.0, 3.0), 90.0, -10.0)));

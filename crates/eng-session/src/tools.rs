@@ -1,11 +1,12 @@
 //! The programs a session runs and where they are: the converter (`asset-import`), Blender,
-//! Blender's scripts of the engine, the project's editor. Each is looked for when it is needed,
+//! Blender's scripts of the engine, the editor. Each is looked for when it is needed,
 //! so one installed while the hub runs is found.
 //!
 //! * the converter: `ENG_ASSET_IMPORT`, beside this executable, else the newest build in a
 //!   Cargo target folder above the project or above this executable;
-//! * Blender: `BLENDER`, the hub's settings (`eng set blender <file>`), the one the hub
-//!   installed (`toolchain`), `blender` on the PATH;
+//! * Blender: `BLENDER`, the one chosen in the hub (its Setup page, or `eng set blender
+//!   <file>`; the hub's own install chooses itself), the hub's own if it is there, `blender`
+//!   on the PATH. Others on the machine are only offered (`blenders`);
 //! * `eng`: `ENG_CLI`, beside this executable, else the newest build as for the converter;
 //! * the scripts (`export_glb.py` and the add-on): `blender/` beside this executable, else the
 //!   sources this was built from.
@@ -31,6 +32,12 @@ pub struct Settings {
     /// The projects whose `after_import` action runs after each import (the hub's switch).
     #[serde(default)]
     pub after_import: Vec<PathBuf>,
+    /// The Blenders the search of the disks found (`blenders::search`): offered from then on.
+    #[serde(default)]
+    pub blenders: Vec<PathBuf>,
+    /// The disks were searched once: the hub does it by itself only the first time.
+    #[serde(default)]
+    pub searched: bool,
 }
 
 impl Settings {
@@ -83,7 +90,7 @@ pub fn blender() -> Result<PathBuf, String> {
     let chosen = Settings::load().blender.filter(|file| file.is_file());
     let on_path = || std::env::var_os("PATH").and_then(|paths| std::env::split_paths(&paths).map(|folder| folder.join(format!("blender{EXE}"))).find(|file| file.is_file()));
     let managed = || crate::toolchain::managed().ok().filter(|file| file.is_file());
-    from_env("BLENDER").or(chosen).or_else(managed).or_else(on_path).ok_or_else(|| "Blender is not found: install it from the hub (or `eng tools install`), or say where it is with `eng set blender <file>`.".to_owned())
+    from_env("BLENDER").or(chosen).or_else(managed).or_else(on_path).ok_or_else(|| "No Blender is chosen: pick one on the hub's Setup page (`eng tools` lists them, `eng set blender <file>` picks), or let the hub download its own (`eng tools install`).".to_owned())
 }
 
 /// The `eng` command, which Blender's add-on calls.
@@ -99,28 +106,38 @@ pub fn scripts() -> Result<PathBuf, String> {
     built.into_iter().chain([sources]).find(|folder| folder.join("export_glb.py").is_file()).map(|folder| crate::game::clean(&folder)).ok_or_else(|| "The engine's Blender scripts (export_glb.py) are not found beside the hub.".to_owned())
 }
 
-/// The engine's editor, for a project without its own: its package and its built executable.
+/// The engine's editor: its package and its built executable.
 const ENGINE_EDITOR: (&str, &str) = ("eng-editor-app", "eng-editor");
 
-/// The command that starts the project's editor on it: the executable built beside this one
-/// (`<package>.exe`, a built hub's folder), else `cargo run` of the package - the project's own
-/// (`project.ron`'s `editor`) in the project's Cargo workspace, the engine's in this one's.
+/// The editor's executable built beside this one (a built hub's folder). Not looked for in a
+/// Cargo target folder, where such a file is whatever was built last.
+pub fn built_editor() -> Option<PathBuf> {
+    beside().filter(|folder| !folder.components().any(|part| part.as_os_str() == "target")).map(|folder| folder.join(format!("{}{EXE}", ENGINE_EDITOR.1))).filter(|file| file.is_file())
+}
+
+fn cargo_run(package: &str, workspace: PathBuf) -> Command {
+    let mut cargo = Command::new("cargo");
+    cargo.args(["run", "-p", package, "--"]).current_dir(workspace);
+    cargo
+}
+
+/// The command that starts the editor on the project: the one editor of every project, built
+/// beside this executable, else run by Cargo from the editor's sources.
 pub fn editor(game: &Game) -> Result<Command, String> {
-    let name = game.project.editor.as_deref().unwrap_or(ENGINE_EDITOR.1);
-    // Not looked for in a Cargo target folder, where such a file is whatever was built last.
-    let built = beside().filter(|folder| !folder.components().any(|part| part.as_os_str() == "target")).map(|folder| folder.join(format!("{name}{EXE}"))).filter(|file| file.is_file());
-    let mut command = match built {
+    let mut command = match built_editor() {
         Some(file) => Command::new(file),
-        None => {
-            let (package, workspace) = match &game.project.editor {
-                Some(package) => (package.clone(), project::workspace_of(&game.dir).ok_or("the project is in no Cargo workspace")?),
-                None => (ENGINE_EDITOR.0.to_owned(), project::workspace_of(Path::new(env!("CARGO_MANIFEST_DIR"))).ok_or("the engine's editor is not on this machine")?),
-            };
-            let mut cargo = Command::new("cargo");
-            cargo.args(["run", "-p", &package, "--"]).current_dir(workspace);
-            cargo
-        }
+        None => cargo_run(ENGINE_EDITOR.0, project::workspace_of(Path::new(env!("CARGO_MANIFEST_DIR"))).ok_or("the engine's editor is not on this machine")?),
     };
+    command.arg("--project").arg(&game.dir);
+    Ok(command)
+}
+
+/// The command of the program that knows the project's types and writes them with
+/// `--registry`: the package the project names (`types` in `project.ron`), run by Cargo in the
+/// project's workspace; the editor for a project that names none.
+pub fn types_writer(game: &Game) -> Result<Command, String> {
+    let Some(package) = &game.project.types else { return editor(game) };
+    let mut command = cargo_run(package, project::workspace_of(&game.dir).ok_or("the project is in no Cargo workspace")?);
     command.arg("--project").arg(&game.dir);
     Ok(command)
 }

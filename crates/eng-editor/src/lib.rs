@@ -1,10 +1,13 @@
 //! The editor, built on the engine alone: opens a game project ([`project`]: a folder with a `project.ron`), shows
 //! its scenes and prefabs as the engine draws them, and shows a file again as soon as it changes
-//! on disk. It knows no game: a game that wants its own components and materials applied makes
-//! a small package that calls [`run`] with them (named in its `project.ron`); without one the
-//! engine's `eng-editor` binary opens the project and the game's components are listed as the
-//! files spell them (`eng_scene::UnknownComponents`). The hub (`eng-hub`) lists the projects
-//! and starts the right one.
+//! on disk. It knows no game: the one `eng-editor` binary opens every project, lists a game's
+//! components as the files spell them (`eng_scene::UnknownComponents`) and takes the places to
+//! look from out of `project.ron`. The hub (`eng-hub`) lists the projects and starts it.
+//!
+//! A game's code gets no editor of its own from the hub. What needs that code is a package of
+//! the game that calls [`run`] with it - a programmer's tool: it writes the game's types
+//! (`registry.json`, named by `types` in `project.ron`) and may preview what only the code
+//! draws.
 //!
 //! The window, Unity-like (`ui`):
 //!
@@ -21,14 +24,16 @@
 //!   the file.
 //!
 //! With a session (the hub's) the editor is one of the project's windows (`session`): the
-//! selection is shared with Blender, the camera follows Blender's view (V), Enter shows the
-//! selected entity's object in Blender.
+//! selection and the camera are shared with Blender (V switches the camera's link), Enter
+//! shows the selected entity's object in Blender, and on Windows the window sits inside
+//! Blender's, in the area Blender keeps for it (`dock`).
 //!
 //! F5 builds the editor again (the game's code changed) and starts it again on the same file
 //! (`rebuild`). The renderer (F9) starts the editor again with the other one on the same file and camera
 //! ([`EditorArgs`]); the native renderer does not draw the panels, the keys still work there.
 
 mod args;
+mod dock;
 pub mod files;
 mod fly;
 mod keys;
@@ -49,7 +54,7 @@ use bevy::prelude::*;
 pub use args::EditorArgs;
 // The interface games see (`eng-editor-api`), under this crate's name too.
 pub use eng_editor_api::{EditorToggleApp, EditorToggles, Project, Selected, Toggle, Viewpoint, project};
-pub use run::run;
+pub use run::{run, run_engine};
 
 /// The editor's plugins, added by [`run`] after the engine's.
 pub(crate) struct EditorPlugin {
@@ -61,6 +66,8 @@ pub(crate) struct EditorPlugin {
     pub native: bool,
     /// An unattended run (`--background`): it keeps to itself.
     pub background: bool,
+    /// A game's code is linked in (`run`): this program knows the game's types.
+    pub with_game: bool,
 }
 
 impl Plugin for EditorPlugin {
@@ -69,6 +76,7 @@ impl Plugin for EditorPlugin {
             .init_resource::<EditorToggles>()
             .add_editor_toggle(open::STUDIO_LIGHT, KeyCode::KeyL, true)
             .insert_resource(open::Opened::new(self.args.open.clone()))
+            .insert_resource(open::ViewRules(self.project.viewpoints.clone()))
             .insert_resource(Native(self.native))
             .insert_resource(StartArgs(self.args.clone()));
         files::plugin(app, self.asset_dir.clone(), self.project.folders.clone());
@@ -81,9 +89,11 @@ impl Plugin for EditorPlugin {
         quest::plugin(app);
         source::plugin(app, self.args.source.clone());
         restart::plugin(app);
-        rebuild::plugin(app, &self.project, &self.dir, self.args.rebuild);
-        remote::plugin(app, self.dir.clone(), self.asset_dir.clone(), self.args.registry);
-        if (!self.background || self.args.session) && !self.args.registry {
+        rebuild::plugin(app, self.project.types.as_ref().filter(|_| self.with_game), &self.dir, self.args.rebuild);
+        remote::plugin(app, remote::Project { dir: self.dir.clone(), assets: self.asset_dir.clone(), writes: self.with_game || self.project.types.is_none(), types: self.project.types.clone() }, self.args.registry);
+        let linked = (!self.background || self.args.session) && !self.args.registry;
+        dock::plugin(app, self.args.dock && linked);
+        if linked {
             session::plugin(app, self.dir.clone());
         }
     }
@@ -107,6 +117,8 @@ pub(crate) enum Act {
     Select(Option<Entity>),
     /// Show the selected entity's object in Blender.
     Edit,
+    /// Blender's next layout of the view.
+    Layout,
     Expand(Entity),
 }
 

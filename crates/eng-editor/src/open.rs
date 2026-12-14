@@ -9,6 +9,8 @@ use bevy::window::PrimaryWindow;
 use eng_input_core::{Handedness, ViewerHand};
 use eng_scene::{SceneCamera, SceneFile, SceneInstance, SceneSpawned};
 
+use eng_editor_api::project::ViewRule;
+
 use crate::{Act, EditorToggles, Viewpoint, files::{Entry, ViewerFiles, is_shader, step}, ui::OverView};
 
 pub(crate) const STUDIO_LIGHT: &str = "Studio light";
@@ -44,8 +46,12 @@ struct Studio(f32);
 #[derive(Component)]
 struct MouseHand;
 
+/// The components the project names as places to look from (`project.ron`).
+#[derive(Resource)]
+pub(crate) struct ViewRules(pub Vec<ViewRule>);
+
 pub(crate) fn plugin(app: &mut App) {
-    app.add_systems(Startup, spawn_helpers).add_systems(Update, ((choose, show, watch, studio, point).chain(), camera_viewpoints));
+    app.add_systems(Startup, spawn_helpers).add_systems(Update, ((choose, show, watch, studio, point).chain(), camera_viewpoints, named_viewpoints));
 }
 
 fn spawn_helpers(mut commands: Commands) {
@@ -173,5 +179,17 @@ fn camera_viewpoints(mut commands: Commands, cameras: Query<(Entity, Option<&Nam
     for (entity, name) in &cameras {
         let label = name.map_or_else(|| "Camera".to_owned(), |name| name.as_str().to_owned());
         commands.entity(entity).insert(Viewpoint { label, eye: Transform::IDENTITY });
+    }
+}
+
+/// An entity with a component the project names as a viewpoint is one. The editor does not
+/// know the game's types, so the component is among those kept as the file spells them.
+fn named_viewpoints(mut commands: Commands, rules: Res<ViewRules>, entities: Query<(Entity, &eng_scene::UnknownComponents), Added<eng_scene::UnknownComponents>>) {
+    for (entity, components) in &entities {
+        let found = rules.0.iter().find_map(|rule| components.0.iter().find(|component| component.type_path == rule.component).map(|component| (rule, component)));
+        if let Some((rule, component)) = found {
+            let value = component.fields.first().map_or("", |(_, value)| value.as_str());
+            commands.entity(entity).insert(Viewpoint { label: rule.label_of(value), eye: Transform::from_translation(Vec3::from_array(rule.eye)) });
+        }
     }
 }

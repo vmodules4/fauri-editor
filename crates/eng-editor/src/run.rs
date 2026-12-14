@@ -14,10 +14,20 @@ use crate::{EditorArgs, EditorPlugin, Project};
 #[derive(States, Debug, Clone, Copy, Default, PartialEq, Eq, Hash)]
 pub struct EditorScreen;
 
-/// Runs the editor on the project of `--project` (else the current folder). `extend` adds what
-/// the game's scenes need besides the engine (its components, materials, switches, viewpoints)
-/// before the editor's own plugins; the engine's editor binary passes nothing.
+/// Runs the engine's editor - the one every project opens in, with no game's code - on the
+/// project of `--project` (else the current folder).
+pub fn run_engine() -> AppExit {
+    start(false, |_| {})
+}
+
+/// Runs the editor with a game's code linked in (a game's own package, a programmer's tool):
+/// `extend` adds the game's components, materials and switches before the editor's own
+/// plugins. This one knows the game's types, so it writes them (`registry.json`).
 pub fn run(extend: impl FnOnce(&mut App)) -> AppExit {
+    start(true, extend)
+}
+
+fn start(with_game: bool, extend: impl FnOnce(&mut App)) -> AppExit {
     eng_shell_desktop::mark_start();
     let (mut shell_args, rest) = ShellArgs::parse(std::env::args().skip(1));
     let args = match EditorArgs::parse(rest) {
@@ -67,6 +77,6 @@ pub fn run(extend: impl FnOnce(&mut App)) -> AppExit {
         if !app.is_plugin_added::<eng_graphics_core::SceneLightPlugin>() {
             app.add_plugins(eng_graphics_core::SceneLightPlugin { scene_depth: project.scene_depth });
         }
-        app.init_state::<EditorScreen>().add_plugins((DesktopInputPlugin, EditorPlugin { project, dir, asset_dir, args, native, background }));
+        app.init_state::<EditorScreen>().add_plugins((DesktopInputPlugin, EditorPlugin { project, dir, asset_dir, args, native, background, with_game }));
     })
 }

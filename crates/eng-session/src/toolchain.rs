@@ -1,8 +1,10 @@
-//! The Blender the hub installs itself, so an artist installs nothing: a pinned version
-//! unpacked into the hub's own folder (`eng-hub/tools` in the user's local app data) with its
-//! settings beside it (a `portable` folder: nothing of another Blender on the machine is
-//! touched; `ENG_TOOLS_DIR` names another folder for it), and the add-ons the engine needs put into whatever Blender is used ([`prepare`]):
-//! Skein and Engine Export, the latter copied from this build so it is never older than the hub.
+//! Making a Blender ready for the engine. The add-ons the engine needs are put into whatever
+//! Blender is used ([`prepare`], [`choose`]): Skein and Engine Export, the latter copied from
+//! this build so it is never older than the hub - a Blender already on the machine
+//! (`blenders`) gets nothing else. For a machine without one the hub installs its own
+//! ([`install`]): a pinned version unpacked into the hub's folder (`eng-hub/tools` in the
+//! user's local app data; `ENG_TOOLS_DIR` names another) with its settings beside it (a
+//! `portable` folder: nothing of another Blender on the machine is touched).
 //!
 //! Archives are looked for in `ENG_TOOLS_DOWNLOADS` (a folder with the files, for machines
 //! without the network), then in the hub's own download folder, and only then downloaded;
@@ -88,10 +90,24 @@ fn verified(archive: &Archive, file: PathBuf) -> Result<PathBuf, String> {
     }
 }
 
-/// Installs the hub's Blender (when it is not there yet) and prepares it; its executable.
+/// Makes `blender` (one already on the machine) the Blender in use: it must be new enough,
+/// and only the add-ons are put into it.
+pub fn choose(blender: &Path, say: &mut dyn FnMut(String)) -> Result<(), String> {
+    if let Some(why) = crate::blenders::refusal(blender) {
+        return Err(why);
+    }
+    say("setting up the add-ons...".to_owned());
+    prepare(blender, say)?;
+    let mut settings = Settings::load();
+    settings.blender = Some(crate::game::clean(blender));
+    settings.save()
+}
+
+/// Installs the hub's Blender (when it is not there yet), prepares it and makes it the one
+/// in use; its executable.
 pub fn install(say: &mut dyn FnMut(String)) -> Result<PathBuf, String> {
     if !cfg!(windows) {
-        return Err("the hub installs Blender on Windows only: install Blender 5.2 or newer and say where with `eng set blender <file>`".to_owned());
+        return Err(format!("the hub installs Blender on Windows only: install Blender {} and choose it (`eng set blender <file>`)", crate::blenders::wanted()));
     }
     let blender = managed()?;
     if !blender.is_file() {
@@ -105,8 +121,7 @@ pub fn install(say: &mut dyn FnMut(String)) -> Result<PathBuf, String> {
         // Its settings and add-ons stay in its own folder.
         std::fs::create_dir_all(blender.with_file_name("portable")).map_err(|error| error.to_string())?;
     }
-    say("setting up the add-ons...".to_owned());
-    prepare(&blender, true, say)?;
+    choose(&blender, say)?;
     Ok(blender)
 }
 
@@ -116,16 +131,25 @@ fn mark(blender: &Path) -> Result<String, String> {
     let mut files: Vec<PathBuf> = std::fs::read_dir(&addon).map_err(|error| format!("{}: {error}", addon.display()))?.flatten().map(|item| item.path()).filter(|file| file.is_file()).collect();
     files.sort();
     let eng = tools::eng().unwrap_or_default();
-    Ok(format!("{}|{}|{}", blender.display(), eng.display(), crate::lock::fingerprint(&eng, &files).unwrap_or_default()))
+    // The same Blender however its path is spelled.
+    Ok(format!("{}|{}|{}", crate::game::clean(blender).display(), eng.display(), crate::lock::fingerprint(&eng, &files).unwrap_or_default()))
+}
+
+/// Whether `blender` has the add-ons of this very build ([`prepare`] has nothing to do).
+pub fn prepared(blender: &Path) -> bool {
+    mark(blender).is_ok_and(|mark| Settings::load().prepared.as_deref() == Some(mark.as_str()))
 }
 
 /// Puts Skein and this build's Engine Export into `blender` and turns them on, unless that was
-/// done already with these very files. `download`: Skein may be downloaded when it is missing.
-pub fn prepare(blender: &Path, download: bool, say: &mut dyn FnMut(String)) -> Result<(), String> {
+/// done already with these very files. Skein (33 KB) is downloaded when that Blender has none.
+pub fn prepare(blender: &Path, say: &mut dyn FnMut(String)) -> Result<(), String> {
     let mark = mark(blender)?;
     let mut settings = Settings::load();
     if settings.prepared.as_deref() == Some(mark.as_str()) {
         return Ok(());
+    }
+    if let Some(why) = crate::blenders::refusal(blender) {
+        return Err(why);
     }
     let scripts = tools::scripts()?;
     let setup = |skein: &Path| -> Result<crate::run::Output, String> {
@@ -135,9 +159,6 @@ pub fn prepare(blender: &Path, download: bool, say: &mut dyn FnMut(String)) -> R
     };
     let mut done = setup(Path::new(""))?;
     if done.text.contains("SKEIN MISSING") {
-        if !download && std::env::var_os("ENG_TOOLS_DOWNLOADS").is_none() {
-            return Err(format!("the Skein add-on is not in {}: install the hub's Blender (the hub's button, or `eng tools install`)", blender.display()));
-        }
         done = setup(&fetch(&SKEIN, say)?)?;
     }
     if !done.ok || !done.text.contains("PREPARED") {

@@ -24,10 +24,10 @@ impl Devices {
     /// What the page says of the devices.
     pub fn line(&self) -> String {
         match self.found.lock().ok().and_then(|found| found.clone()) {
-            None => "Devices: looking...".to_owned(),
-            Some(Err(error)) => format!("Devices: {}", error.lines().next().unwrap_or_default()),
-            Some(Ok(list)) if list.is_empty() => "Devices: none (plug the headset in and allow USB debugging in it)".to_owned(),
-            Some(Ok(list)) => format!("Devices: {}", list.iter().map(|device| format!("{} {}{}", device.model, device.serial, if device.ready() { String::new() } else { format!(" ({})", device.state) }).trim().to_owned()).collect::<Vec<_>>().join(", ")),
+            None => "Looking...".to_owned(),
+            Some(Err(error)) => error.lines().next().unwrap_or_default().to_owned(),
+            Some(Ok(list)) if list.is_empty() => "None connected: plug the headset in and allow USB debugging in it.".to_owned(),
+            Some(Ok(list)) => list.iter().map(|device| format!("{} {}{}", device.model, device.serial, if device.ready() { String::new() } else { format!(" ({})", device.state) }).trim().to_owned()).collect::<Vec<_>>().join(", "),
         }
     }
 }

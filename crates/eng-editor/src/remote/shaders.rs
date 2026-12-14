@@ -19,6 +19,9 @@ pub const STATE: [(&str, &str); 8] = [
     ("texture3", "alloc::string::String"),
 ];
 
+/// How a shader generated from Blender nodes starts (the converter's `blender/nodes`).
+const GENERATED: &str = "// eng: generated from Blender nodes";
+
 pub struct ShaderType {
     pub type_path: String,
     /// The shader file, relative to the assets folder (`shaders/candle_glow.wgsl`).
@@ -32,6 +35,11 @@ pub fn scan(assets: &Path) -> Vec<ShaderType> {
     let mut found = Vec::new();
     for path in files(assets, "wgsl") {
         let Ok(source) = std::fs::read_to_string(&path) else { continue };
+        // A shader the converter made of a material's Blender nodes is that material's alone:
+        // nobody picks it from a list.
+        if source.starts_with(GENERATED) {
+            continue;
+        }
         let file = relative(assets, &path);
         let Ok(members) = eng_material::params::members(&source, &file) else { continue };
         if members.is_empty() {

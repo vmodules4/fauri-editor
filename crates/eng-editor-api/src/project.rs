@@ -7,10 +7,16 @@
 //!     assets: "assets",
 //!     // Its folders the Project panel lists.
 //!     folders: ["scenes", "prefabs", "materials", "shaders"],
-//!     // A package of the project's Cargo workspace that is the editor with the game's own
-//!     // components and materials (it calls `eng_editor::run`); without it the engine's editor
-//!     // opens the project and shows the game's components as the files spell them.
-//!     editor: Some("my-game-editor"),
+//!     // The package of the project's Cargo workspace that knows the game's types: the engine's
+//!     // editor with the game's code linked in (it calls `eng_editor::run`). Run with
+//!     // `--registry` it writes `registry.json`; whoever changes the game's code runs it, the
+//!     // hub never does. Every project opens in the one engine's editor, which shows the
+//!     // game's components as the files spell them.
+//!     types: Some("my-game-editor"),
+//!     // Places to look from that the scenes carry (the editor's views 1-9): the entities with
+//!     // that component; `{}` in the label is the component's value, `eye` the eyes' place on
+//!     // the entity.
+//!     viewpoints: [(component: "my_game::Seat", label: "{} seat", eye: (0.0, 1.35, 0.0))],
 //!     // The scene's depth for materials that read it (exact ground fog); off when it costs the
 //!     // frame too much. The game passes the same to `eng_graphics_core::SceneLightPlugin`.
 //!     scene_depth: true,
@@ -42,8 +48,11 @@ pub struct Project {
     pub assets: String,
     #[serde(default = "default_folders")]
     pub folders: Vec<String>,
+    /// The package that writes the project's types (`registry.json`).
     #[serde(default)]
-    pub editor: Option<String>,
+    pub types: Option<String>,
+    #[serde(default)]
+    pub viewpoints: Vec<ViewRule>,
     #[serde(default = "default_scene_depth")]
     pub scene_depth: bool,
     #[serde(default)]
@@ -52,6 +61,31 @@ pub struct Project {
     pub after_import: Option<String>,
     #[serde(default)]
     pub devices: bool,
+}
+
+/// The entities with a component are places to look from.
+#[derive(Debug, Clone, PartialEq, Deserialize)]
+pub struct ViewRule {
+    /// The component's type path, as the scene files name it.
+    pub component: String,
+    /// `{}` stands for the component's value (`Role::Deaf` gives `Deaf`).
+    #[serde(default = "default_label")]
+    pub label: String,
+    /// The eyes' place on the entity.
+    #[serde(default)]
+    pub eye: [f32; 3],
+}
+
+impl ViewRule {
+    /// The label of an entity whose component has this first field (as the file spells it).
+    pub fn label_of(&self, value: &str) -> String {
+        let word = value.trim_matches('"').rsplit("::").next().unwrap_or_default();
+        self.label.replace("{}", word).trim().to_owned()
+    }
+}
+
+fn default_label() -> String {
+    "{}".into()
 }
 
 /// Something the hub's page offers to do with the project: a program run in its folder.
@@ -135,9 +169,11 @@ mod tests {
 
     #[test]
     fn a_project_file_reads_with_defaults() {
-        let project = Project::parse(r#"(name: "Game", editor: Some("game-editor"), actions: [(name: "Play", program: "cargo", args: ["run"], detached: true), (name: "Pack", program: "pack")], after_import: Some("Pack"))"#).unwrap();
+        let project = Project::parse(r#"(name: "Game", types: Some("game-editor"), viewpoints: [(component: "game::Seat", label: "{} seat", eye: (0.0, 1.5, 0.0)), (component: "game::Focus")], actions: [(name: "Play", program: "cargo", args: ["run"], detached: true), (name: "Pack", program: "pack")], after_import: Some("Pack"))"#).unwrap();
+        let views = vec![ViewRule { component: "game::Seat".into(), label: "{} seat".into(), eye: [0.0, 1.5, 0.0] }, ViewRule { component: "game::Focus".into(), label: "{}".into(), eye: [0.0; 3] }];
         let actions = vec![Action { name: "Play".into(), program: "cargo".into(), args: vec!["run".into()], detached: true }, Action { name: "Pack".into(), program: "pack".into(), args: Vec::new(), detached: false }];
-        assert_eq!(project, Project { name: "Game".into(), assets: "assets".into(), folders: vec!["scenes".into(), "prefabs".into(), "materials".into()], editor: Some("game-editor".into()), scene_depth: true, actions, after_import: Some("Pack".into()), devices: false });
+        assert_eq!(project, Project { name: "Game".into(), assets: "assets".into(), folders: vec!["scenes".into(), "prefabs".into(), "materials".into()], types: Some("game-editor".into()), viewpoints: views.clone(), scene_depth: true, actions, after_import: Some("Pack".into()), devices: false });
+        assert_eq!((views[0].label_of("Role::Deaf"), views[1].label_of("")), ("Deaf seat".to_owned(), String::new()));
         assert!(Project::parse(r#"(name: "Game")"#).unwrap().actions.is_empty());
         assert!(Project::parse("(assets: \"x\")").is_err());
     }

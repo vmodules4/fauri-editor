@@ -140,6 +140,15 @@ impl Service {
         self.queue(dir, format!("Install Blender {}", crate::toolchain::BLENDER_VERSION), Work::Install)
     }
 
+    /// Queues making a Blender already on the machine the one in use (refused at once when it
+    /// is too old or no Blender).
+    pub fn choose(&self, dir: &Path, blender: &Path) -> Result<u64, String> {
+        if let Some(why) = crate::blenders::refusal(blender) {
+            return Err(why);
+        }
+        self.queue(dir, format!("Set up {}", blender.display()), Work::Choose(blender.to_path_buf()))
+    }
+
     /// Queues a new scene or prefab; when it is made and imported the session says `created`
     /// (`blend`, `target`) to the project's clients and listeners.
     pub fn create(&self, dir: &Path, kind: Kind, name: &str) -> Result<u64, String> {

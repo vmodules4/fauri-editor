@@ -177,13 +177,9 @@ pub fn set(args: &Args) -> Result<bool, String> {
         println!("Blender: {}", tools::blender().map_or_else(|error| error, |file| file.display().to_string()));
         return Ok(true);
     }
+    // A Blender already on the machine: it must be new enough, and gets the add-ons only.
     let file = clean(Path::new(file));
-    if !file.is_file() {
-        return Err(format!("{} is not a file", file.display()));
-    }
-    let mut settings = tools::Settings::load();
-    settings.blender = Some(file.clone());
-    settings.save()?;
+    eng_session::toolchain::choose(&file, &mut |line| println!("{line}"))?;
     println!("Blender: {}", file.display());
     Ok(true)
 }

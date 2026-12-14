@@ -22,6 +22,8 @@ pub(crate) enum Work {
     Command { key: String, program: String, args: Vec<String> },
     /// The hub's own Blender, installed and prepared.
     Install,
+    /// A Blender already on the machine made the one in use: only the add-ons go into it.
+    Choose(PathBuf),
     /// A new scene or prefab from the template, imported at once.
     New { kind: Kind, name: String },
 }

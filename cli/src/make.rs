@@ -86,7 +86,8 @@ pub fn say(args: &Args) -> Result<bool, String> {
     Ok(true)
 }
 
-/// Where the programs are; `install`: the hub's own Blender, with the add-ons.
+/// Where the programs are and which Blenders the machine has; `install`: the hub's own
+/// Blender, with the add-ons.
 pub fn tools(args: &Args) -> Result<bool, String> {
     match args.plain.first().map(String::as_str) {
         Some("install") => {
@@ -102,6 +103,16 @@ pub fn tools(args: &Args) -> Result<bool, String> {
                 Err(error) => println!("{name:<10} - {error}"),
             };
             show("blender", tools::blender());
+            let used = tools::blender().ok();
+            for found in eng_session::blenders::find() {
+                let note = match (used.as_ref().is_some_and(|used| same(used, &found.exe)), found.fits()) {
+                    (true, _) if toolchain::prepared(&found.exe) => "in use, add-ons ready".to_owned(),
+                    (true, _) => "in use, add-ons not set up yet".to_owned(),
+                    (false, true) => "fits: `eng set blender <file>` uses it".to_owned(),
+                    (false, false) => format!("too old or unknown: {} is needed", eng_session::blenders::wanted()),
+                };
+                println!("           {} ({}) {}  - {note}", found.name(), found.from, found.exe.display());
+            }
             show("eng", tools::eng());
             show("scripts", tools::scripts());
             match &game {

@@ -29,16 +29,28 @@ const SKEIN_PRESETS: &str = "skein/presets";
 pub(crate) struct Project {
     pub dir: PathBuf,
     pub assets: PathBuf,
+    /// This program knows the project's types, so it writes the file; one that does not
+    /// (the engine's editor on a game with a `types` package) serves the file as it is.
+    pub writes: bool,
+    /// The package that writes the file, for the one told to and unable.
+    pub types: Option<String>,
 }
 
 /// `only_registry`: write the registry file and leave (`--registry`).
-pub(crate) fn plugin(app: &mut App, dir: PathBuf, assets: PathBuf, only_registry: bool) {
+pub(crate) fn plugin(app: &mut App, project: Project, only_registry: bool) {
     // What the registry's export reads (RemotePlugin adds the same, when the port is free).
-    app.insert_resource(Project { dir, assets }).init_resource::<bevy::remote::schemas::SchemaTypesMetadata>();
+    app.insert_resource(project).init_resource::<bevy::remote::schemas::SchemaTypesMetadata>();
     if only_registry {
         app.add_systems(Startup, |world: &mut World| {
+            let project = world.resource::<Project>();
+            let done = if project.writes {
+                AppExit::Success
+            } else {
+                error!("{}: this editor does not know the game's types; `{} --registry` writes them", registry::FILE, project.types.as_deref().unwrap_or_default());
+                AppExit::error()
+            };
             registry::save(world);
-            world.write_message(AppExit::Success);
+            world.write_message(done);
         });
         return;
     }

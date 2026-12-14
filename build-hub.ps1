@@ -1,15 +1,14 @@
-# Builds the hub with its editors as executables in one folder: no Cargo is needed to run them.
+# Builds the hub with the editor as executables in one folder: no Cargo is needed to run them,
+# and nothing in the folder is of a game.
 #
-#   pwsh editor/build-hub.ps1 [-Out dist/Hub] [-Projects <folder>, ...] [-Debug]
+#   pwsh editor/build-hub.ps1 [-Out dist/Hub] [-Debug]
 #
-# In the folder: eng-hub.exe, eng-editor.exe (the editor on any project) and, for every project
-# whose project.ron names an editor package, that package's executable as <package>.exe - the
-# hub runs the one beside it. Projects default to every project.ron under games/. The hub still
+# In the folder: eng-hub.exe and eng-editor.exe (the one editor of every project). The hub
 # looks for projects in this repository (and in the ones added by hand). Also what the hub's
 # session runs: the `eng` command (eng.exe, which Blender's Engine Export add-on finds here
 # too), the converter (asset-import.exe) and the engine's Blender scripts (blender/); and that
 # add-on packed (engine_export.zip, installed by blender/install.ps1 or Install from Disk).
-param([string]$Out, [string[]]$Projects, [switch]$Debug)
+param([string]$Out, [switch]$Debug)
 $ErrorActionPreference = 'Stop'
 $root = Split-Path $PSScriptRoot -Parent
 if (-not $Out) { $Out = "$root\dist\Hub" }
@@ -61,23 +60,5 @@ Copy-Item "$PSScriptRoot\blender\*.py" "$Out\blender"
 Copy-Item "$PSScriptRoot\blender\engine_export\*.py" "$Out\blender\engine_export"
 & "$PSScriptRoot\blender\install.ps1" -Zip "$Out\engine_export.zip"
 
-if (-not $Projects) {
-    $Projects = Get-ChildItem "$root\games" -Recurse -Depth 2 -Filter project.ron | ForEach-Object { $_.DirectoryName }
-}
-foreach ($project in $Projects) {
-    $text = Get-Content -Raw (Join-Path $project 'project.ron')
-    if ($text -notmatch '(?m)^\s*editor:\s*Some\("([^"]+)"\)') { continue }
-    $package = $Matches[1]
-    # The package's workspace is the nearest Cargo.toml with [workspace] above the project file.
-    $folder = (Resolve-Path $project).Path
-    while ($folder -and -not ((Test-Path "$folder\Cargo.toml") -and (Select-String -Path "$folder\Cargo.toml" -Pattern '^\[workspace\]' -Quiet))) { $folder = Split-Path $folder -Parent }
-    if (-not $folder) { throw "$project is in no Cargo workspace" }
-    $manifest = "$folder\Cargo.toml"
-    $meta = & cargo metadata --format-version 1 --no-deps --manifest-path $manifest | ConvertFrom-Json
-    $binary = ($meta.packages | Where-Object name -eq $package).targets | Where-Object { $_.kind -contains 'bin' } | Select-Object -First 1
-    if (-not $binary) { throw "$package has no executable" }
-    Build $manifest $package
-    Place "$target\$profile\$($binary.name).exe" "$Out\$package.exe"
-}
 Get-ChildItem $Out -Filter *.exe | Where-Object Name -notlike '*.old*.exe' | ForEach-Object { Write-Host ("{0,-28} {1,6:N0} MB" -f $_.Name, ($_.Length / 1MB)) }
 Write-Host "HUB  $Out\eng-hub.exe"
