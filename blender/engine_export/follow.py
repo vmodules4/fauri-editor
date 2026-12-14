@@ -6,7 +6,7 @@
 
 import bpy
 
-from . import blocks, link, looks
+from . import blocks, link, looks, nodes
 
 SLOW = 5.0
 pending = {"looks": False}
@@ -20,6 +20,9 @@ def now():
         if here is not None and not isinstance(here, str):
             blocks.ensure(here.game)
             looks.sync(here.game, here.assets)
+            for material in bpy.data.materials:
+                if material.library is None:
+                    nodes.viewport(material)
     except Exception as error:  # a timer that raises is dropped
         print("Engine looks:", repr(error))
     return None

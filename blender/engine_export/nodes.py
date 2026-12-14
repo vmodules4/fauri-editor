@@ -20,7 +20,7 @@ import re
 
 import bpy
 
-from . import contract
+from . import blocks, contract
 
 KEY = contract.NODES_KEY
 SETTINGS = ("operation", "use_clamp", "blend_type", "data_type", "factor_mode", "clamp_factor", "clamp_result", "vector_type", "interpolation_type", "clamp", "mode")
@@ -99,7 +99,7 @@ def described(node, game):
     elif node.type in ("VALUE", "RGB"):
         entry["set"]["value"] = plain(node.outputs[0].default_value)
     elif node.type == "GROUP":
-        entry["set"]["group"] = re.sub(r"\.\d{3}$", "", node.node_tree.name) if node.node_tree else ""
+        entry["set"]["group"] = blocks.base(re.sub(r"\.\d{3}$", "", node.node_tree.name)) if node.node_tree else ""
     for socket in node.inputs:
         slot = {}
         if hasattr(socket, "default_value"):
@@ -109,6 +109,14 @@ def described(node, game):
             slot["from"] = [fed[0].name, key(fed[0], fed[1])]
         entry["in"][key(node, socket)] = slot
     return entry
+
+
+def viewport(material):
+    """A material of nodes that lets what lies behind it through is drawn blended in Blender's
+    view, as the game draws it (Blender's own default dithers it: a dense, grainy sheet)."""
+    nodes = made_of_nodes(material)
+    if nodes and any(node.type == "BSDF_TRANSPARENT" for node in nodes.values()) and material.surface_render_method != "BLENDED":
+        material.surface_render_method = "BLENDED"
 
 
 def write(game):

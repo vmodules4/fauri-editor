@@ -12,7 +12,7 @@ import os
 
 import bpy
 
-from . import dock, follow, ids, layout as layouts, link, look, looks, popups, registry, save
+from . import dock, follow, heights, ids, layout as layouts, link, look, looks, popups, registry, save
 from .save import state
 
 
@@ -79,6 +79,14 @@ def before_save(_filepath):
         look.apply()
 
 
+def bake_later():
+    try:
+        heights.bake()
+    except Exception as error:  # a timer that raises is dropped
+        print("Engine heights:", repr(error))
+    return None
+
+
 @bpy.app.handlers.persistent
 def on_load(_filepath):
     """A game's file opens with the game's types of now, looking as the game shows it."""
@@ -88,6 +96,9 @@ def on_load(_filepath):
         ids.assign()
         look.apply()
         looks.sync(here.game, here.assets)
+        # The scene's heights under the fogs, once the file's objects are all there.
+        if not bpy.app.background:
+            bpy.app.timers.register(bake_later, first_interval=0.5)
 
 
 class ENGINE_OT_export(bpy.types.Operator):
@@ -104,12 +115,13 @@ class ENGINE_OT_export(bpy.types.Operator):
 
 
 class ENGINE_OT_look(bpy.types.Operator):
-    """Show this file as the game draws it: materials, the scene's lamps and ambient light, colours without a film curve"""
+    """Show this file as the game draws it: materials, the scene's lamps and ambient light, colours without a film curve, the heights under fogs measured again"""
     bl_idname = "wm.engine_look"
     bl_label = "Game Look"
 
     def execute(self, _context):
         look.apply(force=True)
+        heights.bake()
         return {"FINISHED"}
 
 
@@ -196,6 +208,8 @@ def unregister():
     if bpy.app.timers.is_registered(link.tick):
         bpy.app.timers.unregister(link.tick)
     follow.unregister()
+    if bpy.app.timers.is_registered(bake_later):
+        bpy.app.timers.unregister(bake_later)
     link.disconnect()
     dock.unregister()
     for keymap, item in keys:

@@ -31,6 +31,15 @@ def group(name, inputs, output):
     return tree, given, result
 
 
+NAMES = (BLOCK_TIME, BLOCK_BILLBOARD, BLOCK_SCENE_HEIGHT)
+
+
+def base(name):
+    """The block a node group is, by its name: a block's own copy for one material
+    (`Engine Scene Height.<material>`, heights.py) is that block."""
+    return next((block for block in NAMES if name.startswith(block + ".")), name)
+
+
 def linked(game):
     """The blocks this file lacks that the game's looks.blend has are linked from there: a block
     improved there (how Blender shows it) is improved for every file."""
