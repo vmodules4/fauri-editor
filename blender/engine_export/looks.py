@@ -25,7 +25,7 @@ import os
 
 import bpy
 
-from . import contract, skein
+from . import blocks, contract, skein
 
 # The material's mark: what its look was built of (the scene's own `eng_look` is look.py's).
 MARK = "eng_shader_look"
@@ -146,10 +146,11 @@ def build(material, path, fields, found, assets):
             if base in images and base != own:
                 links.new(images[base].outputs["Alpha" if part == "a" else "Color"], socket)
             elif socket.name == "time":
+                # The engine's clock, the same block a material made of nodes uses.
                 if clock is None:
-                    clock = nodes.new("ShaderNodeValue")
-                    clock.name = "time"
-                    clock.outputs[0].driver_add("default_value").driver.expression = f"frame / {contract.FRAMES_PER_SECOND}"
+                    blocks.ensure()
+                    clock = nodes.new("ShaderNodeGroup")
+                    clock.name, clock.node_tree = "time", bpy.data.node_groups[contract.BLOCK_TIME]
                 links.new(clock.outputs[0], socket)
     for index, node in enumerate(nodes):
         node.location = (-260 * (len(nodes) - index), 0)

@@ -7,11 +7,15 @@
 #                        towards it by Offset and scaled by Size - here the surface as it is;
 #   Engine Scene Height  the height of what lies behind the surface - here the Floor it is given.
 #
-# They are made in a game's file when it has none (Add > Group lists them).
+# A game's file gets them linked from the game's art/looks.blend when that has them, else made
+# here (Add > Group lists them). The shader looks (looks.py) take their time from the same
+# Engine Time block: one clock for both ways of drawing a game's shader in Blender.
+
+import os
 
 import bpy
 
-from .contract import BLOCK_BILLBOARD, BLOCK_SCENE_HEIGHT, BLOCK_TIME, FRAMES_PER_SECOND
+from .contract import BLOCK_BILLBOARD, BLOCK_SCENE_HEIGHT, BLOCK_TIME, FRAMES_PER_SECOND, LOOKS_LIBRARY
 
 
 def group(name, inputs, output):
@@ -27,8 +31,21 @@ def group(name, inputs, output):
     return tree, given, result
 
 
-def ensure():
-    """The blocks this file lacks are made."""
+def linked(game):
+    """The blocks this file lacks that the game's looks.blend has are linked from there: a block
+    improved there (how Blender shows it) is improved for every file."""
+    path = os.path.join(game, *LOOKS_LIBRARY.split("/"))
+    missing = [name for name in (BLOCK_TIME, BLOCK_BILLBOARD, BLOCK_SCENE_HEIGHT) if name not in bpy.data.node_groups]
+    if not missing or not os.path.isfile(path):
+        return
+    with bpy.data.libraries.load(path, link=True, relative=True) as (source, target):
+        target.node_groups = [name for name in missing if name in source.node_groups]
+
+
+def ensure(game=None):
+    """The blocks this file lacks are linked from the game's library, else made here."""
+    if game is not None:
+        linked(game)
     if BLOCK_TIME not in bpy.data.node_groups:
         tree, _, result = group(BLOCK_TIME, [], ("Seconds", "NodeSocketFloat"))
         clock = tree.nodes.new("ShaderNodeValue")

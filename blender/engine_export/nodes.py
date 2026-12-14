@@ -85,6 +85,9 @@ def plain(value):
 
 def described(node, game):
     entry = {"type": node.type, "label": node.label, "muted": bool(node.mute), "set": {}, "in": {}}
+    if node.mute:
+        # What Blender passes through a muted node: each output's input.
+        entry["through"] = {key(node, link.to_socket): key(node, link.from_socket) for link in node.internal_links}
     for name in SETTINGS:
         if hasattr(node, name):
             entry["set"][name] = plain(getattr(node, name))

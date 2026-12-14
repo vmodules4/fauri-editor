@@ -12,7 +12,7 @@ import os
 
 import bpy
 
-from . import blocks, dock, ids, layout as layouts, link, look, looks, registry, save
+from . import dock, follow, ids, layout as layouts, link, look, looks, popups, registry, save
 from .save import state
 
 
@@ -90,18 +90,6 @@ def on_load(_filepath):
         looks.sync(here.game, here.assets)
 
 
-def shaders():
-    """A timer: the materials with the game's shaders keep their looks and the panel's values."""
-    try:
-        here = link.where()
-        if here is not None and not isinstance(here, str):
-            blocks.ensure()
-            looks.sync(here.game, here.assets)
-    except Exception as error:  # a timer that raises is dropped
-        print("Engine looks:", repr(error))
-    return 0.5
-
-
 class ENGINE_OT_export(bpy.types.Operator):
     """Export this file and import it into the engine now"""
     bl_idname = "wm.engine_export"
@@ -169,6 +157,9 @@ class ENGINE_PT_panel(bpy.types.Panel):
             for to, text in (("BLENDER", "Blender"), ("SPLIT", "Split"), ("VIEW", "View")):
                 row.operator(ENGINE_OT_layout.bl_idname, text=text, depress=shown == to.lower()).to = to
             layout.label(text="Alt+F7 goes round the three", icon="INFO")
+            why = popups.problem()
+            if why:
+                layout.label(text=why, icon="ERROR")
         icon = "TIME" if state["busy"] else {True: "CHECKMARK", False: "ERROR"}.get(state["ok"], "BLANK1")
         box = layout.box()
         box.label(text="Importing..." if state["busy"] else {True: "Done", False: "Failed"}.get(state["ok"], "Not exported yet"), icon=icon)
@@ -187,6 +178,7 @@ def register():
     bpy.app.handlers.save_post.append(on_save)
     bpy.app.handlers.load_post.append(on_load)
     dock.register()
+    follow.register()
     # Alt+F7 in any of Blender's editors (not there without a window: a job's Blender).
     config = bpy.context.window_manager.keyconfigs.addon
     if config is not None:
@@ -194,7 +186,6 @@ def register():
         keys.append((keymap, keymap.keymap_items.new(ENGINE_OT_layout.bl_idname, "F7", "PRESS", alt=True)))
     if not bpy.app.background:
         bpy.app.timers.register(link.tick, first_interval=0.0, persistent=True)
-        bpy.app.timers.register(shaders, first_interval=1.0, persistent=True)
 
 
 def unregister():
@@ -204,8 +195,7 @@ def unregister():
         bpy.app.handlers.save_pre.remove(before_save)
     if bpy.app.timers.is_registered(link.tick):
         bpy.app.timers.unregister(link.tick)
-    if bpy.app.timers.is_registered(shaders):
-        bpy.app.timers.unregister(shaders)
+    follow.unregister()
     link.disconnect()
     dock.unregister()
     for keymap, item in keys:

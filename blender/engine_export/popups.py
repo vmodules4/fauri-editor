@@ -9,7 +9,20 @@ import ctypes
 import sys
 import time
 
-state = {"offsets": None, "tried": 0.0}
+import bpy
+
+state = {"offsets": None, "tried": 0.0, "failed": False}
+# The Blender versions this was checked on (major, minor): another may keep its memory otherwise.
+CHECKED = ((5, 2),)
+
+
+def problem():
+    """Why menus over the engine's view may hide behind it, for the panel; None when all is well."""
+    if state["failed"]:
+        return "Blender's menus are not found here: one over the engine view hides behind it"
+    if tuple(bpy.app.version[:2]) not in CHECKED:
+        return f"Blender {bpy.app.version_string} is untested: menus over the engine view may hide behind it"
+    return None
 
 if sys.platform == "win32":
     from ctypes import wintypes
@@ -56,6 +69,7 @@ def over(window):
             return []
         state["tried"] = time.monotonic()
         state["offsets"] = calibrate(window.screen)
+        state["failed"] = not state["offsets"]
         if not state["offsets"]:
             return []
     at_list, at_rect = state["offsets"]
@@ -65,6 +79,10 @@ def over(window):
         rect = read(region + at_rect, ctypes.c_int32, 4)
         if rect is None:
             break
+        if not (-16384 <= rect[0] <= rect[1] <= 32768 and -16384 <= rect[2] <= rect[3] <= 32768):
+            # Not a rectangle: the offsets are wrong for this Blender after all.
+            state["failed"], state["offsets"] = True, None
+            return []
         found.append(rect)
         following = read(region, ctypes.c_uint64, 1)
         region = following[0] if following else 0
