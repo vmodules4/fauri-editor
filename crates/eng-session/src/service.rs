@@ -7,13 +7,13 @@ use std::path::{Path, PathBuf};
 use std::sync::mpsc::{Receiver, Sender, channel};
 use std::sync::{Arc, MutexGuard};
 
-use serde_json::{Value, json};
 
 use crate::create::Kind;
 use crate::game::{Game, same};
 use crate::import::From;
 use crate::proto::{Envelope, Event, Job, Problem};
 use crate::sources::{self, Source};
+use crate::topic::Topic;
 pub(crate) use crate::state::{Inner, Open, State, Task, Work};
 
 /// What a window shows: the jobs (oldest first) and the problems, with a number that changes
@@ -191,7 +191,7 @@ impl Service {
             found.file = Some(file.to_owned());
         }
         if let Some(ids) = state.pending.remove(file) {
-            state.emit(dir, 0, Event::Said { from: "session".into(), topic: "select".into(), data: json!({ "file": file, "ids": ids }) });
+            state.emit(dir, 0, Event::Said { from: "session".into(), said: Topic::Select { file: file.to_owned(), ids } });
         }
     }
 
@@ -203,7 +203,7 @@ impl Service {
         let mut state = self.state();
         let open = state.clients.iter().any(|client| client.role == "blender" && same(&client.project, dir) && client.file.as_deref() == Some(file));
         if open {
-            state.emit(dir, 0, Event::Said { from: "session".into(), topic: "select".into(), data: json!({ "file": file, "ids": ids }) });
+            state.emit(dir, 0, Event::Said { from: "session".into(), said: Topic::Select { file: file.to_owned(), ids } });
             return Ok(());
         }
         state.pending.insert(file.to_owned(), ids);
@@ -227,8 +227,8 @@ impl Service {
     }
 
     /// From one of the project's clients (`origin`) to the others.
-    pub fn say(&self, dir: &Path, origin: u64, from: &str, topic: &str, data: Value) {
-        self.state().emit(dir, origin, Event::Said { from: from.to_owned(), topic: topic.to_owned(), data });
+    pub fn say(&self, dir: &Path, origin: u64, from: &str, said: Topic) {
+        self.state().emit(dir, origin, Event::Said { from: from.to_owned(), said });
     }
 
     pub fn subscribe(&self) -> Receiver<Envelope> {

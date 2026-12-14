@@ -7,6 +7,8 @@ edition.workspace = true
 [dependencies]
 # The project file only.
 eng-editor-api = { workspace = true }
+# The session's version, and the names Blender's add-on is written with (`contract.py`).
+eng-contract = { workspace = true }
 serde = { workspace = true }
 serde_json = { workspace = true }
 ron = { workspace = true }

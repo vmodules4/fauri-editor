@@ -12,6 +12,7 @@ use std::sync::mpsc::channel;
 use crate::game::{clean, same};
 use crate::import::From;
 use crate::proto::{Envelope, Event, Request};
+use crate::topic::Topic;
 use crate::service::Service;
 
 pub fn port() -> u16 {
@@ -44,9 +45,13 @@ fn write(stream: &mut TcpStream, event: &Event) -> std::io::Result<()> {
 fn client(service: &Service, mut stream: TcpStream, id: u64) -> std::io::Result<()> {
     let mut lines = BufReader::new(stream.try_clone()?).lines();
     let hello = lines.next().transpose()?.and_then(|line| serde_json::from_str::<Request>(&line).ok());
-    let Some(Request::Hello { role, project }) = hello else {
+    let Some(Request::Hello { role, project, version }) = hello else {
         return write(&mut stream, &Event::Refused { why: "say hello first".into() });
     };
+    if version != eng_contract::SESSION_VERSION {
+        let why = format!("this {role} speaks version {version} of the project's session, the hub {}: update the older one (Blender's add-on comes with the hub)", eng_contract::SESSION_VERSION);
+        return write(&mut stream, &Event::Refused { why });
+    }
     let project = clean(&project);
     if !service.knows(&project) {
         return write(&mut stream, &Event::Refused { why: format!("{} is not open in this session", project.display()) });
@@ -66,8 +71,13 @@ fn client(service: &Service, mut stream: TcpStream, id: u64) -> std::io::Result<
     });
     service.state().clients.push(crate::state::Client { id, project: project.clone(), role: role.clone(), file: None });
     for line in lines.map_while(Result::ok) {
-        let Ok(request) = serde_json::from_str::<Request>(&line) else { continue };
-        handle(service, &project, id, &role, request, &send);
+        match serde_json::from_str::<Request>(&line) {
+            Ok(request) => handle(service, &project, id, &role, request, &send),
+            // Said back, so a misspelt topic or field shows where it was said.
+            Err(error) => {
+                let _ = send.send(Envelope { project: project.clone(), origin: 0, event: Event::Refused { why: format!("not understood ({error}): {line}") } });
+            }
+        }
     }
     service.state().clients.retain(|client| client.id != id);
     Ok(())
@@ -114,11 +124,11 @@ fn handle(service: &Service, project: &Path, id: u64, role: &str, request: Reque
                 reply(Event::Refused { why });
             }
         }
-        Request::Say { topic, data } => {
-            if let ("file", Some(target)) = (topic.as_str(), data.get("target").and_then(serde_json::Value::as_str)) {
+        Request::Say(said) => {
+            if let Topic::File { target: Some(target), .. } = &said {
                 service.opened(project, id, target);
             }
-            service.say(project, id, role, &topic, data);
+            service.say(project, id, role, said);
         }
     }
 }
@@ -149,7 +159,7 @@ impl Client {
     pub fn connect(role: &str, project: &Path) -> Option<Self> {
         let stream = TcpStream::connect(("127.0.0.1", port())).ok()?;
         let mut client = Self { lines: BufReader::new(stream.try_clone().ok()?).lines(), stream };
-        client.send(&Request::Hello { role: role.to_owned(), project: PathBuf::from(project) }).ok()?;
+        client.send(&Request::Hello { role: role.to_owned(), project: PathBuf::from(project), version: eng_contract::SESSION_VERSION }).ok()?;
         matches!(client.event(), Some(Event::Welcome)).then_some(client)
     }
 

@@ -1,13 +1,12 @@
 //! What comes back from what the hub started: the file dialog's answer, the editors' output,
 //! and the session's word that a new file is made (it is opened at once).
 
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 
 use bevy::prelude::*;
 use bevy::window::{Monitor, PrimaryMonitor};
-use eng_session::Event;
 use eng_session::game::same;
-use serde_json::Value;
+use eng_session::{Event, Topic};
 
 use crate::act::refresh;
 use crate::projects::{self, News};
@@ -60,14 +59,12 @@ pub fn poll(mut hub: ResMut<Hub>, session: Res<Session>, monitors: Query<&Monito
         hub.status = status;
     }
     // A file the session has just made is opened at once.
-    let made: Vec<(PathBuf, Value)> = session.events().into_iter().filter_map(|envelope| match envelope.event {
-        Event::Said { topic, data, .. } if topic == "created" => Some((envelope.project, data)),
+    let made: Vec<(PathBuf, PathBuf, String)> = session.events().into_iter().filter_map(|envelope| match envelope.event {
+        Event::Said { said: Topic::Created { blend, target }, .. } => Some((envelope.project, blend, target)),
         _ => None,
     }).collect();
-    for (dir, data) in made {
+    for (dir, blend, target) in made {
         let Some(index) = hub.entries.iter().position(|entry| same(&entry.dir, &dir)) else { continue };
-        if let (Some(blend), Some(target)) = (data.get("blend").and_then(Value::as_str), data.get("target").and_then(Value::as_str)) {
-            source(&mut hub, &session, &monitors, index, Path::new(blend), target);
-        }
+        source(&mut hub, &session, &monitors, index, &blend, &target);
     }
 }

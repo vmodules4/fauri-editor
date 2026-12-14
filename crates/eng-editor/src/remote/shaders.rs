@@ -19,8 +19,8 @@ pub const STATE: [(&str, &str); 8] = [
     ("texture3", "alloc::string::String"),
 ];
 
-/// How a shader generated from Blender nodes starts (the converter's `blender/nodes`).
-const GENERATED: &str = "// eng: generated from Blender nodes";
+// How a shader generated from Blender nodes starts (the converter's `blender/nodes`).
+use eng_contract::GENERATED_SHADER as GENERATED;
 
 pub struct ShaderType {
     pub type_path: String,

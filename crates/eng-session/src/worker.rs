@@ -8,7 +8,6 @@ use std::path::PathBuf;
 use std::process::Command;
 use std::time::{Duration, Instant};
 
-use serde_json::json;
 
 use crate::game::{Game, same};
 use crate::import::{Failure, From, import};
@@ -130,7 +129,7 @@ fn run_task(service: &Service, task: &Task) -> End {
                 service.reload(&game.dir);
                 let source = service.sources(&game.dir).into_iter().find(|source| same(&source.blend, &blend)).ok_or_else(|| fail(format!("{} was made, but the import list does not take it as a source", game.relative(&blend))))?;
                 let text = import(game, &source, &From::Blend).map_err(|failure| problem(game, &source, failure))?;
-                service.state().emit(&game.dir, 0, Event::Said { from: "session".into(), topic: "created".into(), data: json!({ "blend": source.blend, "target": source.target }) });
+                service.state().emit(&game.dir, 0, Event::Said { from: "session".into(), said: crate::topic::Topic::Created { blend: source.blend.clone(), target: source.target.clone() } });
                 Ok(text)
             });
             End { result: made, solved: vec![key.clone()], then: Vec::new() }

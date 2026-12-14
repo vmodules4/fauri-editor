@@ -7,7 +7,7 @@ use eng_session::bus::Client;
 use eng_session::create::Kind;
 use eng_session::game::{clean, same};
 use eng_session::import::{Failure, From};
-use eng_session::{Game, Request, create, import, launch, sources, toolchain, tools};
+use eng_session::{Game, Request, Topic, create, import, launch, sources, toolchain, tools};
 use serde_json::json;
 
 use crate::Args;
@@ -50,7 +50,7 @@ pub fn open(args: &Args) -> Result<bool, String> {
     }
     let game = Game::above(&blend)?;
     if let (Some(mut client), Some(source)) = (Client::connect("eng", &game.dir), sources::list(&game)?.into_iter().find(|source| same(&source.blend, &blend))) {
-        client.send(&Request::Say { topic: "open".into(), data: json!({ "file": source.target }) }).map_err(|error| error.to_string())?;
+        client.send(&Request::Say(Topic::Open { file: source.target })).map_err(|error| error.to_string())?;
         client.send(&Request::Status).map_err(|error| error.to_string())?;
         while !matches!(client.event(), Some(eng_session::Event::Status { .. }) | None) {}
     }
@@ -77,10 +77,12 @@ pub fn edit(args: &Args) -> Result<bool, String> {
 /// Says something to the project's other clients, as they say it to each other.
 pub fn say(args: &Args) -> Result<bool, String> {
     let [topic, data] = args.plain.as_slice() else { return Err("eng say <topic> <json> [--game <folder>]".to_owned()) };
-    let data = serde_json::from_str(data).map_err(|error| format!("{data}: {error}"))?;
+    let data: serde_json::Value = serde_json::from_str(data).map_err(|error| format!("{data}: {error}"))?;
+    // Read as the session reads it: a topic it does not know, or a field missing, stops here.
+    let said: Topic = serde_json::from_value(json!({ "topic": topic, "data": data })).map_err(|error| format!("{topic} {data}: {error}"))?;
     let game = Game::above(Path::new(args.value("--game").unwrap_or(".")))?;
     let mut client = Client::connect("eng", &game.dir).ok_or("no session runs on this project (open it in the hub, or `eng serve`)")?;
-    client.send(&Request::Say { topic: topic.clone(), data }).map_err(|error| error.to_string())?;
+    client.send(&Request::Say(said)).map_err(|error| error.to_string())?;
     client.send(&Request::Status).map_err(|error| error.to_string())?;
     while !matches!(client.event(), Some(eng_session::Event::Status { .. }) | None) {}
     Ok(true)

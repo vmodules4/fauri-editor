@@ -22,7 +22,7 @@ pub fn serve(args: &Args) -> Result<bool, String> {
         match envelope.event {
             Event::Job(job) => println!("{:?}: {}{}", job.state, job.title, if job.text.is_empty() { String::new() } else { format!(" - {}", job.text.replace('\n', "\n    ")) }),
             Event::Problems(problems) => println!("{} problem(s){}", problems.len(), problems.iter().map(|problem| format!("\n  [{}] {}", problem.key, problem.title)).collect::<String>()),
-            Event::Said { from, topic, .. } => println!("{from} says {topic}"),
+            Event::Said { from, said } => println!("{from} says {}", said.name()),
             _ => {}
         }
     }

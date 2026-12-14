@@ -5,7 +5,8 @@
 use std::path::PathBuf;
 
 use serde::{Deserialize, Serialize};
-use serde_json::Value;
+
+use crate::topic::Topic;
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Problem {
@@ -44,8 +45,14 @@ impl Job {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Request {
-    /// Who is there (`blender`, `editor`, `eng`...) and for which project folder.
-    Hello { role: String, project: PathBuf },
+    /// Who is there (`blender`, `editor`, `eng`...), for which project folder, speaking which
+    /// version of this (`eng_contract::SESSION_VERSION`; another is refused).
+    Hello {
+        role: String,
+        project: PathBuf,
+        #[serde(default)]
+        version: u32,
+    },
     /// Import `blend`, or with none every stale source (`force`: every source). `exported`:
     /// the sender has written the export itself (Blender's add-on, with the files it links).
     Import {
@@ -77,13 +84,9 @@ pub enum Request {
     Status,
     /// Show these objects of `file` (an asset path) in Blender, starting one if none has it.
     Edit { file: String, ids: Vec<String> },
-    /// To the project's other clients, as it is: `open` (`file`), `select` (`file`, `ids`),
-    /// `camera` (`file`, `position`, `rotation`), `shows` (`file`, `fresh`, `fov`: what the
-    /// editor has open and its camera's angle), `dock` (`file`, `hwnd`, `rect`, `holes`,
-    /// `hidden`: Blender's place for the editor's window inside its own), `layout` (`file`,
-    /// `to`: Blender's next layout of the view); `file` (`target`) tells the session what the
-    /// sender has open.
-    Say { topic: String, data: Value },
+    /// To the project's other clients, as it is ([`Topic`]); `file` also tells the session what
+    /// the sender has open.
+    Say(Topic),
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -104,7 +107,11 @@ pub enum Event {
         #[serde(default)]
         clients: Vec<String>,
     },
-    Said { from: String, topic: String, data: Value },
+    Said {
+        from: String,
+        #[serde(flatten)]
+        said: Topic,
+    },
 }
 
 /// An event with the project it is about and the connection it comes from (0: the session).

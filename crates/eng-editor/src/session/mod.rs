@@ -34,8 +34,7 @@ use std::time::Duration;
 use bevy::prelude::*;
 use eng_scene::{IsA, SourceId};
 use eng_session::bus::{Client, Sender};
-use eng_session::{Event, Request};
-use serde_json::Value;
+use eng_session::{Event, Request, Topic};
 
 use crate::dock::{Dock, Place, Wanted};
 use crate::{Act, EditorToggleApp, EditorToggles, open::Opened};
@@ -44,8 +43,8 @@ pub(crate) const LINK: &str = "Camera link";
 
 #[derive(Resource)]
 struct Link {
-    /// What the session's other clients said: topic and data.
-    heard: Mutex<Receiver<(String, Value)>>,
+    /// What the session's other clients said.
+    heard: Mutex<Receiver<Topic>>,
     /// The way to say something, while a session is there.
     out: Arc<Mutex<Option<Sender>>>,
     /// The selection taken from the session: not said back.
@@ -90,8 +89,8 @@ pub(crate) fn plugin(app: &mut App, dir: PathBuf) {
             if let Some(mut client) = Client::connect("editor", &dir) {
                 *sender.lock().unwrap_or_else(|poisoned| poisoned.into_inner()) = client.sender().ok();
                 while let Some(event) = client.event() {
-                    if let Event::Said { topic, data, .. } = event
-                        && send.send((topic, data)).is_err()
+                    if let Event::Said { said, .. } = event
+                        && send.send(said).is_err()
                     {
                         return;
                     }
@@ -137,51 +136,33 @@ impl Own<'_, '_> {
     }
 }
 
-fn numbers<const N: usize>(value: Option<&Value>) -> Option<[f32; N]> {
-    let list: Vec<f32> = value?.as_array()?.iter().filter_map(|number| number.as_f64().map(|number| number as f32)).collect();
-    list.try_into().ok()
-}
-
-fn whole<const N: usize>(value: Option<&Value>) -> Option<[i32; N]> {
-    numbers::<N>(value).map(|list| list.map(|number| number as i32))
-}
-
-/// Blender's place for this window, as a `dock` message spells it.
-fn place(data: &Value) -> Option<Place> {
-    let parent = data.get("hwnd").and_then(Value::as_i64).filter(|handle| *handle != 0)? as isize;
-    let holes = data.get("holes").and_then(Value::as_array).into_iter().flatten().filter_map(|hole| whole::<4>(Some(hole))).collect();
-    Some(Place { parent, rect: whole::<4>(data.get("rect"))?, holes })
-}
-
 #[allow(clippy::too_many_arguments)]
 fn hear(time: Res<Time<Real>>, mut link: ResMut<Link>, own: Own, toggles: Res<EditorToggles>, mut dock: ResMut<Dock>, mut cameras: Query<&mut Transform, With<Camera3d>>, mut acts: MessageWriter<Act>) {
-    let heard: Vec<(String, Value)> = link.heard.lock().map(|heard| heard.try_iter().collect()).unwrap_or_default();
-    for (topic, data) in heard {
-        let file = data.get("file").and_then(Value::as_str).map(|file| file.replace('\\', "/"));
+    let heard: Vec<Topic> = link.heard.lock().map(|heard| heard.try_iter().collect()).unwrap_or_default();
+    for said in heard {
+        let file = said.file().map(|file| file.replace('\\', "/"));
         let here = file.is_some() && file == own.opened.path;
-        match (topic.as_str(), file) {
-            ("open", Some(file)) => {
-                acts.write(Act::Open(file));
+        match said {
+            Topic::Open { .. } => {
+                acts.write(Act::Open(file.unwrap_or_default()));
             }
-            ("select", _) if here => {
-                let ids: Vec<&str> = data.get("ids").and_then(Value::as_array).into_iter().flatten().filter_map(Value::as_str).collect();
+            Topic::Select { ids, .. } if here => {
+                let ids: Vec<&str> = ids.iter().map(String::as_str).collect();
                 let found = own.find(&ids);
                 link.told = Some(found);
                 acts.write(Act::Select(found));
             }
-            ("camera", _) if here && toggles.is_on(LINK) => {
-                if let (Some(position), Some(rotation)) = (numbers::<3>(data.get("position")), numbers::<4>(data.get("rotation"))) {
-                    let pose = Transform::from_translation(Vec3::from(position)).with_rotation(Quat::from_array(rotation).normalize());
-                    for mut transform in &mut cameras {
-                        *transform = pose;
-                    }
-                    (link.pose, link.moved) = (Some(pose), false);
+            Topic::Camera { position, rotation, .. } if here && toggles.is_on(LINK) => {
+                let pose = Transform::from_translation(Vec3::from(position)).with_rotation(Quat::from_array(rotation).normalize());
+                for mut transform in &mut cameras {
+                    *transform = pose;
                 }
+                (link.pose, link.moved) = (Some(pose), false);
             }
-            ("dock", _) if here => {
-                let wanted = match place(&data) {
-                    Some(place) => Wanted::Inside(place),
-                    None if data.get("hidden").and_then(Value::as_bool) == Some(true) => Wanted::Hidden,
+            Topic::Dock { hwnd, rect, holes, hidden, .. } if here => {
+                let wanted = match rect.filter(|_| hwnd != 0) {
+                    Some(rect) => Wanted::Inside(Place { parent: hwnd as isize, rect, holes }),
+                    None if hidden => Wanted::Hidden,
                     None => Wanted::Own,
                 };
                 link.at.dock = time.elapsed_secs();

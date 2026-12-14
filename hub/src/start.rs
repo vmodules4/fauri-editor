@@ -9,8 +9,8 @@ use std::sync::Mutex;
 
 use bevy::prelude::*;
 use bevy::window::{Monitor, PrimaryMonitor};
+use eng_session::Topic;
 use eng_session::launch::{self, Rect};
-use serde_json::json;
 
 use crate::projects;
 use crate::session::Session;
@@ -84,7 +84,7 @@ pub fn editor(hub: &mut Hub, index: usize, file: Option<&str>, at: Option<(Rect,
 pub fn view(hub: &mut Hub, session: &Session, index: usize, target: &str) {
     let Some(dir) = hub.entries.get(index).map(|entry| entry.dir.clone()) else { return };
     if session.service.has_client(&dir, "editor") {
-        session.service.say(&dir, 0, "hub", "open", json!({ "file": target }));
+        session.service.say(&dir, 0, "hub", Topic::Open { file: target.to_owned() });
         hub.status = format!("{target}: shown in the open editor");
     } else {
         editor(hub, index, Some(target), None, false);
@@ -121,7 +121,7 @@ pub fn source(hub: &mut Hub, session: &Session, monitors: &Query<&Monitor, With<
     }
     hub.waits.push(Wait { dir: dir.clone(), role: "blender", left: PATIENCE });
     if session.service.has_client(&dir, "editor") {
-        session.service.say(&dir, 0, "hub", "open", json!({ "file": target }));
+        session.service.say(&dir, 0, "hub", Topic::Open { file: target.to_owned() });
         hub.status = format!("{target}: starting Blender; the open editor shows it");
     } else {
         editor(hub, index, Some(target), halves.map(|(_, right, _, scale)| (right, scale)), inside);

@@ -2404,10 +2404,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "eng-contract"
+version = "0.1.0"
+
+[[package]]
 name = "eng-editor"
 version = "0.1.0"
 dependencies = [
  "bevy",
+ "eng-contract",
  "eng-editor-api",
  "eng-graphics-core",
  "eng-graphics-edges",
@@ -2526,6 +2531,7 @@ dependencies = [
 name = "eng-session"
 version = "0.1.0"
 dependencies = [
+ "eng-contract",
  "eng-editor-api",
  "ron",
  "serde",

@@ -1,13 +1,15 @@
 //! One source -> the game's assets: Blender exports the `.blend` without its window
 //! (`export_glb.py`), the converter turns the export into scenes, meshes and materials, and
-//! `import.lock` records what they were made of. When Blender's add-on has exported the file
-//! itself (a person saved it), only the converter runs.
+//! `import.lock` records what they were made of and which files they are (a file the source no
+//! longer makes is deleted). When Blender's add-on has exported the file itself (a person saved
+//! it), only the converter runs.
 //!
 //! The add-on holds a claim file beside the export from the save until it has asked for the
 //! import, so the session does not start a second Blender on a file that is being exported.
 
 use std::path::PathBuf;
 use std::process::Command;
+use std::sync::atomic::{AtomicU64, Ordering};
 
 use crate::game::{Game, clean};
 use crate::lock::Lock;
@@ -43,14 +45,32 @@ fn work(game: &Game, source: &Source, from: &From) -> Result<String, Failure> {
         From::Exported { links } => links.clone(),
     };
     let converter = tools::converter(game).map_err(|error| Failure::Tool("converter", error))?;
-    let done = run(Command::new(converter).arg("--blender").arg(game.list()).arg(&game.assets).arg("--only").arg(&source.source)).map_err(Failure::Source)?;
+    let mut lock = Lock::load(game);
+    // The files the other sources make, which this one must not make differently.
+    let others = std::env::temp_dir().join(format!("eng-others-{}-{}.txt", std::process::id(), NEXT.fetch_add(1, Ordering::Relaxed)));
+    let listed: String = lock.others(&source.source).iter().map(|(file, other)| format!("{file}\t{other}\n")).collect();
+    std::fs::write(&others, listed).map_err(|error| Failure::Source(format!("{}: {error}", others.display())))?;
+    let done = run(Command::new(converter).arg("--blender").arg(game.list()).arg(&game.assets).arg("--only").arg(&source.source).arg("--others").arg(&others));
+    let _ = std::fs::remove_file(&others);
+    let done = done.map_err(Failure::Source)?;
     if !done.ok {
         return Err(Failure::Source(format!("the converter failed:\n{}", done.tail(8))));
     }
-    let mut lock = Lock::load(game);
-    lock.record(game, source, &links).and_then(|()| lock.save(game)).map_err(Failure::Source)?;
-    Ok(done.text.lines().find(|line| line.starts_with("converted ")).map(str::to_owned).unwrap_or_else(|| done.tail(1)))
+    let made = done.text.lines().filter_map(|line| line.strip_prefix("MADE ")).map(|file| file.trim().to_owned()).collect();
+    let gone = lock.record(game, source, &links, made).map_err(Failure::Source)?;
+    for file in &gone {
+        let path = game.assets.join(file);
+        let _ = std::fs::remove_file(&path);
+        // A folder of its own (a mesh's) goes with its last file.
+        let _ = path.parent().map(std::fs::remove_dir);
+    }
+    lock.save(game).map_err(Failure::Source)?;
+    let removed = if gone.is_empty() { String::new() } else { format!(" ({} files no longer made removed)", gone.len()) };
+    Ok(done.text.lines().find(|line| line.starts_with("converted ")).map(|line| format!("{line}{removed}")).unwrap_or_else(|| done.tail(1)))
 }
+
+/// Tells apart the lists of other sources' files this process writes (with its id: another's).
+static NEXT: AtomicU64 = AtomicU64::new(0);
 
 /// Blender, without its window: the `.blend` -> the export; the `.blend` files it links.
 fn export(source: &Source) -> Result<Vec<PathBuf>, Failure> {

@@ -3,8 +3,7 @@
 
 use bevy::input::mouse::AccumulatedMouseScroll;
 use bevy::prelude::*;
-use eng_session::Request;
-use serde_json::json;
+use eng_session::{Layout, Request, Topic};
 
 use super::{LINK, Link, Own};
 use crate::dock::{Dock, Wanted};
@@ -37,7 +36,7 @@ pub(super) fn shows(time: Res<Time<Real>>, mut link: ResMut<Link>, opened: Res<O
             Projection::Perspective(perspective) => Some(perspective.fov),
             _ => None,
         });
-        link.send(&Request::Say { topic: "shows".into(), data: json!({ "file": opened.path, "fresh": fresh, "fov": fov }) });
+        link.send(&Request::Say(Topic::Shows { file: opened.path.clone(), fresh, fov }));
     }
 }
 
@@ -51,7 +50,7 @@ pub(super) fn tell(mut link: ResMut<Link>, selected: Res<Selected>, own: Own) {
     }
     let Some(file) = own.opened.path.clone() else { return };
     let id = selected.0.and_then(|entity| own.id(own.instance(entity).unwrap_or(entity), own.opened.root));
-    link.send(&Request::Say { topic: "select".into(), data: json!({ "file": file, "ids": id.into_iter().collect::<Vec<_>>() }) });
+    link.send(&Request::Say(Topic::Select { file, ids: id.into_iter().collect() }));
 }
 
 /// The camera a person moved here (flown, a viewpoint, F) is said to Blender, whose view
@@ -84,7 +83,7 @@ pub(super) fn look(
     link.moved = true;
     let Some(file) = opened.path.clone().filter(|_| time.elapsed_secs() - link.at.camera >= CAMERA_EVERY) else { return };
     (link.pose, link.moved, link.at.camera) = (Some(now), false, time.elapsed_secs());
-    link.send(&Request::Say { topic: "camera".into(), data: json!({ "file": file, "position": now.translation.to_array(), "rotation": now.rotation.to_array() }) });
+    link.send(&Request::Say(Topic::Camera { file, position: now.translation.to_array(), rotation: now.rotation.to_array() }));
 }
 
 /// Alt+F7: Blender goes to its next layout of the view (alone, beside the view, the view alone).
@@ -92,7 +91,7 @@ pub(super) fn layout(mut acts: MessageReader<Act>, link: Res<Link>, opened: Res<
     if acts.read().any(|act| *act == Act::Layout)
         && let Some(file) = opened.path.clone()
     {
-        link.send(&Request::Say { topic: "layout".into(), data: json!({ "file": file, "to": "next" }) });
+        link.send(&Request::Say(Topic::Layout { file, to: Layout::Next }));
     }
 }
 

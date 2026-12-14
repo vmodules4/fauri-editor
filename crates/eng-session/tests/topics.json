@@ -1,0 +1,10 @@
+{
+  "version": 2,
+  "said": [
+    {"topic": "select", "data": {"file": "scenes/minivan.bsn", "ids": ["k3f9a1"]}},
+    {"topic": "camera", "data": {"file": "scenes/minivan.bsn", "position": [0.5, 1.5, -2.0], "rotation": [0.0, 0.25, 0.0, 0.75]}},
+    {"topic": "dock", "data": {"file": "scenes/minivan.bsn", "hidden": false, "hwnd": 1234, "rect": [660, 26, 653, 787], "holes": [[10, 20, 100, 200]]}},
+    {"topic": "dock", "data": {"file": "scenes/minivan.bsn", "hidden": true, "hwnd": 0, "rect": null, "holes": []}},
+    {"topic": "file", "data": {"target": "scenes/minivan.bsn", "blend": "D:/game/art/minivan.blend"}}
+  ]
+}

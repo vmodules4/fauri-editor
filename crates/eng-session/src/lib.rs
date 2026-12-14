@@ -29,9 +29,13 @@ pub mod sources;
 mod state;
 pub mod toolchain;
 pub mod tools;
+pub mod topic;
 mod watch;
 mod worker;
+#[cfg(test)]
+mod contract;
 
 pub use game::Game;
 pub use proto::{Event, Job, JobState, Problem, Request};
+pub use topic::{Layout, Topic};
 pub use service::Service;

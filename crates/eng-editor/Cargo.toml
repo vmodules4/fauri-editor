@@ -12,6 +12,7 @@ bevy = { workspace = true, features = ["bevy_ui", "bevy_ui_render", "bevy_text",
 eng-editor-api = { workspace = true }
 # The project's session (the hub's): the editor is one of its clients.
 eng-session = { workspace = true }
+eng-contract = { workspace = true }
 eng-scene = { workspace = true }
 eng-input-core = { workspace = true }
 eng-input-desktop = { workspace = true }

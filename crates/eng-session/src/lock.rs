@@ -3,8 +3,13 @@
 //! of. A source whose files no longer give that fingerprint is stale: it is imported again -
 //! whether Blender saved it or `git pull` brought it without its assets.
 //!
+//! It also holds the files each source makes below the assets folder: a file no source makes any
+//! more is deleted when its source is imported again, and a source may not make another's file
+//! differently (the converter refuses: two meshes, materials or images of one name).
+//!
 //! One source a line, by name: source, fingerprint, then the linked files, tab separated; paths
-//! are below the project folder with forward slashes.
+//! are below the project folder with forward slashes. Then the files it makes, a line each,
+//! starting with a tab, below the assets folder.
 
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
@@ -19,6 +24,8 @@ pub struct Entry {
     pub fingerprint: String,
     /// The `.blend` files the source links, below the project folder.
     pub links: Vec<String>,
+    /// The files it makes, below the assets folder, sorted.
+    pub outputs: Vec<String>,
 }
 
 #[derive(Debug, Clone, Default, PartialEq)]
@@ -30,21 +37,41 @@ impl Lock {
     }
 
     pub fn parse(text: &str) -> Self {
-        let line = |line: &str| {
+        let mut lock = Self::default();
+        let mut last: Option<String> = None;
+        for line in text.lines().map(|line| line.trim_end_matches('\r')) {
+            if let Some(file) = line.strip_prefix('\t') {
+                if let Some(entry) = last.as_ref().and_then(|source| lock.0.get_mut(source)) {
+                    entry.outputs.push(file.trim().to_owned());
+                }
+                continue;
+            }
             let mut parts = line.split('\t');
-            let (source, fingerprint) = (parts.next()?.trim(), parts.next()?.trim());
-            (!source.is_empty() && !source.starts_with('#')).then(|| (source.to_owned(), Entry { fingerprint: fingerprint.to_owned(), links: parts.map(str::to_owned).collect() }))
-        };
-        Self(text.lines().filter_map(line).collect())
+            let (Some(source), Some(fingerprint)) = (parts.next().map(str::trim), parts.next().map(str::trim)) else { continue };
+            if source.is_empty() || source.starts_with('#') {
+                continue;
+            }
+            lock.0.insert(source.to_owned(), Entry { fingerprint: fingerprint.to_owned(), links: parts.map(str::to_owned).collect(), outputs: Vec::new() });
+            last = Some(source.to_owned());
+        }
+        lock
     }
 
     pub fn text(&self) -> String {
-        let mut text = String::from("# What the converted assets are made of (eng-session); do not edit.\n");
+        let mut text = String::from("# What the converted assets are made of, and the files each source makes (eng-session); do not edit.\n");
         for (source, entry) in &self.0 {
             text += &[source.as_str(), entry.fingerprint.as_str()].into_iter().chain(entry.links.iter().map(String::as_str)).collect::<Vec<_>>().join("\t");
             text.push('\n');
+            for file in &entry.outputs {
+                text += &format!("\t{file}\n");
+            }
         }
         text
+    }
+
+    /// The files the other sources make, each with one source that makes it.
+    pub fn others(&self, source: &str) -> BTreeMap<String, String> {
+        self.0.iter().filter(|(other, _)| *other != source).flat_map(|(other, entry)| entry.outputs.iter().map(move |file| (file.clone(), other.clone()))).collect()
     }
 
     /// Writes the file unless it holds the same.
@@ -63,14 +90,21 @@ impl Lock {
         fingerprint(&source.blend, &links).is_ok_and(|now| now == entry.fingerprint)
     }
 
-    /// Records that the source was imported from its files as they are now.
-    pub fn record(&mut self, game: &Game, source: &Source, links: &[PathBuf]) -> Result<(), String> {
+    /// Records that the source was imported from its files as they are now, making `outputs`;
+    /// the files it made before and makes no more (and no other source makes), to delete.
+    pub fn record(&mut self, game: &Game, source: &Source, links: &[PathBuf], outputs: Vec<String>) -> Result<Vec<String>, String> {
         let mut links: Vec<PathBuf> = links.iter().filter(|link| link.is_file()).cloned().collect();
         links.sort();
         links.dedup();
+        let mut outputs = outputs;
+        outputs.sort();
+        outputs.dedup();
         let fingerprint = fingerprint(&source.blend, &links)?;
-        self.0.insert(source.source.clone(), Entry { fingerprint, links: links.iter().map(|link| game.relative(link)).collect() });
-        Ok(())
+        let others = self.others(&source.source);
+        let before = self.0.get(&source.source).map(|entry| entry.outputs.clone()).unwrap_or_default();
+        let gone = before.into_iter().filter(|file| outputs.binary_search(file).is_err() && !others.contains_key(file)).collect();
+        self.0.insert(source.source.clone(), Entry { fingerprint, links: links.iter().map(|link| game.relative(link)).collect(), outputs });
+        Ok(gone)
     }
 }
 
@@ -104,13 +138,24 @@ mod tests {
         let source = Source { source: "art/export/room.glb".into(), target: "scenes/room.bsn".into(), blend: game.dir.join("art/room.blend"), glb: game.dir.join("art/export/room.glb") };
         let mut lock = Lock::default();
         assert!(!lock.fresh(&game, &source));
-        lock.record(&game, &source, &[game.dir.join("art/chair.blend"), game.dir.join("art/gone.blend")]).unwrap();
+        let made = |files: &[&str]| files.iter().map(|file| (*file).to_owned()).collect::<Vec<_>>();
+        let gone = lock.record(&game, &source, &[game.dir.join("art/chair.blend"), game.dir.join("art/gone.blend")], made(&["scenes/room.bsn", "materials/wood.bsn", "textures/oak.png"])).unwrap();
+        assert!(gone.is_empty());
         assert_eq!(lock.0["art/export/room.glb"].links, ["art/chair.blend"]);
+        assert_eq!(lock.0["art/export/room.glb"].outputs, ["materials/wood.bsn", "scenes/room.bsn", "textures/oak.png"]);
         assert_eq!(Lock::parse(&lock.text()), lock);
         assert!(lock.fresh(&game, &source));
         // The prefab it links changed: the scene is stale too.
         std::fs::write(dir.join("art/chair.blend"), "chair 2").unwrap();
         assert!(!lock.fresh(&game, &source));
+        // Another source makes the texture too; the room no longer makes the wood or the texture:
+        // the wood goes, the texture stays the other's.
+        let hall = Source { source: "art/export/hall.glb".into(), target: "scenes/hall.bsn".into(), blend: game.dir.join("art/room.blend"), glb: game.dir.join("art/export/hall.glb") };
+        lock.record(&game, &hall, &[], made(&["scenes/hall.bsn", "textures/oak.png"])).unwrap();
+        assert_eq!(lock.others("art/export/room.glb")["textures/oak.png"], "art/export/hall.glb");
+        assert_eq!(lock.record(&game, &source, &[], made(&["scenes/room.bsn"])).unwrap(), ["materials/wood.bsn"]);
+        // A lock of before the files were listed reads, with none.
+        assert!(Lock::parse("# x\nart/export/a.glb\t0123\n").0["art/export/a.glb"].outputs.is_empty());
         std::fs::remove_dir_all(&dir).unwrap();
     }
 }

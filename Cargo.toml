@@ -28,6 +28,7 @@ eng-graphics-core = { path = "../engine/crates/eng-graphics-core" }
 eng-graphics-edges = { path = "../engine/crates/eng-graphics-edges" }
 eng-material = { path = "../engine/crates/eng-material" }
 eng-graphics-native = { path = "../engine/crates/eng-graphics-native" }
+eng-contract = { path = "../engine/crates/eng-contract" }
 
 serde = { version = "1", features = ["derive"] }
 ron = "0.12"
