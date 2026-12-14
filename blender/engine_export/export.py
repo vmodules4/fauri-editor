@@ -1,12 +1,13 @@
 # The open .blend -> the .glb the converter reads. Skein's components go to the BEVY_skein
-# extension; custom properties (`bsn:<type path>`, `bsn_material`) to glTF extras. The types are
-# the game's registry.json (`registry`): a component it no longer holds stops the export.
+# extension; custom properties (`bsn:<type path>`, `bsn_material`) to glTF extras, among them
+# the nodes of the materials that are made of nodes (`nodes`). The types are the game's
+# registry.json (`registry`): a component it no longer holds stops the export.
 
 import os
 
 import bpy
 
-from . import ids, instances, registry
+from . import ids, instances, nodes, registry
 
 
 def export(place):
@@ -20,6 +21,7 @@ def export(place):
         more = [f"... and {len(lost) - 8} more"] if len(lost) > 8 else []
         return "\n".join(["The game's types changed (renamed or removed in the code); fix these components:"] + lost[:8] + more)
     ids.assign()
+    nodes.write(place.game)
     instances.mark_lights()
     error = instances.mark(place.targets)
     if error:
@@ -35,8 +37,10 @@ def export(place):
         export_yup=True,
         export_cameras=False,
         export_lights=True,
-        # Watts -> candela (W / 4pi * 683): the converter's lumens are Blender's watts x 683.
-        export_import_convert_lighting_mode="SPEC",
+        # Watts -> candela as W / 4pi, a sun's strength as its lux: the engine's lumens are
+        # Blender's watts. With the engine's exposure of 1 a lamp then lights a surface there
+        # as it does in Blender's own render (`look`).
+        export_import_convert_lighting_mode="COMPAT",
         export_animations=False,
         export_skins=False,
         export_morph=False,

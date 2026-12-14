@@ -17,8 +17,10 @@ def mark_lights():
 
 
 def links():
-    """The .blend files this one links (its prefabs): a change of one changes this file's assets."""
-    return [bpy.path.abspath(library.filepath) for library in bpy.data.libraries]
+    """The .blend files this one links collections from (its prefabs): a change of one changes
+    this file's assets. A library of node groups (the shaders' looks) changes none."""
+    used = {collection.library for collection in bpy.data.collections if collection.library is not None}
+    return [bpy.path.abspath(library.filepath) for library in bpy.data.libraries if library in used]
 
 
 def mark(targets):

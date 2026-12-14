@@ -5,15 +5,20 @@
 #   Blender to ask;
 # * `select`: the active object's id (ids.py) is said when the selection changes, and an
 #   object selected in the engine's editor is selected here;
-# * `camera`: the 3D view's place and direction, in the engine's axes (Y up), said when the
-#   view moves - the editor's camera follows it.
+# * `camera`: the 3D view's place and direction, in the engine's axes (camera.py), said when
+#   the view moves - the editor's camera follows it, and this view follows the editor's;
+# * `shows`: what the editor has open and its camera's angle (the 3D view takes the same
+#   lens), heard every few seconds;
+# * `dock`: where the editor's window belongs inside this one (dock.py) - or that it is hidden
+#   (the layout "Blender alone") - said while the editor shows this file;
+# * `layout`: Alt+F7 pressed in the editor, this window goes to its next layout (layout.py).
 #
-# The socket is read by a thread; `pump` (a timer, ten times a second) applies what came and
-# says what changed. With no session it tries again every few seconds. `connect` and `pump`
-# are plain functions: a script without Blender's window calls them itself.
+# A thread connects and then reads the socket (a port nobody listens on takes half a second
+# to say so: Blender's window must not wait for it); `pump` (a timer, thirty times a second)
+# applies what came and says what changed. With no session it tries again every few seconds.
+# `connect` and `pump` are plain functions: a script without Blender's window calls them itself.
 
 import json
-import math
 import os
 import queue
 import socket
@@ -21,13 +26,15 @@ import threading
 import time
 
 import bpy
-from mathutils import Quaternion
 
-from . import ids, save
+from . import camera, dock, ids, layout, save
 
-# Blender's axes (Z up) -> the engine's (Y up): a quarter turn about X.
-TO_ENGINE = Quaternion((1.0, 0.0, 0.0), -math.pi / 2.0)
-state = {"sock": None, "key": None, "inbox": queue.Queue(), "generation": 0, "tried": 0.0, "selected": None, "applied": None, "camera": None, "target": None}
+state = {
+    "sock": None, "key": None, "inbox": queue.Queue(), "generation": 0, "tried": 0.0, "selected": None, "applied": None, "camera": None, "target": None,
+    # The open file's place and when it was asked; what the editor shows and when it said so;
+    # the last `dock` said and when.
+    "here": None, "asked": 0.0, "editor": (None, 0.0), "dock": None, "docked": 0.0,
+}
 
 
 def port():
@@ -48,6 +55,28 @@ def say(topic, data):
     send({"say": {"topic": topic, "data": data}})
 
 
+def dial(game, blend, target, generation):
+    """On a thread: connects, says hello and what is open, then reads until the socket closes."""
+    try:
+        sock = socket.create_connection(("127.0.0.1", port()), timeout=0.5)
+        sock.sendall((json.dumps({"hello": {"role": "blender", "project": game}}) + "\n").encode("utf-8"))
+        answer = b""
+        while not answer.endswith(b"\n"):
+            answer += sock.recv(1)
+        if json.loads(answer) != "welcome" or state["generation"] != generation:
+            sock.close()
+            return
+        sock.settimeout(None)
+        sock.sendall((json.dumps({"say": {"topic": "file", "data": {"target": target, "blend": blend}}}) + "\n").encode("utf-8"))
+    except (OSError, ValueError):
+        return
+    if state["generation"] != generation:
+        sock.close()
+        return
+    state["sock"] = sock
+    reader(sock, generation)
+
+
 def reader(sock, generation):
     try:
         for line in sock.makefile("r", encoding="utf-8"):
@@ -61,25 +90,11 @@ def reader(sock, generation):
 
 
 def connect(here):
-    """Connects for the place of the open file (project.find's); True when a session took it."""
+    """Starts connecting for the place of the open file (project.find's); `state["sock"]` is
+    there once a session took it."""
     disconnect()
-    state.update(key=(here.game, here.blend), target=here.targets.get(here.key), tried=time.monotonic(), selected=None, applied=None, camera=None)
-    try:
-        sock = socket.create_connection(("127.0.0.1", port()), timeout=0.5)
-        sock.sendall((json.dumps({"hello": {"role": "blender", "project": here.game}}) + "\n").encode("utf-8"))
-        answer = b""
-        while not answer.endswith(b"\n"):
-            answer += sock.recv(1)
-        if json.loads(answer) != "welcome":
-            sock.close()
-            return False
-        sock.settimeout(None)
-    except (OSError, ValueError):
-        return False
-    state["sock"] = sock
-    threading.Thread(target=reader, args=(sock, state["generation"]), daemon=True).start()
-    say("file", {"target": state["target"], "blend": here.blend})
-    return True
+    state.update(key=(here.game, here.blend), target=here.targets.get(here.key), tried=time.monotonic(), selected=None, applied=None, camera=None, editor=(None, 0.0), dock=None)
+    threading.Thread(target=dial, args=(here.game, here.blend, state["target"], state["generation"]), daemon=True).start()
 
 
 def disconnect():
@@ -94,38 +109,94 @@ def disconnect():
 
 def apply(event):
     said = event.get("said") if isinstance(event, dict) else None
-    if not said or said.get("topic") != "select" or said["data"].get("file") != state["target"]:
+    if not said:
         return
-    found = ids.find(said["data"].get("ids", []))
-    for obj in bpy.context.view_layer.objects:
-        obj.select_set(obj == found)
-    bpy.context.view_layer.objects.active = found
-    state["applied"] = state["selected"] = found.get(ids.KEY) if found else None
+    topic, data = said.get("topic"), said.get("data") or {}
+    if topic == "shows":
+        state["editor"] = (data.get("file"), time.monotonic())
+        if data.get("file") == state["target"]:
+            camera.lens(data.get("fov"))
+        if data.get("fresh"):
+            # An editor just started has heard nothing: the selection and the view are said again.
+            state["selected"] = state["applied"] = state["camera"] = None
+        return
+    if data.get("file") != state["target"]:
+        return
+    if topic == "select":
+        found = ids.find(data.get("ids", []))
+        for obj in bpy.context.view_layer.objects:
+            obj.select_set(obj == found)
+        bpy.context.view_layer.objects.active = found
+        state["applied"] = state["selected"] = found.get(ids.KEY) if found else None
+    elif topic == "layout":
+        windows = bpy.context.window_manager.windows
+        if len(windows) and not save.prefs().dock:
+            save.prefs().dock = True  # the view comes in, beside the 3D view
+        elif len(windows):
+            layout.go(windows[0], data.get("to", "next"))
+    elif topic == "camera":
+        camera.look(data.get("position", []), data.get("rotation", []))
+        # What was taken is not said back.
+        state["camera"] = camera.view()
 
 
-def view():
-    """The first 3D view's place and direction in the engine's axes, or None."""
-    for window in bpy.context.window_manager.windows:
-        for area in window.screen.areas:
-            if area.type == "VIEW_3D" and area.spaces.active.region_3d:
-                eye = area.spaces.active.region_3d.view_matrix.inverted()
-                position, rotation = TO_ENGINE @ eye.to_translation(), TO_ENGINE @ eye.to_quaternion()
-                return [round(n, 4) for n in position], [round(n, 5) for n in (rotation.x, rotation.y, rotation.z, rotation.w)]
-    return None
+def release():
+    """The editor's window has no place in this one any more (another file here, the link off)."""
+    if state["dock"] and (state["dock"]["rect"] or state["dock"]["hidden"]):
+        say("dock", {"file": state["target"], "hidden": False, "hwnd": 0, "rect": None, "holes": []})
+    state["dock"] = None
+
+
+def where():
+    """The open file's place, asked again once a second (an answer costs some file lookups)."""
+    path = bpy.data.filepath
+    if state["here"] is None or state["here"][0] != path or time.monotonic() - state["asked"] > 1.0:
+        state["here"] = (path, save.place() if path else None)
+        state["asked"] = time.monotonic()
+    return state["here"][1]
+
+
+def place(window):
+    """Says where the editor's window belongs in this one (dock.py), while the editor shows
+    this file: when the place changes and once a second. No place: hidden in the layout
+    "Blender alone", a window of its own when the view is not kept inside Blender."""
+    shown, heard = state["editor"]
+    if shown != state["target"] or time.monotonic() - heard > 6.0:
+        dock.state["note"] = f"The editor shows {shown}" if shown else "Waiting for the engine's editor"
+        state["dock"] = None
+        return
+    found, inside = None, save.prefs().dock
+    if inside:
+        area = layout.settle(window, save.prefs().start.lower())
+        found = dock.place(window, area) if area is not None else None
+    dock.state["note"] = "The editor's window comes here"
+    message = {"file": state["target"], "hidden": inside and found is None, **(found or {"hwnd": 0, "rect": None, "holes": []})}
+    now = time.monotonic()
+    if message != state["dock"] or now - state["docked"] > 1.0:
+        state["dock"], state["docked"] = message, now
+        say("dock", message)
 
 
 def pump():
     """One turn: connect when a game's file is open, apply what was heard, say what changed."""
-    here = save.place() if bpy.data.filepath else None
+    windows = bpy.context.window_manager.windows
+    window = windows[0] if len(windows) else None
+    if window is not None:
+        dock.away(window)
+    here = where()
     if here is None or isinstance(here, str) or not here.listed or not save.prefs().link:
+        release()
         disconnect()
         state["key"] = None
+        dock.state["note"] = "Not linked: this file is no source of a game, or the link is off"
         return
     if state["key"] != (here.game, here.blend) or (state["sock"] is None and time.monotonic() - state["tried"] > 3.0):
+        release()
         connect(here)
     while not state["inbox"].empty():
         apply(state["inbox"].get())
     if state["sock"] is None:
+        dock.state["note"] = "Open the project in the hub: the game's picture shows here"
         return
     active = bpy.context.view_layer.objects.active
     selected = active.get(ids.KEY) if active is not None and active.select_get() else None
@@ -134,10 +205,12 @@ def pump():
         if selected != state["applied"]:
             say("select", {"file": state["target"], "ids": [selected] if selected else []})
         state["applied"] = None
-    seen = view()
+    seen = camera.view()
     if seen is not None and seen != state["camera"]:
         state["camera"] = seen
         say("camera", {"file": state["target"], "position": seen[0], "rotation": seen[1]})
+    if dock.WINDOWS and window is not None:
+        place(window)
 
 
 def tick():
@@ -145,4 +218,4 @@ def tick():
         pump()
     except Exception as error:  # a timer that raises is dropped: the link must outlive one bad turn
         print("Engine link:", repr(error))
-    return 0.1
+    return 0.03

@@ -19,7 +19,7 @@ import bpy
 
 sys.dont_write_bytecode = True  # no __pycache__ among the sources
 sys.path.insert(0, os.path.dirname(__file__))
-from engine_export import project, registry  # noqa: E402
+from engine_export import look, project, registry  # noqa: E402
 
 out, kind, target = sys.argv[sys.argv.index("--") + 1:][:3]
 out = os.path.abspath(out)
@@ -63,7 +63,7 @@ else:
     box("Floor", (6.0, 6.0, 0.1), (0.0, 0.0, -0.05), (0.35, 0.36, 0.38), scene.collection)
     box("Cube", (1.0, 1.0, 1.0), (0.0, 0.0, 0.5), (0.8, 0.45, 0.2), scene.collection)
     lamp = bpy.data.lights.new("Lamp", "POINT")
-    lamp.energy = 0.15  # watts; x 683 = lumens in the game, whose lamps are of this order
+    lamp.energy = 100.0  # watts = lumens in the game, whose lamps are of this order
     lamp.use_custom_distance, lamp.cutoff_distance = True, 20.0
     holder = bpy.data.objects.new("Lamp", lamp)
     holder.location = (2.0, -2.0, 3.0)
@@ -81,5 +81,6 @@ if game and hasattr(bpy.context.window_manager, "skein") and registry.sync(game)
         lighting = getattr(skein_values.add(settings, LIGHTING), skein_values.hashed(LIGHTING))
         lighting.ambient.red, lighting.ambient.green, lighting.ambient.blue, lighting.ambient.alpha = 0.3, 0.3, 0.36, 1.0
         lighting.sky_brightness = 1.0
+look.apply()
 bpy.ops.wm.save_as_mainfile(filepath=out)
 print("CREATED", out)

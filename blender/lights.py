@@ -5,9 +5,10 @@ import bpy
 from principled import color
 
 LIGHTS = ("bevy_light::point_light::PointLight", "bevy_light::spot_light::SpotLight", "bevy_light::directional_light::DirectionalLight")
-# The glTF export turns watts into candela as W / 4pi * 683 (lux as W/m^2 * 683); the converter
-# turns candela into lumens (x 4pi): Bevy's lumens are Blender's watts x 683.
-LUMENS_PER_WATT = 683.0
+# The export turns watts into candela as W / 4pi (a sun's strength into its lux); the converter
+# turns candela into lumens (x 4pi): the engine's lumens are Blender's watts, and with the
+# engine's exposure of 1 a lamp lights alike in both.
+LUMENS_PER_WATT = 1.0
 
 
 def light(patches, name):

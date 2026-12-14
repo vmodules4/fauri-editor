@@ -10,7 +10,7 @@
 # * StandardMaterial files -> Principled materials named as the file, textures from the assets;
 #   ShaderMaterial files -> a material with the shader's Skein component (`shader::<stem>`, the
 #   types the editor lists); other material files are referenced by path (`bsn_material`);
-# * PointLight / SpotLight / DirectionalLight -> a Blender light (lumens / 683 = watts, as the
+# * PointLight / SpotLight / DirectionalLight -> a Blender light (lumens = watts, as the
 #   glTF export turns them back);
 # * components Skein edits -> Skein components; others (lists, maps, the game's assets) are kept
 #   as BSN text in custom properties `bsn:<type path>`, exported as glTF extras;

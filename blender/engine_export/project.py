@@ -1,19 +1,25 @@
 # Where a .blend belongs: the game folder above it (the one with project.ron), the export of
 # this .blend (<its folder>/export/<name>.glb) and what the game's import list makes of it.
-# The list is read by the engine's own command (`eng sources --json`), not here; the answer is
-# kept for a few seconds (the panel asks at every redraw), a save asks again.
+# The list is read by the engine's own command (`eng sources --json`), not here. Running it
+# takes a tenth of a second, and the link asks thirty times a second: the first answer and a
+# save's are waited for, every other is the last one known, asked again on a thread once it is
+# three seconds old - Blender's window never waits for it.
 
 import json
 import os
 import subprocess
+import threading
 import time
 
+# Game folder -> (when its list was read, the list); the games whose list a thread is reading.
 _cache = {}
+_asking = set()
 
 
 class Place:
-    def __init__(self, game, blend, sources, eng):
+    def __init__(self, game, blend, sources, eng, assets=None):
         self.game = game          # folder of project.ron and import.ron
+        self.assets = assets or os.path.join(game, "assets")
         self.eng = eng            # the engine's command
         self.blend = blend
         name = os.path.splitext(os.path.basename(blend))[0]
@@ -53,14 +59,34 @@ def find(blend, configured="", fresh=False):
     exe = eng(game, configured)
     if exe is None:
         return "The engine's command (eng) is not found: build the hub (editor/build-hub.ps1), or set it in the add-on's preferences."
-    at, sources = _cache.get(game, (0.0, None))
-    if fresh or sources is None or time.monotonic() - at > 3.0:
-        flags = subprocess.CREATE_NO_WINDOW if os.name == "nt" else 0
-        done = subprocess.run([exe, "sources", game, "--json"], capture_output=True, text=True, creationflags=flags)
-        if done.returncode != 0:
-            return "The game's import list cannot be read:\n" + (done.stderr or done.stdout).strip()
-        _cache[game] = (time.monotonic(), json.loads(done.stdout)["sources"])
-    return Place(game, os.path.abspath(blend), _cache[game][1], exe)
+    at, listed = _cache.get(game, (0.0, None))
+    if fresh or listed is None:
+        listed = ask(exe, game)
+        if isinstance(listed, str):
+            return listed
+        _cache[game] = (time.monotonic(), listed)
+    elif time.monotonic() - at > 3.0 and game not in _asking:
+        _asking.add(game)
+        threading.Thread(target=refresh, args=(exe, game, listed), daemon=True).start()
+    return Place(game, os.path.abspath(blend), listed["sources"], exe, listed.get("assets"))
+
+
+def ask(exe, game):
+    """The game's assets folder and sources as the engine's command lists them, or an error text."""
+    flags = subprocess.CREATE_NO_WINDOW if os.name == "nt" else 0
+    done = subprocess.run([exe, "sources", game, "--json"], capture_output=True, text=True, creationflags=flags)
+    if done.returncode != 0:
+        return "The game's import list cannot be read:\n" + (done.stderr or done.stdout).strip()
+    return json.loads(done.stdout)
+
+
+def refresh(exe, game, known):
+    """On a thread: the list read again; one that cannot be read leaves the known one."""
+    try:
+        listed = ask(exe, game)
+        _cache[game] = (time.monotonic(), known if isinstance(listed, str) else listed)
+    finally:
+        _asking.discard(game)
 
 
 def eng(game, configured=""):
