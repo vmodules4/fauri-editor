@@ -49,10 +49,14 @@ fn work(game: &Game, source: &Source, from: &From) -> Result<String, Failure> {
     // A source whose .blend is gone makes nothing any more: its files go (unless the list
     // cannot be read now, or lacks this very source - then nothing is taken for gone).
     let known = crate::sources::list(game).ok().filter(|all| all.iter().any(|one| one.source == source.source));
-    let mut gone = known.map(|all| lock.forget(&all)).unwrap_or_default();
-    // The files the other sources make, which this one must not make differently.
+    let mut gone = known.as_ref().map(|all| lock.forget(all)).unwrap_or_default();
+    // The files the other sources make, which this one must not make differently - those of a
+    // source whose .blend changed since it was imported left out: they are what it made before,
+    // its next import makes them anew (two files changed together, a material they share
+    // changed in both, must be importable one after the other).
+    let stale: Vec<&str> = known.iter().flatten().filter(|other| other.source != source.source && !lock.fresh(game, other)).map(|other| other.source.as_str()).collect();
     let others = std::env::temp_dir().join(format!("eng-others-{}-{}.txt", std::process::id(), NEXT.fetch_add(1, Ordering::Relaxed)));
-    let listed: String = lock.others(&source.source).iter().map(|(file, other)| format!("{file}\t{other}\n")).collect();
+    let listed: String = lock.others(&source.source).iter().filter(|(_, other)| !stale.contains(&other.as_str())).map(|(file, other)| format!("{file}\t{other}\n")).collect();
     std::fs::write(&others, listed).map_err(|error| Failure::Source(format!("{}: {error}", others.display())))?;
     let done = run(Command::new(converter).arg("--blender").arg(game.list()).arg(&game.assets).arg("--only").arg(&source.source).arg("--others").arg(&others));
     let _ = std::fs::remove_file(&others);
