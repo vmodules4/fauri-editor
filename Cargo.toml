@@ -6,6 +6,8 @@ resolver = "2"
 members = [
     "crates/eng-editor-api",
     "crates/eng-editor",
+    "crates/eng-session",
+    "cli",
     "app",
     "hub",
 ]
@@ -17,6 +19,7 @@ edition = "2024"
 [workspace.dependencies]
 eng-editor-api = { path = "crates/eng-editor-api" }
 eng-editor = { path = "crates/eng-editor" }
+eng-session = { path = "crates/eng-session" }
 eng-scene = { path = "../engine/crates/eng-scene" }
 eng-input-core = { path = "../engine/crates/eng-input-core" }
 eng-input-desktop = { path = "../engine/crates/eng-input-desktop" }
@@ -28,6 +31,7 @@ eng-graphics-native = { path = "../engine/crates/eng-graphics-native" }
 
 serde = { version = "1", features = ["derive"] }
 ron = "0.12"
+serde_json = "1"
 
 # The same Bevy as the engine (`../engine/Cargo.toml`), which chooses the version. The features
 # are the engine's, repeated for the packages built without it (the hub); the editor and the

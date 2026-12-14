@@ -5,9 +5,10 @@
 # In the folder: eng-hub.exe, eng-editor.exe (the editor on any project) and, for every project
 # whose project.ron names an editor package, that package's executable as <package>.exe - the
 # hub runs the one beside it. Projects default to every project.ron under games/. The hub still
-# looks for projects in this repository (and in the ones added by hand). Also the converter
-# (asset-import.exe), which Blender's Engine Export add-on finds beside the hub, and that add-on
-# packed (engine_export.zip, installed by blender/install.ps1 or Blender's Install from Disk).
+# looks for projects in this repository (and in the ones added by hand). Also what the hub's
+# session runs: the `eng` command (eng.exe, which Blender's Engine Export add-on finds here
+# too), the converter (asset-import.exe) and the engine's Blender scripts (blender/); and that
+# add-on packed (engine_export.zip, installed by blender/install.ps1 or Install from Disk).
 param([string]$Out, [string[]]$Projects, [switch]$Debug)
 $ErrorActionPreference = 'Stop'
 $root = Split-Path $PSScriptRoot -Parent
@@ -51,6 +52,13 @@ Place "$target\$profile\eng-hub.exe" "$Out\eng-hub.exe"
 Place "$target\$profile\eng-editor.exe" "$Out\eng-editor.exe"
 Build "$root\engine\Cargo.toml" 'eng-asset-import'
 Place "$target\$profile\asset-import.exe" "$Out\asset-import.exe"
+Build "$PSScriptRoot\Cargo.toml" 'eng-cli'
+Place "$target\$profile\eng.exe" "$Out\eng.exe"
+# The scripts the session runs Blender with (export_glb.py and the add-on's modules it imports).
+Remove-Item "$Out\blender" -Recurse -Force -ErrorAction SilentlyContinue
+New-Item -ItemType Directory -Force "$Out\blender\engine_export" | Out-Null
+Copy-Item "$PSScriptRoot\blender\*.py" "$Out\blender"
+Copy-Item "$PSScriptRoot\blender\engine_export\*.py" "$Out\blender\engine_export"
 & "$PSScriptRoot\blender\install.ps1" -Zip "$Out\engine_export.zip"
 
 if (-not $Projects) {

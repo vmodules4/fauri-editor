@@ -1,0 +1,163 @@
+//! The commands but `serve`. Each answers whether all went well (false: exit 1), or the error
+//! that kept it from starting.
+
+use std::path::{Path, PathBuf};
+use std::process::Command;
+
+use eng_session::bus::Client;
+use eng_session::check::Types;
+use eng_session::game::{clean, same};
+use eng_session::import::{Failure, From};
+use eng_session::lock::Lock;
+use eng_session::{Event, Job, JobState, Request, sources, tools};
+
+use crate::Args;
+
+pub fn import(args: &Args) -> Result<bool, String> {
+    let game = args.game()?;
+    let blend = args.plain.first().map(|file| clean(Path::new(file)));
+    let (exported, force, push) = (args.flag("--exported"), args.flag("--force"), args.flag("--push"));
+    let links = args.all("--link");
+    if let Some(mut client) = Client::connect("eng", &game.dir) {
+        client.send(&Request::Import { blend, exported, links, force, push }).map_err(|error| error.to_string())?;
+        return through(&mut client);
+    }
+    let all = sources::list(&game)?;
+    let lock = Lock::load(&game);
+    let chosen: Vec<_> = match &blend {
+        Some(blend) => vec![all.iter().find(|source| same(&source.blend, blend)).ok_or_else(|| format!("{} is not in import.ron (section `blender`): nothing is made of it.", game.relative(blend)))?],
+        None => all.iter().filter(|source| force || !lock.fresh(&game, source)).collect(),
+    };
+    let from = if exported { From::Exported { links: links.iter().map(|link| clean(link)).collect() } } else { From::Blend };
+    let mut ok = true;
+    for source in &chosen {
+        match eng_session::import::import(&game, source, &from) {
+            Ok(text) => println!("{text}"),
+            Err(Failure::Tool(_, text) | Failure::Source(text)) => {
+                eprintln!("{}: {text}", game.relative(&source.blend));
+                ok = false;
+            }
+        }
+    }
+    if chosen.is_empty() {
+        println!("nothing to import: the assets are made of the sources as they are");
+    }
+    if ok && push && game.dir.join("push-quest.ps1").is_file() {
+        let done = eng_session::run::run(Command::new("pwsh").args(["-NoProfile", "-File", "push-quest.ps1"]).current_dir(&game.dir))?;
+        println!("{}", done.tail(if done.ok { 1 } else { 10 }));
+        ok = done.ok;
+    }
+    Ok(ok)
+}
+
+/// Waits for the jobs the session made of the request, printing each as it ends.
+fn through(client: &mut Client) -> Result<bool, String> {
+    let (mut waiting, mut over, mut ok): (Option<Vec<u64>>, Vec<Job>, bool) = (None, Vec::new(), true);
+    loop {
+        match client.event().ok_or("the session went away")? {
+            Event::Refused { why } => return Err(why),
+            Event::Accepted { ids } if ids.is_empty() => {
+                println!("nothing to import: the assets are made of the sources as they are");
+                return Ok(true);
+            }
+            Event::Accepted { ids } => waiting = Some(ids),
+            Event::Job(job) if job.over() => over.push(job),
+            _ => {}
+        }
+        let Some(ids) = &mut waiting else { continue };
+        for job in over.drain(..).filter(|job| ids.contains(&job.id)).collect::<Vec<_>>() {
+            ids.retain(|id| *id != job.id);
+            if job.state == JobState::Failed {
+                eprintln!("{} failed: {}", job.title, job.text);
+                ok = false;
+            } else {
+                println!("{}", job.text);
+            }
+        }
+        if ids.is_empty() {
+            return Ok(ok);
+        }
+    }
+}
+
+pub fn check(args: &Args) -> Result<bool, String> {
+    let game = args.game()?;
+    let types = if args.flag("--no-types") { Types::Skip } else { Types::Editor(args.value("--editor").map(PathBuf::from)) };
+    let (imported, problems) = eng_session::check::check(&game, &types, &mut |line| println!("{line}"));
+    if problems.is_empty() {
+        println!("check OK: {imported} sources give the assets in git");
+        return Ok(true);
+    }
+    eprintln!("check FAILED:");
+    for problem in &problems {
+        eprintln!("  {problem}");
+    }
+    Ok(false)
+}
+
+pub fn status(args: &Args) -> Result<bool, String> {
+    let game = args.game()?;
+    if let Some(mut client) = Client::connect("eng", &game.dir) {
+        client.send(&Request::Status).map_err(|error| error.to_string())?;
+        loop {
+            let Event::Status { jobs, problems } = client.event().ok_or("the session went away")? else { continue };
+            for job in jobs.iter().filter(|job| !job.over()) {
+                println!("{:?}: {}", job.state, job.title);
+            }
+            for problem in &problems {
+                println!("problem [{}] {}: {}", problem.key, problem.title, problem.text);
+            }
+            println!("session: {} job(s) waiting or running, {} problem(s)", jobs.iter().filter(|job| !job.over()).count(), problems.len());
+            return Ok(problems.is_empty());
+        }
+    }
+    let (all, lock) = (sources::list(&game)?, Lock::load(&game));
+    let stale: Vec<_> = all.iter().filter(|source| !lock.fresh(&game, source)).collect();
+    for source in &stale {
+        println!("stale: {}", game.relative(&source.blend));
+    }
+    println!("no session runs on this project; {} of {} sources are stale", stale.len(), all.len());
+    Ok(stale.is_empty())
+}
+
+pub fn sources(args: &Args) -> Result<bool, String> {
+    let game = args.game()?;
+    let all = sources::list(&game)?;
+    if args.flag("--json") {
+        println!("{}", serde_json::json!({ "game": game.dir, "assets": game.assets, "sources": all }));
+    } else {
+        for source in &all {
+            println!("{}\t{}", game.relative(&source.blend), source.target);
+        }
+    }
+    Ok(true)
+}
+
+pub fn report(args: &Args) -> Result<bool, String> {
+    let blend = clean(Path::new(args.plain.first().ok_or("eng report <file.blend> [<problem>]")?));
+    let game = eng_session::Game::above(&blend)?;
+    let problem = args.plain.get(1).cloned().unwrap_or_default();
+    if let Some(mut client) = Client::connect("eng", &game.dir) {
+        client.send(&Request::Report { blend, problem }).map_err(|error| error.to_string())?;
+        // Answered, so the line is through before this ends.
+        client.send(&Request::Status).map_err(|error| error.to_string())?;
+        while !matches!(client.event(), Some(Event::Status { .. }) | None) {}
+    }
+    Ok(true)
+}
+
+pub fn set(args: &Args) -> Result<bool, String> {
+    let [what, file] = args.plain.as_slice() else { return Err("eng set blender <blender executable>".to_owned()) };
+    if what != "blender" {
+        return Err(format!("eng set: {what} is not a setting (blender)"));
+    }
+    let file = clean(Path::new(file));
+    if !file.is_file() {
+        return Err(format!("{} is not a file", file.display()));
+    }
+    let mut settings = tools::Settings::load();
+    settings.blender = Some(file.clone());
+    settings.save()?;
+    println!("Blender: {}", file.display());
+    Ok(true)
+}

@@ -9,7 +9,6 @@ import os
 import bpy
 from mathutils import Matrix, Quaternion, Vector
 
-from engine_export import project
 
 ISA = "jackdaw::prefab::components::IsA"
 PREFAB = "jackdaw::prefab::components::Prefab"
@@ -32,12 +31,11 @@ def collection_for(roots, source):
 
 
 class Instances:
-    def __init__(self, game, report):
-        self.game = game
+    def __init__(self, targets, report):
+        """`targets`: the import list's .blend files -> what they become (project.find's)."""
         self.report = report
         self.linked = {}
-        jobs = project.jobs(game) if game else []
-        self.blends = {target: project.blend_of(game, source) for source, target in jobs}
+        self.blends = {target: blend for blend, target in targets.items()}
 
     def make(self, node, name):
         """An object instancing the prefab of the node's `IsA`, or None (no .blend for it)."""

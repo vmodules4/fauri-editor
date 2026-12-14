@@ -8,6 +8,8 @@ edition.workspace = true
 bevy = { workspace = true, features = ["bevy_ui", "bevy_ui_render", "bevy_text", "default_font"] }
 # The project file only: the hub does not link the editor.
 eng-editor-api = { workspace = true }
+# The projects' session: imports, jobs, problems, the bus.
+eng-session = { workspace = true }
 serde = { workspace = true }
 ron = { workspace = true }
 # The folder dialog of "Add project".

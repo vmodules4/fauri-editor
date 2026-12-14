@@ -2396,6 +2396,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "eng-cli"
+version = "0.1.0"
+dependencies = [
+ "eng-session",
+ "serde_json",
+]
+
+[[package]]
 name = "eng-editor"
 version = "0.1.0"
 dependencies = [
@@ -2469,6 +2477,7 @@ version = "0.1.0"
 dependencies = [
  "bevy",
  "eng-editor-api",
+ "eng-session",
  "rfd",
  "ron",
  "serde",
@@ -2508,6 +2517,16 @@ dependencies = [
  "jackdaw_bsn",
  "jackdaw_prefab",
  "thiserror 2.0.21",
+]
+
+[[package]]
+name = "eng-session"
+version = "0.1.0"
+dependencies = [
+ "eng-editor-api",
+ "ron",
+ "serde",
+ "serde_json",
 ]
 
 [[package]]

@@ -48,14 +48,16 @@ def main():
     assets, source, out = sys.argv[sys.argv.index("--") + 1:][:3]
     assets = os.path.abspath(assets)
     place = project.find(os.path.abspath(out))
-    error = registry.sync(place.game) if place else "the .blend is in no game folder (no import.ron above it)"
+    if place is None or isinstance(place, str):
+        raise SystemExit(place or "the .blend is in no game folder (no project.ron above it)")
+    error = registry.sync(place.game)
     if error:
         raise SystemExit(error)
     for obj in list(bpy.data.objects):
         bpy.data.objects.remove(obj)
     with open(os.path.join(assets, source), encoding="utf-8") as file:
         roots = bsn.parse(file.read())
-    builder = Builder(assets, prefabs.collection_for(roots, source), place.game if place else None)
+    builder = Builder(assets, prefabs.collection_for(roots, source), place.targets)
     for root in roots:
         builder.node(root, None)
     for line in builder.report:
@@ -65,13 +67,13 @@ def main():
 
 
 class Builder:
-    def __init__(self, assets, collection, game):
+    def __init__(self, assets, collection, targets):
         self.assets = assets
         self.collection = collection
         self.materials = {}
         self.meshes = {}
         self.report = []
-        self.instances = prefabs.Instances(game, self.report)
+        self.instances = prefabs.Instances(targets, self.report)
 
     def node(self, node, parent):
         name = node["name"] or "Entity"

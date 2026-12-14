@@ -9,9 +9,10 @@ import bpy
 from . import instances, registry
 
 
-def export(out, game):
-    """Writes `out` (`game`: the folder of import.ron); an error text, or None."""
-    error = registry.sync(game)
+def export(place):
+    """Writes the export of the open file (`place`: project.find's); an error text, or None."""
+    out = place.glb
+    error = registry.sync(place.game)
     if error:
         return error
     lost = registry.stale()
@@ -19,7 +20,7 @@ def export(out, game):
         more = [f"... and {len(lost) - 8} more"] if len(lost) > 8 else []
         return "\n".join(["The game's types changed (renamed or removed in the code); fix these components:"] + lost[:8] + more)
     instances.mark_lights()
-    error = instances.mark(game)
+    error = instances.mark(place.targets)
     if error:
         return error
     os.makedirs(os.path.dirname(out), exist_ok=True)

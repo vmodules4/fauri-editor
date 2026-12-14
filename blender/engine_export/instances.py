@@ -4,8 +4,6 @@
 # the .blend the collection is linked from. The converter writes an `IsA` there and leaves out
 # the expanded copy the export makes of the collection.
 
-import os
-
 import bpy
 
 from . import project
@@ -18,9 +16,14 @@ def mark_lights():
             obj["bsn_shadows"] = bool(obj.data.use_shadow)
 
 
-def mark(game):
-    """Marks every collection instance; an error text, or None."""
-    targets = {project.blend_of(game, source): target for source, target in project.jobs(game)}
+def links():
+    """The .blend files this one links (its prefabs): a change of one changes this file's assets."""
+    return [bpy.path.abspath(library.filepath) for library in bpy.data.libraries]
+
+
+def mark(targets):
+    """Marks every collection instance (`targets`: the list's .blend files -> what they
+    become); an error text, or None."""
     for obj in bpy.data.objects:
         collection = obj.instance_collection if obj.instance_type == "COLLECTION" else None
         if collection is None:
@@ -29,8 +32,7 @@ def mark(game):
             continue
         target = collection.get("bsn_prefab")
         if not target and collection.library:
-            library = os.path.normcase(os.path.abspath(bpy.path.abspath(collection.library.filepath)))
-            target = targets.get(library)
+            target = targets.get(project.key(bpy.path.abspath(collection.library.filepath)))
         if not target:
             return f"{obj.name}: collection {collection.name} is no prefab: link it from a .blend in import.ron, or give the collection a bsn_prefab property."
         obj["bsn_prefab"] = target
