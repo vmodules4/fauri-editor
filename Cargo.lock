@@ -2486,7 +2486,7 @@ checksum = "da7c62ceae207dd37ea5b845da6a0696c799f85e97da1ab5b7910be3c1c80223"
 
 [[package]]
 name = "fauri-android"
-version = "0.3.0"
+version = "0.3.1"
 dependencies = [
  "blake3",
  "fauri-editor-api",
@@ -2505,7 +2505,7 @@ dependencies = [
 
 [[package]]
 name = "fauri-asset-import"
-version = "0.3.0"
+version = "0.3.1"
 dependencies = [
  "bevy",
  "fauri-contract",
@@ -2534,7 +2534,7 @@ dependencies = [
 
 [[package]]
 name = "fauri-cli"
-version = "0.3.0"
+version = "0.3.1"
 dependencies = [
  "fauri-android",
  "fauri-editor-api",
@@ -2549,7 +2549,7 @@ source = "git+https://github.com/vmodules4/fauri.git?tag=v0.3.0#703533b279e5ec48
 
 [[package]]
 name = "fauri-editor"
-version = "0.3.0"
+version = "0.3.1"
 dependencies = [
  "bevy",
  "fauri-contract",
@@ -2571,7 +2571,7 @@ dependencies = [
 
 [[package]]
 name = "fauri-editor-api"
-version = "0.3.0"
+version = "0.3.1"
 dependencies = [
  "bevy",
  "ron",
@@ -2580,7 +2580,7 @@ dependencies = [
 
 [[package]]
 name = "fauri-editor-app"
-version = "0.3.0"
+version = "0.3.1"
 dependencies = [
  "fauri-editor",
 ]
@@ -2623,7 +2623,7 @@ dependencies = [
 
 [[package]]
 name = "fauri-hub"
-version = "0.3.0"
+version = "0.3.1"
 dependencies = [
  "bevy",
  "fauri-editor-api",
@@ -2676,7 +2676,7 @@ dependencies = [
 
 [[package]]
 name = "fauri-session"
-version = "0.3.0"
+version = "0.3.1"
 dependencies = [
  "fauri-contract",
  "fauri-editor-api",
