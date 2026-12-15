@@ -17,9 +17,14 @@ def mark_lights():
 
 
 def links():
-    """The .blend files this one links collections from (its prefabs): a change of one changes
-    this file's assets. A library of node groups (the shaders' looks) changes none."""
+    """The .blend files this one links collections (its prefabs) or materials (the shared
+    library) from: a change of one changes this file's assets. A library of node groups only
+    (the shaders' looks) changes none."""
     used = {collection.library for collection in bpy.data.collections if collection.library is not None}
+    for material in bpy.data.materials:
+        linked = material.override_library.reference if material.override_library is not None else material
+        if linked is not None and linked.library is not None:
+            used.add(linked.library)
     return [bpy.path.abspath(library.filepath) for library in bpy.data.libraries if library in used]
 
 

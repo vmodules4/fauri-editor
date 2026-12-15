@@ -59,11 +59,30 @@ def reached(node):
     return found
 
 
+def foreign(material):
+    """Another file's material: linked (from the shared library), or a stand-in for Blender's view
+    of a linked one (overrides.py). Its nodes are written when its own file is saved."""
+    return material.library is not None or material.override_library is not None
+
+
+def shader_component(material):
+    """The material has a shader of the game's own (a Skein `shader::` component) - read from
+    the file's data when Skein is not enabled (a Blender started without add-ons)."""
+    items = getattr(material, "skein_two", None)
+    if items is None:
+        items = material.get("skein_two") or []
+    for item in items:
+        path = item.selected_type_path if hasattr(item, "selected_type_path") else item.get("selected_type_path", "")
+        if str(path).startswith(contract.SHADER_PREFIX):
+            return True
+    return False
+
+
 def made_of_nodes(material):
     """The nodes of a material that is to become a shader of the game, by name; else None."""
-    if material.library is not None or "bsn_material" in material:
+    if foreign(material) or "bsn_material" in material:
         return None
-    if any(item.selected_type_path.startswith(contract.SHADER_PREFIX) for item in getattr(material, "skein_two", [])):
+    if shader_component(material):
         return None
     top = surface(material)
     nodes = reached(top[0]) if top is not None else {}
@@ -76,7 +95,11 @@ def image(node, game):
     picture = node.image
     if picture is None or picture.packed_file is not None or not picture.filepath:
         return ""
-    return os.path.relpath(bpy.path.abspath(picture.filepath, library=picture.library), game).replace("\\", "/")
+    file = bpy.path.abspath(picture.filepath, library=picture.library)
+    try:
+        return os.path.relpath(file, game).replace("\\", "/")
+    except ValueError:  # on another drive than the game
+        return file.replace("\\", "/")
 
 
 def plain(value):
@@ -123,8 +146,8 @@ def write(game):
     """Every material of the file made of nodes gets them written out; the others lose what
     an earlier export wrote."""
     for material in bpy.data.materials:
-        if material.library is not None:
-            continue  # another file's: written when that file is exported
+        if foreign(material):
+            continue
         nodes = made_of_nodes(material)
         if nodes is None:
             if KEY in material:

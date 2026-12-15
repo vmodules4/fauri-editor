@@ -23,6 +23,14 @@ skein_zip = args[2] if len(args) > 2 else ""
 
 repo = bpy.utils.user_resource("EXTENSIONS", path="user_default", create=True)
 
+# The copy this Blender started with is turned off and forgotten: its modules (an older
+# contract.py among them) must not stand in for the new files.
+ENGINE = "bl_ext.user_default.engine_export"
+if ENGINE in bpy.context.preferences.addons:
+    addon_utils.disable(ENGINE, default_set=False)
+for name in [name for name in sys.modules if name == ENGINE or name.startswith(ENGINE + ".")]:
+    del sys.modules[name]
+
 target = os.path.join(repo, "engine_export")
 os.makedirs(target, exist_ok=True)
 for name in os.listdir(target):
@@ -39,11 +47,11 @@ if not os.path.isdir(os.path.join(repo, "bevy_skein")):
     bpy.ops.extensions.package_install_files(filepath=skein_zip, repo="user_default", enable_on_install=True)
 
 addon_utils.modules_refresh()
-for module in ("bl_ext.user_default.bevy_skein", "bl_ext.user_default.engine_export"):
+for module in ("bl_ext.user_default.bevy_skein", ENGINE):
     addon_utils.enable(module, default_set=True, persistent=True)
     if module not in bpy.context.preferences.addons:
         raise SystemExit(f"{module} did not turn on")
 if eng:
-    bpy.context.preferences.addons["bl_ext.user_default.engine_export"].preferences.eng = eng
+    bpy.context.preferences.addons[ENGINE].preferences.eng = eng
 bpy.ops.wm.save_userpref()
 print("PREPARED")

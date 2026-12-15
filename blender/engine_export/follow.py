@@ -2,11 +2,11 @@
 # (a value in the panel, a node) - Blender says so (`depsgraph_update_post`), and the looks
 # (looks.py) and the engine's blocks (blocks.py) are brought in step once Blender is done with
 # that change. Nothing is looked at while nothing changes; a slow timer only catches what
-# Blender says nothing of: the game's looks.blend changed on disk.
+# Blender says nothing of: the game's looks.blend or its shared materials changed on disk.
 
 import bpy
 
-from . import blocks, link, looks, nodes
+from . import blocks, link, looks, nodes, overrides, shared
 
 SLOW = 5.0
 pending = {"looks": False}
@@ -38,6 +38,13 @@ def changed(_scene, depsgraph):
 
 
 def slow():
+    try:
+        here = link.where()
+        # The shared materials were saved in another Blender: read again, the fog's stand-ins back.
+        if here is not None and not isinstance(here, str) and shared.reload(here.game):
+            overrides.restore()
+    except Exception as error:  # a timer that raises is dropped
+        print("Engine library:", repr(error))
     now()
     return SLOW
 

@@ -18,7 +18,7 @@ import bpy
 import numpy
 from mathutils import Vector
 
-from . import blocks, march
+from . import blocks, march, overrides
 from .contract import BLOCK_SCENE_HEIGHT
 
 SIZE = 256
@@ -31,9 +31,10 @@ LIMIT = 6_000_000
 
 
 def users():
-    """The materials of this file that use the block, with those nodes."""
+    """The materials this file uses that use the block, with those nodes: its own, and the ones
+    it links (a stand-in is made for those when they are baked, overrides.py)."""
     for material in bpy.data.materials:
-        if material.library is None and material.node_tree is not None:
+        if material.node_tree is not None:
             found = [node for node in material.node_tree.nodes if node.type == "GROUP" and node.node_tree and blocks.base(node.node_tree.name) == BLOCK_SCENE_HEIGHT]
             if found:
                 yield material, found
@@ -139,6 +140,6 @@ def bake(force=False):
         extent, cells = measured
         name = f"{BLOCK_SCENE_HEIGHT}.{material.name}"
         tree = march.group(name, picture(name, cells), extent, LAYERS)
+        material = overrides.editable(material)
         for node in found:
-            if node.node_tree != tree:
-                node.node_tree = tree
+            overrides.give(material, material.node_tree.nodes[node.name], tree)

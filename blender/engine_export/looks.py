@@ -194,7 +194,7 @@ def sync(game, assets):
     """Every material with a shader of the game's shows its look, with the component's values."""
     if bpy.app.background:
         return
-    shaded = [(material, found) for material in bpy.data.materials if material.library is None for found in [component(material)] if found]
+    shaded = [(material, found) for material in bpy.data.materials if material.library is None and material.override_library is None for found in [component(material)] if found]
     names = {name for _, (path, fields) in shaded for name in [path] + [f"{path}.{slot}" for slot in SLOTS if fields.get(slot)]}
     found = groups(game, sorted(names)) if names else {}
     for material, (path, fields) in shaded:

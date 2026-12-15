@@ -12,3 +12,4 @@ BLOCK_SCENE_HEIGHT = "Engine Scene Height"
 FRAMES_PER_SECOND = 24
 LOOKS_LIBRARY = "art/looks.blend"
 SHADER_PREFIX = "shader::"
+MATERIALS_LIBRARY = "art/materials.blend"

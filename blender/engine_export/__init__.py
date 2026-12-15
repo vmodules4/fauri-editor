@@ -6,13 +6,14 @@
 # is linked with the engine's editor: the selection and the camera are shared (`link`,
 # `camera`), the objects are told apart by lasting ids (`ids`), and the editor's window sits in
 # one of this window's areas (`dock`; Alt+F7 switches the layouts, `layout`). A game's file shows in the 3D view as the game draws it:
-# materials, the scene's lamps and ambient light (`look`).
+# materials, the scene's lamps and ambient light (`look`). A material several files use is kept
+# once, in the game's shared materials, and linked (`shared`). The panel is `panel`.
 
 import os
 
 import bpy
 
-from . import dock, follow, heights, ids, layout as layouts, link, look, looks, popups, registry, save
+from . import dock, follow, heights, ids, layout as layouts, link, look, looks, nodes, overrides, panel, registry, save, shared
 from .save import state
 
 
@@ -60,8 +61,15 @@ def docking(on):
 
 @bpy.app.handlers.persistent
 def on_save(_filepath):
+    # The fog's stand-ins for linked materials, back in Blender's view (before_save took them).
+    overrides.restore()
     # A Blender the session itself runs (ENG_SESSION_JOB) is one of its jobs: it asks for nothing.
     if not save.prefs().on_save or state["busy"] or os.environ.get("ENG_SESSION_JOB"):
+        return
+    here = save.place()
+    if here is not None and not isinstance(here, str) and shared.is_library(here.game):
+        # Nothing is made of the library itself: the session imports the files that link it.
+        save.status("Engine: shared materials saved")
         return
     if bpy.app.background:
         save.start()
@@ -72,11 +80,16 @@ def on_save(_filepath):
 
 @bpy.app.handlers.persistent
 def before_save(_filepath):
-    """The objects' ids are in the saved file, and its world is the scene's ambient light."""
+    """The objects' ids are in the saved file, and its world is the scene's ambient light; the
+    file keeps the links to shared materials, not the view's stand-ins of them. The library
+    of shared materials keeps their nodes, for the files that link them to export."""
+    overrides.lift()
     here = save.place()
     if here is not None and not isinstance(here, str):
         ids.assign()
         look.apply()
+        if shared.is_library(here.game):
+            nodes.write(here.game)
 
 
 def bake_later():
@@ -101,85 +114,7 @@ def on_load(_filepath):
             bpy.app.timers.register(bake_later, first_interval=0.5)
 
 
-class ENGINE_OT_export(bpy.types.Operator):
-    """Export this file and import it into the engine now"""
-    bl_idname = "wm.engine_export"
-    bl_label = "Export to Engine"
-
-    def execute(self, _context):
-        if state["busy"]:
-            self.report({"WARNING"}, "Still importing")
-        elif not save.start():
-            self.report({"ERROR"}, "This file is in no game folder (no project.ron above it)")
-        return {"FINISHED"}
-
-
-class ENGINE_OT_look(bpy.types.Operator):
-    """Show this file as the game draws it: materials, the scene's lamps and ambient light, colours without a film curve, the heights under fogs measured again"""
-    bl_idname = "wm.engine_look"
-    bl_label = "Game Look"
-
-    def execute(self, _context):
-        look.apply(force=True)
-        heights.bake()
-        return {"FINISHED"}
-
-
-class ENGINE_OT_layout(bpy.types.Operator):
-    """The engine's view in this window: Blender alone, the view beside the 3D view, the view alone (Alt+F7 goes round)"""
-    bl_idname = "wm.engine_layout"
-    bl_label = "Engine View Layout"
-
-    to: bpy.props.EnumProperty(items=[("NEXT", "Next", ""), ("BLENDER", "Blender", ""), ("SPLIT", "Split", ""), ("VIEW", "View", "")], default="NEXT")  # type: ignore
-
-    def execute(self, context):
-        if not save.prefs().dock:
-            save.prefs().dock = True  # the view comes in, beside the 3D view
-            if self.to in ("NEXT", "SPLIT"):
-                return {"FINISHED"}
-        layouts.go(context.window, self.to.lower())
-        return {"FINISHED"}
-
-
-class ENGINE_PT_panel(bpy.types.Panel):
-    bl_label = "Engine"
-    bl_space_type = "VIEW_3D"
-    bl_region_type = "UI"
-    bl_category = "Engine"
-
-    def draw(self, context):
-        layout = self.layout
-        here = save.place()
-        if here is None:
-            layout.label(text="Not in a game folder (no project.ron above)", icon="INFO")
-            return
-        if isinstance(here, str):
-            layout.label(text=here.splitlines()[0], icon="ERROR")
-            return
-        layout.label(text=here.source, icon="EXPORT" if here.listed else "ERROR")
-        layout.prop(save.prefs(), "on_save")
-        layout.prop(save.prefs(), "link")
-        layout.label(text="Linked with the editor" if link.state["sock"] is not None else "No hub open: not linked", icon="LINKED" if link.state["sock"] is not None else "UNLINKED")
-        layout.operator(ENGINE_OT_export.bl_idname, icon="FILE_REFRESH")
-        layout.operator(ENGINE_OT_look.bl_idname, icon="SHADING_RENDERED")
-        if dock.WINDOWS:
-            layout.prop(save.prefs(), "dock")
-            row = layout.row(align=True)
-            shown = layouts.now(context.window) if save.prefs().dock else None
-            for to, text in (("BLENDER", "Blender"), ("SPLIT", "Split"), ("VIEW", "View")):
-                row.operator(ENGINE_OT_layout.bl_idname, text=text, depress=shown == to.lower()).to = to
-            layout.label(text="Alt+F7 goes round the three", icon="INFO")
-            why = popups.problem()
-            if why:
-                layout.label(text=why, icon="ERROR")
-        icon = "TIME" if state["busy"] else {True: "CHECKMARK", False: "ERROR"}.get(state["ok"], "BLANK1")
-        box = layout.box()
-        box.label(text="Importing..." if state["busy"] else {True: "Done", False: "Failed"}.get(state["ok"], "Not exported yet"), icon=icon)
-        for line in state["lines"][-10:]:
-            box.label(text=line)
-
-
-classes = (EnginePreferences, ENGINE_OT_export, ENGINE_OT_look, ENGINE_OT_layout, ENGINE_PT_panel)
+classes = (EnginePreferences,) + panel.classes
 keys = []
 
 
@@ -195,7 +130,7 @@ def register():
     config = bpy.context.window_manager.keyconfigs.addon
     if config is not None:
         keymap = config.keymaps.new(name="Window", space_type="EMPTY")
-        keys.append((keymap, keymap.keymap_items.new(ENGINE_OT_layout.bl_idname, "F7", "PRESS", alt=True)))
+        keys.append((keymap, keymap.keymap_items.new(panel.ENGINE_OT_layout.bl_idname, "F7", "PRESS", alt=True)))
     if not bpy.app.background:
         bpy.app.timers.register(link.tick, first_interval=0.0, persistent=True)
 
