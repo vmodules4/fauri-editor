@@ -11,6 +11,8 @@
 //! eng run <action> [--game <folder>] [-- <further arguments>]
 //! eng actions [--game <folder>]
 //! eng devices
+//! eng android build | push | bench | list [<build>] [...]   (see android.rs)
+//! eng check-names [--game <folder>]
 //! eng edit <asset path> [<object id>...] [--game <folder>]
 //! eng say <topic> <json> [--game <folder>]
 //! eng report <file.blend> [<problem>]
@@ -45,8 +47,10 @@
 //! itself. The game is the project above the file, the folder given, or the current folder.
 
 mod act;
+mod android;
 mod commands;
 mod make;
+mod names;
 mod serve;
 
 use std::path::{Path, PathBuf};
@@ -104,7 +108,7 @@ impl Args {
 fn main() -> ExitCode {
     let mut args = std::env::args().skip(1);
     let command = args.next().unwrap_or_default();
-    let parsed = match Args::parse(args, &["--game", "--link", "--editor"]) {
+    let parsed = match Args::parse(args, &["--game", "--link", "--editor", "--abi", "--since", "--device", "--flags", "--seconds"]) {
         Ok(parsed) => parsed,
         Err(error) => return fail(&error),
     };
@@ -121,10 +125,12 @@ fn main() -> ExitCode {
         "run" => act::run(&parsed),
         "actions" => act::actions(&parsed),
         "devices" => act::devices(&parsed),
+        "android" => android::android(&parsed),
+        "check-names" => names::check_names(&parsed),
         "edit" => make::edit(&parsed),
         "serve" => serve::serve(&parsed),
         "set" => commands::set(&parsed),
-        _ => Err("usage: eng import | check | status | sources | new | open | run | actions | devices | edit | say | tools | report | serve | set  (see editor/README.md)".to_owned()),
+        _ => Err("usage: eng import | check | status | sources | new | open | run | actions | devices | android | check-names | edit | say | tools | report | serve | set  (see editor/README.md)".to_owned()),
     };
     match done {
         Ok(true) => ExitCode::SUCCESS,

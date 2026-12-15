@@ -20,6 +20,13 @@ impl Game {
         Ok(Self { assets: project.asset_dir(&dir), project, dir })
     }
 
+    /// When the project is made for another engine than this program's (`engine` in
+    /// project.ron), what to say.
+    pub fn engine_problem(&self) -> Option<String> {
+        let wanted = self.project.engine.as_deref()?;
+        (!eng_contract::engine_fits(wanted)).then(|| format!("{} is made for engine {wanted}, these tools for {}: use the hub of that engine, or move the project to this one", self.project.name, eng_contract::ENGINE_VERSION))
+    }
+
     /// The project `path` (a file or a folder) belongs to.
     pub fn above(path: &Path) -> Result<Self, String> {
         let start = clean(path);

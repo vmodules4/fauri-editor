@@ -1,21 +1,21 @@
 # Builds the hub with the editor as executables in one folder: no Cargo is needed to run them,
 # and nothing in the folder is of a game.
 #
-#   pwsh editor/build-hub.ps1 [-Out dist/Hub] [-Debug]
+#   pwsh editor/build-hub.ps1 [-Out editor/dist/Hub] [-Debug]
 #
 # In the folder: eng-hub.exe and eng-editor.exe (the one editor of every project). The hub
-# looks for projects in this repository (and in the ones added by hand). Also what the hub's
+# lists the projects added by hand (and, with --root, the ones under that folder). Also what the hub's
 # session runs: the `eng` command (eng.exe, which Blender's Engine Export add-on finds here
 # too), the converter (asset-import.exe) and the engine's Blender scripts (blender/); and that
 # add-on packed (engine_export.zip, installed by blender/install.ps1 or Install from Disk).
 param([string]$Out, [switch]$Debug)
 $ErrorActionPreference = 'Stop'
-$root = Split-Path $PSScriptRoot -Parent
-if (-not $Out) { $Out = "$root\dist\Hub" }
+if (-not $Out) { $Out = "$PSScriptRoot\dist\Hub" }
 $profile = if ($Debug) { 'debug' } else { 'release' }
 $flags = @()
 if (-not $Debug) { $flags += '--release' }
-$target = "$root\target"
+# The workspace's target folder (a work folder's .cargo/config.toml may name a shared one).
+$target = (& cargo metadata --format-version 1 --no-deps --manifest-path "$PSScriptRoot\Cargo.toml" | ConvertFrom-Json).target_directory
 # An editor is built often: no whole-program pass (a game's release profile may have one). The
 # same settings as the editor's own Rebuild (F5), so the two share what is built.
 $env:CARGO_PROFILE_RELEASE_LTO = 'off'
@@ -49,7 +49,7 @@ Build "$PSScriptRoot\Cargo.toml" 'eng-hub'
 Build "$PSScriptRoot\Cargo.toml" 'eng-editor-app'
 Place "$target\$profile\eng-hub.exe" "$Out\eng-hub.exe"
 Place "$target\$profile\eng-editor.exe" "$Out\eng-editor.exe"
-Build "$root\engine\Cargo.toml" 'eng-asset-import'
+Build "$PSScriptRoot\Cargo.toml" 'eng-asset-import'
 Place "$target\$profile\asset-import.exe" "$Out\asset-import.exe"
 Build "$PSScriptRoot\Cargo.toml" 'eng-cli'
 Place "$target\$profile\eng.exe" "$Out\eng.exe"

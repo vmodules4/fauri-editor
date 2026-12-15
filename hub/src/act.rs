@@ -16,7 +16,7 @@ use crate::start::{ask, editor, source, view};
 use crate::{Does, Hub, Page, Pick, Section, projects};
 
 pub fn refresh(hub: &mut Hub) {
-    hub.entries = projects::all(&hub.root, &hub.added);
+    hub.entries = projects::all(hub.root.as_deref(), &hub.added);
     hub.dirty = true;
 }
 
@@ -40,7 +40,7 @@ pub fn press(buttons: Query<(&Interaction, &Does), Changed<Interaction>>, mut hu
                 hub.name.clear();
                 hub.dirty = true;
             }
-            (Does::Back, _) => (hub.page, hub.dirty, hub.status) = (Page::Projects, true, format!("{} project(s) under {}", hub.entries.len(), hub.root.display())),
+            (Does::Back, _) => (hub.page, hub.dirty, hub.status) = (Page::Projects, true, projects::count(&hub.entries, hub.root.as_deref())),
             (Does::Go(section), _) => (hub.section, hub.dirty) = (section, true),
             (Does::View(at), Some((index, dir))) => {
                 if let Some(found) = session.service.sources(&dir).get(at).cloned() {

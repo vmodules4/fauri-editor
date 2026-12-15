@@ -1,5 +1,5 @@
-//! The hub's projects: the ones found under the hub's workspace and the ones added by hand
-//! (kept in the user's local app data, `eng-hub/projects.ron`), and opening one: its editor is
+//! The hub's projects: the ones added by hand (kept in the user's local app data,
+//! `eng-hub/projects.ron`) and the ones found under `--root`, and opening one: its editor is
 //! started and the last line of its output is the status.
 
 use std::io::{BufRead, BufReader};
@@ -37,9 +37,9 @@ pub fn save_added(dirs: &[PathBuf]) {
     }
 }
 
-/// The projects under `root` and the added ones, each once, by name.
-pub fn all(root: &Path, added: &[PathBuf]) -> Vec<Entry> {
-    let mut dirs: Vec<PathBuf> = project::discover(root, DEPTH);
+/// The added projects and the ones under `root`, each once, by name.
+pub fn all(root: Option<&Path>, added: &[PathBuf]) -> Vec<Entry> {
+    let mut dirs: Vec<PathBuf> = root.map(|root| project::discover(root, DEPTH)).unwrap_or_default();
     for dir in added {
         if !dirs.contains(dir) {
             dirs.push(dir.clone());
@@ -48,6 +48,15 @@ pub fn all(root: &Path, added: &[PathBuf]) -> Vec<Entry> {
     let mut entries: Vec<Entry> = dirs.into_iter().map(|dir| Entry { project: Project::load(&dir), dir }).collect();
     entries.sort_by_key(|entry| entry.project.as_ref().map(|project| project.name.to_lowercase()).unwrap_or_default());
     entries
+}
+
+/// The status line of the list.
+pub fn count(entries: &[Entry], root: Option<&Path>) -> String {
+    match (entries.len(), root) {
+        (0, None) => "No projects yet: add a project folder".to_owned(),
+        (count, None) => format!("{count} project(s)"),
+        (count, Some(root)) => format!("{count} project(s), with the ones under {}", root.display()),
+    }
 }
 
 /// What a running editor says: a line of its output, or that it ended.

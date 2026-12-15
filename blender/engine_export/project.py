@@ -90,8 +90,9 @@ def refresh(exe, game, known):
 
 
 def eng(game, configured=""):
-    """The engine's command: the add-on's setting, ENG_CLI, else the newest of the hub's folder
-    (dist/Hub) and the Cargo target folders above the game."""
+    """The engine's command: the add-on's setting, ENG_CLI (the hub's session sets it for the
+    Blender it starts), else the newest of a hub's folder (dist/Hub, editor/dist/Hub) and the
+    Cargo target folders above the game."""
     exe = "eng.exe" if os.name == "nt" else "eng"
     for candidate in (configured, os.environ.get("ENG_CLI")):
         if candidate and os.path.isfile(candidate):
@@ -99,7 +100,7 @@ def eng(game, configured=""):
     found = []
     folder = game
     while True:
-        for sub in (("dist", "Hub"), ("target", "release"), ("target", "debug")):
+        for sub in (("dist", "Hub"), ("editor", "dist", "Hub"), ("target", "release"), ("target", "debug")):
             path = os.path.join(folder, *sub, exe)
             if os.path.isfile(path):
                 found.append(path)

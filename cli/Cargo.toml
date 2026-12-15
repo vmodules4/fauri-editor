@@ -10,4 +10,6 @@ path = "src/main.rs"
 
 [dependencies]
 eng-session = { workspace = true }
+eng-android = { workspace = true }
+eng-editor-api = { workspace = true }
 serde_json = { workspace = true }

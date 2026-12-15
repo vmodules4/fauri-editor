@@ -36,6 +36,10 @@ pub fn blender(blend: &Path, at: Option<(Rect, u32)>) -> Result<(), String> {
         let bottom = screen_height as i32 - rect.y - rect.height as i32;
         command.arg("--window-geometry").args([rect.x, bottom, rect.width as i32, rect.height as i32].map(|n| n.to_string()));
     }
+    // The add-on calls this `eng` (not one it finds above the game).
+    if let Ok(eng) = tools::eng() {
+        command.env("ENG_CLI", eng);
+    }
     command.arg(blend).stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null());
     command.spawn().map(|_| ()).map_err(|error| format!("cannot start {}: {error}", blender.display()))
 }

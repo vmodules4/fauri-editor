@@ -36,7 +36,7 @@ pub fn check(game: &Game, types: &Types, say: &mut dyn FnMut(String)) -> (usize,
         Ok(dirty) => return (0, vec![format!("uncommitted changes in the way (commit or stash them first):\n{}", shown(&dirty))]),
         Err(error) => return (0, vec![error]),
     }
-    let mut problems = Vec::new();
+    let mut problems: Vec<String> = game.engine_problem().into_iter().collect();
     match types {
         Types::Skip => say(format!("{REGISTRY} is not checked against the code")),
         Types::Editor(editor) => {

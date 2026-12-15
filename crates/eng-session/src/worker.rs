@@ -5,7 +5,6 @@
 
 use std::collections::HashMap;
 use std::path::PathBuf;
-use std::process::Command;
 use std::time::{Duration, Instant};
 
 
@@ -106,7 +105,7 @@ fn run_task(service: &Service, task: &Task) -> End {
         }
         Work::Command { key, program, args } => {
             let title = service.state().jobs.iter().find(|job| job.id == task.id).map(|job| job.title.clone()).unwrap_or_default();
-            let done = run(Command::new(program).args(args).current_dir(&game.dir));
+            let done = run(&mut crate::tools::action(program, args, &game.dir));
             let result = match done {
                 Ok(done) if done.ok => Ok(done.tail(1)),
                 Ok(done) => Err((key.clone(), title, done.tail(10))),

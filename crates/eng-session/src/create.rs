@@ -59,7 +59,7 @@ pub fn place(game: &Game, kind: Kind, name: &str) -> Result<PathBuf, String> {
 pub fn create(game: &Game, kind: Kind, name: &str) -> Result<PathBuf, String> {
     let blend = place(game, kind, name)?;
     if !game.list().is_file() {
-        let text = format!("// What the game's assets are made of (engine/tools/asset-import). The .blend files below\n// art/scenes and art/prefabs need no line here.\n(\n    generator: \"{} asset-import\",\n)\n", game.project.name);
+        let text = format!("// What the game's assets are made of (the editor's asset-import). The .blend files below\n// art/scenes and art/prefabs need no line here.\n(\n    generator: \"{} asset-import\",\n)\n", game.project.name);
         std::fs::write(game.list(), text).map_err(|error| error.to_string())?;
     }
     std::fs::create_dir_all(blend.parent().unwrap_or(&game.dir)).map_err(|error| error.to_string())?;

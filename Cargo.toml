@@ -1,5 +1,5 @@
 # The editor and the hub: a Cargo workspace of its own that depends on the engine (`../engine`)
-# and on nothing else of the repository; it knows no game (`engine/tools/check-deps.ps1`). A game
+# and on nothing else of the repository; it knows no game (`tools/check-deps.ps1`, and each game's `eng check-names`). A game
 # depends on `eng-editor-api`, and its editor package on `eng-editor`.
 [workspace]
 resolver = "2"
@@ -7,9 +7,11 @@ members = [
     "crates/eng-editor-api",
     "crates/eng-editor",
     "crates/eng-session",
+    "crates/eng-android",
     "cli",
     "app",
     "hub",
+    "tools/asset-import",
 ]
 
 [workspace.package]
@@ -20,6 +22,7 @@ edition = "2024"
 eng-editor-api = { path = "crates/eng-editor-api" }
 eng-editor = { path = "crates/eng-editor" }
 eng-session = { path = "crates/eng-session" }
+eng-android = { path = "crates/eng-android" }
 eng-scene = { path = "../engine/crates/eng-scene" }
 eng-input-core = { path = "../engine/crates/eng-input-core" }
 eng-input-desktop = { path = "../engine/crates/eng-input-desktop" }
@@ -30,13 +33,17 @@ eng-material = { path = "../engine/crates/eng-material" }
 eng-graphics-native = { path = "../engine/crates/eng-graphics-native" }
 eng-contract = { path = "../engine/crates/eng-contract" }
 
+# The converter's scenes, written the way the Jackdaw editor saves them: the engine's parser's version.
+jackdaw_bsn = "=0.19.0-rc.10"
+jackdaw_prefab = "=0.19.0-rc.10"
+
 serde = { version = "1", features = ["derive"] }
 ron = "0.12"
 serde_json = "1"
 
 # The same Bevy as the engine (`../engine/Cargo.toml`), which chooses the version. The features
-# are the engine's, repeated for the packages built without it (the hub); the editor and the
-# hub add UI and text in their own manifests.
+# are the hub's own: it is a window with no engine renderer, so none of the engine's crates
+# bring them. The editor and the hub add UI and text in their own manifests.
 bevy = { version = "0.19.1", default-features = false, features = [
     "default_app",
     "std",

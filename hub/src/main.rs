@@ -1,5 +1,5 @@
-//! The hub: the game projects (folders with a `project.ron`) found under the hub's Cargo
-//! workspace and the ones added by hand (`home`). Open takes a project into the hub's session
+//! The hub: the game projects (folders with a `project.ron`) added by hand (`home`, kept in
+//! the hub's settings) and, with `--root`, the ones found under that folder. Open takes a project into the hub's session
 //! (`session`: from then on its sources are imported when they change, and the jobs and the
 //! problems show here) and shows its page (`page`), in sections: its scenes and its prefabs,
 //! each opened in Blender and in the editor side by side by one button, new ones made from a
@@ -70,7 +70,8 @@ enum Pick {
 
 #[derive(Resource)]
 struct Hub {
-    root: PathBuf,
+    /// Where projects are looked for besides the added ones (`--root`).
+    root: Option<PathBuf>,
     added: Vec<PathBuf>,
     entries: Vec<Entry>,
     status: String,
@@ -121,23 +122,23 @@ enum Does {
 
 fn main() -> AppExit {
     let mut args = std::env::args().skip(1);
-    let mut root = PathBuf::from(concat!(env!("CARGO_MANIFEST_DIR"), "/../.."));
+    let mut root: Option<PathBuf> = None;
     let mut shots: Vec<(f32, String)> = Vec::new();
     let mut watched: Vec<PathBuf> = Vec::new();
     let mut section: Option<Section> = None;
     while let Some(arg) = args.next() {
         match arg.as_str() {
-            "--root" => root = args.next().map(PathBuf::from).unwrap_or(root),
+            "--root" => root = args.next().map(PathBuf::from).or(root),
             "--session" => watched.extend(args.next().map(PathBuf::from)),
             "--section" => section = args.next().and_then(|name| [("scenes", Section::Scenes), ("prefabs", Section::Prefabs), ("run", Section::Run), ("setup", Section::Setup), ("problems", Section::Problems)].into_iter().find(|(word, _)| *word == name).map(|(_, section)| section)),
             "--shot" => shots.extend(args.next().and_then(|text| text.split_once(':').and_then(|(at, file)| Some((at.parse::<f32>().ok()?, file.to_owned()))))),
             _ => eprintln!("unknown argument {arg}"),
         }
     }
-    let root = eng_session::game::clean(&root);
+    let root = root.map(|root| eng_session::game::clean(&root));
     let added = projects::added();
-    let entries = projects::all(&root, &added);
-    let status = format!("{} project(s) under {}", entries.len(), root.display());
+    let entries = projects::all(root.as_deref(), &added);
+    let status = projects::count(&entries, root.as_deref());
     let position = if shots.is_empty() { default() } else { bevy::window::WindowPosition::At(IVec2::new(-20_000, -20_000)) };
     let window = Window { title: "Engine Hub".into(), resolution: (1040, 680).into(), position, focused: shots.is_empty(), ..default() };
     shots.sort_by(|one, other| one.0.total_cmp(&other.0));

@@ -99,6 +99,22 @@ pub fn eng() -> Result<PathBuf, String> {
     from_env("ENG_CLI").or(own).or_else(|| newest("eng", Path::new(""))).ok_or_else(|| "The engine's command (eng) is not found beside the hub.".to_owned())
 }
 
+/// The command of a project's action (`project.ron`) in its folder: the program `eng` is the
+/// one found as above, and every action gets that one in `ENG_CLI` (a project's script calls
+/// it so).
+pub fn action(program: &str, args: &[String], dir: &Path) -> Command {
+    let eng = eng().ok();
+    let mut command = match (program, &eng) {
+        ("eng", Some(file)) => Command::new(file),
+        _ => Command::new(program),
+    };
+    command.args(args).current_dir(dir);
+    if let Some(file) = eng {
+        command.env("ENG_CLI", file);
+    }
+    command
+}
+
 /// The folder of the engine's Blender scripts.
 pub fn scripts() -> Result<PathBuf, String> {
     let built = beside().map(|folder| folder.join("blender"));

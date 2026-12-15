@@ -1,7 +1,8 @@
 # editor
 
 Редактор сцен и хаб проектов. Отдельный Cargo workspace: зависит только от движка (`../engine`) и
-не знает ни одной игры — это проверяет `engine/tools/check-deps.ps1`.
+не знает ни одной игры: зависимости проверяет `tools/check-deps.ps1`, а что крейты не называют
+игру — сама игра (`eng check-names`).
 
 ```
 editor/
@@ -10,9 +11,12 @@ editor/
   crates/eng-editor       сам редактор: Hierarchy, Project, Inspector, выбор с обводкой, камера, перезагрузка файлов
   app/                    eng-editor-app (бинарник eng-editor): редактор на любой проект без кода игры
   crates/eng-session      сервис проекта: импорт источников, задачи, проблемы, шина (без окна)
+  crates/eng-android      сборки Android проекта: APK, ассеты на шлем, замер (eng android)
   cli/                    eng-cli (бинарник eng): сервис из командной строки
   hub/                    eng-hub: список проектов, страница проекта по разделам, сервис проектов
-  build-hub.ps1           сборка хаба и редактора в одну папку (dist/Hub)
+  tools/asset-import      конвертер: Blender и Unity -> файлы движка (eng-asset-import)
+  tools/check-deps.ps1    граница: редактор зависит только от движка
+  build-hub.ps1           сборка хаба и редактора в одну папку (editor/dist/Hub)
 ```
 
 Кто от чего зависит:
@@ -23,7 +27,9 @@ editor/
 | `eng-editor` | движок, `eng-editor-api` |
 | `eng-editor-app` | `eng-editor` |
 | `eng-session` | `eng-editor-api` (только `project.ron`), serde — без окна |
-| `eng-cli` | `eng-session` |
+| `eng-android` | `eng-editor-api` (только `project.ron`), zip — без окна |
+| `eng-cli` | `eng-session`, `eng-android` |
+| `eng-asset-import` | движок (`eng-scene`, `eng-contract`), Jackdaw, glTF, ufbx |
 | `eng-hub` | `eng-editor-api`, `eng-session` (редактор не линкует) |
 | крейты игры | движок и, если нужно, `eng-editor-api` |
 | пакет типов игры (`types` в `project.ron`) | игра, `eng-editor-api`, `eng-editor` (вызывает `eng_editor::run`) |
@@ -36,14 +42,15 @@ editor/
 Готовая сборка, которой Cargo для запуска не нужен:
 
 ```
-pwsh editor/build-hub.ps1          # dist/Hub: eng-hub.exe, eng-editor.exe, eng.exe, конвертер, скрипты Blender
-dist\Hub\eng-hub.exe
+pwsh editor/build-hub.ps1          # editor/dist/Hub: eng-hub.exe, eng-editor.exe, eng.exe, конвертер, скрипты Blender
+editor\dist\Hub\eng-hub.exe [--root <папка с проектами>]
 ```
 
 **Редактор один на все проекты** — `eng-editor.exe` из папки хаба (если его там нет — `cargo run
 -p eng-editor-app` из исходников). Кода игры в нём нет, и в папке хаба нет ничего от игр: новый
 проект открывается без сборки. После правки кода редактора скрипт запускают снова. Проекты хаб
-ищет в этом репозитории и берёт добавленные вручную.
+берёт добавленные вручную (Add project folder, хранятся в настройках хаба), а с `--root` — ещё и
+найденные в этой папке. Своего места на диске проекты не имеют: хаб не ищет их рядом с собой.
 
 **Окно хаба.** Первая страница — проекты (Open, Add project folder, Refresh). Страница проекта
 разделена на пункты бокового меню, в каждом одно дело:
@@ -170,6 +177,11 @@ eng open <file.blend>          # файл в Blender, его сцена — в �
 eng run <действие> [-- <аргументы>]   # действие проекта (project.ron): Play, сборка, шлем
 eng actions                    # какие действия есть у проекта
 eng devices                    # подключённые устройства Android (adb)
+eng android build [<сборка>] [--fast | --debug] [--install] [--abi x86_64]   # APK в <проект>/dist/
+eng android push [<сборка>] [--all] [--since <ref>] [--device <ip:port>] [--restart] [--clear]
+eng android bench [<сборка>] [--flags <флаги>] [--seconds <n>]   # GPU за кадр на шлеме
+eng android list               # сборки Android проекта (project.ron, android)
+eng check-names                # крейты движка и редактора не называют игру (project.ron, names)
 eng set after-import on | off  # запускать действие after_import после каждого импорта
 eng edit <ассет> [<id>...]     # объекты ассета в Blender (как Enter в редакторе)
 eng say <тема> <json>          # слово окнам проекта (проверяется до отправки): eng say open '{"file": "scenes/room.bsn"}'
@@ -240,7 +252,20 @@ Blender хаб перед запуском кладёт Engine Export из св�
 настройках хаба; `eng set after-import on|off`): так сохранённый `.blend` доходит до шлема.
 `devices: true` — страница показывает подключённые устройства (`adb devices`, раз в три
 секунды; первый запрос запускает фоновый сервер adb). Аддон Blender к отправке на шлем больше
-отношения не имеет.
+отношения не имеет. Действие с программой `eng` запускает тот `eng`, что рядом с хабом; любое
+действие получает его путь в `ENG_CLI`.
+
+**Сборки Android** (`crates/eng-android`, `eng android`). Проект перечисляет их в `project.ron`
+(`android`: имя, workspace и пакет, id приложения, манифест, имя APK, свойство флагов; см.
+`eng-editor-api/src/android.rs`). `build` собирает библиотеку Cargo с компиляторами NDK, кладёт
+её, библиотеки крейтов движка (`[package.metadata.eng] android-libs` в их манифестах — так
+загрузчик OpenXR приходит из `eng-shell-xr`) и ассеты в APK, выравнивает и подписывает
+отладочным ключом проекта. Сборка идёт в `android/` папки target workspace (`cargo metadata`),
+APK — в `dist/` проекта. Онлайн (EOS) — если в `.eos/` проекта (или `ENG_EOS_DIR`) есть
+`android/classes.dex`, `android/libs/<abi>/libEOSSDK.so` и `assets/eos.env`; тогда манифест
+получает `hasCode="true"` и `online_permissions`. SDK, NDK и JDK — из `ANDROID_HOME`,
+`ANDROID_NDK_HOME`, `JAVA_HOME`, папки `Android/Sdk` пользователя или из Unity с Android.
+`push` шлёт изменённые ассеты в установленное приложение, `bench` снимает GPU за кадр по стадиям.
 
 **Связанные окна.** Редактор и Blender — клиенты шины и говорят друг с другом через сервис:
 
@@ -309,7 +334,7 @@ Blender подключается таймером аддона (`engine_export/l
   `eng_nodes` (JSON, уходит в extras glTF) узлы, достижимые от поверхности: вид узла, подпись,
   настройки, входы по идентификаторам гнёзд (у группы — по именам) со значением и связью.
   Картинка названа путём от папки игры, чтобы экспорт был одинаков на любой машине.
-* **Конвертер** (`engine/tools/asset-import/src/blender/nodes`) делает из них шейдер на API
+* **Конвертер** (`tools/asset-import/src/blender/nodes`) делает из них шейдер на API
   движка — `shaders/nodes/<хеш текста>.wgsl`, один на все материалы с такими же узлами, — и
   файл `ShaderMaterial`. Смешивание (Opaque / Blend / Add) следует из поверхности: сколько
   фона она пропускает. Параметры — узлы Value и RGB по подписям; остальные числа — константы.
@@ -389,4 +414,4 @@ Blender его поменял), `bsn_mesh` (файлы меша), `bsn_shadows` 
 `bsn_material`.
 
 `.glb` → `.bsn` делает конвертер движка: раздел `blender` списка импорта игры,
-`asset-import --blender <import.ron> <assets>` (`engine/tools/asset-import`, `config_blender.rs`).
+`asset-import --blender <import.ron> <assets>` (`tools/asset-import`, `config_blender.rs`).

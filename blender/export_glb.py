@@ -1,4 +1,4 @@
-# A .blend -> the .glb the converter (engine/tools/asset-import, `blender` section) reads,
+# A .blend -> the .glb the converter (editor/tools/asset-import, `blender` section) reads,
 # without the window (the Engine Export add-on does
 # the same on save):
 #

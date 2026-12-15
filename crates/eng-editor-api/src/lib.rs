@@ -7,6 +7,7 @@
 //! * [`EditorToggles`], [`EditorToggleApp`]: the toolbar's switches, a game's own among them;
 //! * [`Selected`]: the entity selected in the editor.
 
+pub mod android;
 pub mod project;
 
 use bevy::prelude::*;

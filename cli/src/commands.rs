@@ -2,7 +2,6 @@
 //! that kept it from starting.
 
 use std::path::{Path, PathBuf};
-use std::process::Command;
 
 use eng_session::bus::Client;
 use eng_session::check::Types;
@@ -44,7 +43,7 @@ pub fn import(args: &Args) -> Result<bool, String> {
     }
     let after = game.project.after_import.as_ref().and_then(|name| game.project.actions.iter().find(|action| &action.name == name));
     if let (true, true, Some(action)) = (ok, push, after) {
-        let done = eng_session::run::run(Command::new(&action.program).args(&action.args).current_dir(&game.dir))?;
+        let done = eng_session::run::run(&mut eng_session::tools::action(&action.program, &action.args, &game.dir))?;
         println!("{}", done.tail(if done.ok { 1 } else { 10 }));
         ok = done.ok;
     }
@@ -98,6 +97,9 @@ pub fn check(args: &Args) -> Result<bool, String> {
 
 pub fn status(args: &Args) -> Result<bool, String> {
     let game = args.game()?;
+    if let Some(problem) = game.engine_problem() {
+        println!("problem [engine] {problem}");
+    }
     if let Some(mut client) = Client::connect("eng", &game.dir) {
         client.send(&Request::Status).map_err(|error| error.to_string())?;
         loop {

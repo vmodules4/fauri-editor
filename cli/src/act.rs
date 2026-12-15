@@ -2,7 +2,6 @@
 //! Android devices connected.
 
 use std::path::Path;
-use std::process::Command;
 
 use eng_session::bus::Client;
 use eng_session::{Game, Request, devices};
@@ -23,7 +22,8 @@ pub fn run(args: &Args) -> Result<bool, String> {
         client.send(&Request::Run { action: name.clone(), args: args.rest.clone() }).map_err(|error| error.to_string())?;
         return crate::commands::through(&mut client);
     }
-    let status = Command::new(&action.program).args(&action.args).args(&args.rest).current_dir(&game.dir).status().map_err(|error| format!("cannot start {}: {error}", action.program))?;
+    let all: Vec<String> = action.args.iter().chain(&args.rest).cloned().collect();
+    let status = eng_session::tools::action(&action.program, &all, &game.dir).status().map_err(|error| format!("cannot start {}: {error}", action.program))?;
     Ok(status.success())
 }
 
