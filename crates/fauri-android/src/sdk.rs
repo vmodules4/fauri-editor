@@ -84,8 +84,10 @@ impl Sdk {
 
 #[cfg(windows)]
 fn link_folder(to: &Path, link: &Path) -> Result<(), String> {
-    let done = std::process::Command::new("cmd").arg("/c").arg("mklink").arg("/J").arg(link).arg(to).output().map_err(|error| error.to_string())?;
-    done.status.success().then_some(()).ok_or_else(|| format!("cannot link {} to {}", link.display(), to.display()))
+    // `mklink` takes a `/` for the start of a switch.
+    let native = |path: &Path| path.to_string_lossy().replace('/', "\\");
+    let done = std::process::Command::new("cmd").args(["/c", "mklink", "/J"]).arg(native(link)).arg(native(to)).output().map_err(|error| error.to_string())?;
+    done.status.success().then_some(()).ok_or_else(|| format!("cannot link {} to {}: {}", link.display(), to.display(), String::from_utf8_lossy(&done.stderr).trim()))
 }
 
 #[cfg(not(windows))]
@@ -100,4 +102,20 @@ pub fn adb() -> Result<PathBuf, String> {
     let sdks = [var("ANDROID_HOME"), var("ANDROID_SDK_ROOT"), var("LOCALAPPDATA").map(|base| base.join("Android/Sdk"))];
     let path = var("PATH").map(|paths| std::env::split_paths(&paths).map(|folder| folder.join(&exe)).collect::<Vec<_>>()).unwrap_or_default();
     var("ADB").into_iter().chain(sdks.into_iter().flatten().map(|sdk| sdk.join("platform-tools").join(&exe))).chain(unity).chain(path).find(|file| file.is_file()).ok_or_else(|| "adb is not found: install the Android SDK platform tools, or set ADB".to_owned())
+}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn a_folder_is_linked_whichever_way_its_path_is_written() {
+        let root = std::env::temp_dir().join(format!("fauri-android-link-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        std::fs::create_dir_all(root.join("with space/inner")).unwrap();
+        std::fs::write(root.join("with space/inner/file"), "x").unwrap();
+        let base = root.to_string_lossy().replace('\\', "/");
+        super::link_folder(format!("{base}/with space/inner").as_ref(), format!("{base}/link").as_ref()).unwrap();
+        assert!(root.join("link/file").is_file());
+        let _ = std::fs::remove_dir(root.join("link"));
+        std::fs::remove_dir_all(&root).unwrap();
+    }
 }
