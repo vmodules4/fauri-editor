@@ -16,7 +16,7 @@ editor/
   hub/                    fauri-hub: список проектов, страница проекта по разделам, сервис проектов
   tools/asset-import      конвертер: Blender и Unity -> файлы движка (fauri-asset-import)
   tools/check-deps.ps1    граница: редактор зависит только от движка
-  build-hub.ps1           сборка хаба и редактора в одну папку (editor/dist/Hub)
+  build-hub.ps1           сборка хаба и редактора в одну папку (dist/Hub)
 ```
 
 Кто от чего зависит:
@@ -42,8 +42,8 @@ editor/
 Готовая сборка, которой Cargo для запуска не нужен:
 
 ```
-pwsh editor/build-hub.ps1          # editor/dist/Hub: fauri-hub.exe, fauri-editor.exe, fauri.exe, конвертер, скрипты Blender
-editor\dist\Hub\fauri-hub.exe [--root <папка с проектами>]
+pwsh build-hub.ps1          # dist/Hub: fauri-hub.exe, fauri-editor.exe, fauri.exe, конвертер, скрипты Blender
+dist\Hub\fauri-hub.exe [--root <папка с проектами>]
 ```
 
 **Редактор один на все проекты** — `fauri-editor.exe` из папки хаба (если его там нет — `cargo run
@@ -79,7 +79,7 @@ editor\dist\Hub\fauri-hub.exe [--root <папка с проектами>]
 Из исходников:
 
 ```
-cargo run --manifest-path editor/Cargo.toml -p fauri-hub
+cargo run --manifest-path Cargo.toml -p fauri-hub
 ```
 
 Хаб находит проекты — папки с `project.ron` (`fauri_editor_api::project`) — в репозитории и

@@ -9,7 +9,7 @@
 ## Решения, на которых стоит план
 
 1. В игре остаётся один формат сцен — `.bsn` (`fauri-scene`). glTF из Blender превращает в него
-   конвертер, новый вход в `editor/tools/asset-import`.
+   конвертер, новый вход в `tools/asset-import`.
 2. Панель компонентов в Blender — готовый аддон Skein. Его Rust-часть (`bevy_skein`) не
    подключается.
 3. Нужен Blender 5.2 или новее: на старых версиях компоненты без полей вырезаются из экспорта.
@@ -64,7 +64,7 @@
 ### 2. Компоненты игры в Blender (1 день) — сделан
 
 Сделано: редактор (`fauri-editor`, оба: общий и `ac-editor`) отдаёт Bevy Remote Protocol на
-`127.0.0.1:15702` (`editor/crates/fauri-editor/src/remote.rs`); второй открытый редактор порт не
+`127.0.0.1:15702` (`crates/fauri-editor/src/remote.rs`); второй открытый редактор порт не
 занимает и пишет об этом в лог. На `skein/presets` отвечает пустым списком. Проверено запросами,
 как их шлёт аддон 0.1.16 (`rpc.discover` → версия `0.19.1` → `registry.schema`, без `id`):
 список приходит, в нём все 29 типов из сцен и префабов Async Coop.
@@ -124,13 +124,13 @@
 
 Сделано:
 
-* **Конвертер** (`editor/tools/asset-import`, `src/blender/`, раздел `blender` в `import.ron`,
+* **Конвертер** (`tools/asset-import`, `src/blender/`, раздел `blender` в `import.ron`,
   запуск `asset-import --blender <import.ron> <assets>`): узлы и иерархия, примитивы → `.glb`
   геометрии, материалы → `StandardMaterial`, картинки → `textures/` (одинаковые байты не
   переписывает), `KHR_lights_punctual`, компоненты Skein → BSN по `types.json`, свойства
   `bsn:<тип>` → компонент как написан, `bsn_material` → ссылка на файл материала игры.
   Unity-импорт пропускает цели этого раздела (то, что было в этапе 7).
-* **Скрипты Blender** (`editor/blender/`): `import_bsn.py` (`.bsn` → `.blend`: объекты, меши,
+* **Скрипты Blender** (`blender/`): `import_bsn.py` (`.bsn` → `.blend`: объекты, меши,
   материалы Principled, компоненты Skein; подсетки `"<имя> [i]"` склеиваются в слоты материалов;
   чего Skein не держит — текстом в свойствах объекта) и `export_glb.py` (`.blend` → `.glb` и
   `types.json` из реестра в `.blend`). Это заодно и основа переноса сцен (этап 7).
@@ -163,15 +163,15 @@
 
 ### 4. Экспорт по сохранению (1–2 дня) — сделан
 
-Сделано: аддон Blender **Fauri Export** (`editor/blender/engine_export/`, ставится
-`editor/blender/install.ps1` или из `engine_export.zip`, который кладёт `build-hub.ps1`). На
+Сделано: аддон Blender **Fauri Export** (`blender/engine_export/`, ставится
+`blender/install.ps1` или из `engine_export.zip`, который кладёт `build-hub.ps1`). На
 сохранение `.blend` внутри папки игры (выше есть `import.ron`) он экспортирует
 `art/export/<имя>.glb` с `types.json` и в фоне запускает конвертер на этот файл
 (`asset-import --blender ... --only <source>`, новый ключ). Конвертер берёт из настройки аддона,
 `FAURI_ASSET_IMPORT`, папки хаба (`build-hub.ps1` теперь кладёт туда `asset-import.exe`) или
 самой свежей сборки в `target/`. Итог — в строке состояния; ошибка — окном и в панели Engine
 (3D-вид, N), там же кнопка Export to Engine и флажок «Export on save». Инструкция художника —
-`editor/blender/README.md`.
+`blender/README.md`.
 
 Проверено без окна Blender: открыт редактор игры на `manual`, в Blender `Spirals` поднят на 10 см
 и сохранён — аддон экспортировал и сконвертировал, редактор написал «scene prefabs/manual.bsn
@@ -386,7 +386,7 @@ Unity-импорте остались файлы со скелетами: `bomb_
   сохранённые значения полей, которых нет у типа, — экспорт останавливается со списком объектов.
 * **Конвертер** читает тот же файл (а не `types.json` рядом с `.glb`) и падает на типе, которого
   в нём нет, в том числе у компонентов, хранимых текстом (`bsn:<тип>`).
-* **Проверка** `fauri check` (была `editor/blender/check.ps1`): файл типов равен коду, все `.blend` экспортируются,
+* **Проверка** `fauri check` (была `blender/check.ps1`): файл типов равен коду, все `.blend` экспортируются,
   ассеты в git равны результату конвертера. Сервера CI у проекта нет — скрипт запускают руками
   или из будущего CI (нужны Blender со Skein, собранные редактор игры и конвертер).
 

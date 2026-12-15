@@ -23,15 +23,15 @@ fauri-editor-api = { path = "crates/fauri-editor-api" }
 fauri-editor = { path = "crates/fauri-editor" }
 fauri-session = { path = "crates/fauri-session" }
 fauri-android = { path = "crates/fauri-android" }
-fauri-scene = { path = "../engine/crates/fauri-scene" }
-fauri-input-core = { path = "../engine/crates/fauri-input-core" }
-fauri-input-desktop = { path = "../engine/crates/fauri-input-desktop" }
-fauri-shell-desktop = { path = "../engine/crates/fauri-shell-desktop" }
-fauri-graphics-core = { path = "../engine/crates/fauri-graphics-core" }
-fauri-graphics-edges = { path = "../engine/crates/fauri-graphics-edges" }
-fauri-material = { path = "../engine/crates/fauri-material" }
-fauri-graphics-native = { path = "../engine/crates/fauri-graphics-native" }
-fauri-contract = { path = "../engine/crates/fauri-contract" }
+fauri-scene = { git = "https://github.com/vmodules4/fauri.git", tag = "v0.1.0" }
+fauri-input-core = { git = "https://github.com/vmodules4/fauri.git", tag = "v0.1.0" }
+fauri-input-desktop = { git = "https://github.com/vmodules4/fauri.git", tag = "v0.1.0" }
+fauri-shell-desktop = { git = "https://github.com/vmodules4/fauri.git", tag = "v0.1.0" }
+fauri-graphics-core = { git = "https://github.com/vmodules4/fauri.git", tag = "v0.1.0" }
+fauri-graphics-edges = { git = "https://github.com/vmodules4/fauri.git", tag = "v0.1.0" }
+fauri-material = { git = "https://github.com/vmodules4/fauri.git", tag = "v0.1.0" }
+fauri-graphics-native = { git = "https://github.com/vmodules4/fauri.git", tag = "v0.1.0" }
+fauri-contract = { git = "https://github.com/vmodules4/fauri.git", tag = "v0.1.0" }
 
 # The converter's scenes, written the way the Jackdaw editor saves them: the engine's parser's version.
 jackdaw_bsn = "=0.19.0-rc.10"
