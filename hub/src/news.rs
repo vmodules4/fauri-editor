@@ -5,8 +5,8 @@ use std::path::PathBuf;
 
 use bevy::prelude::*;
 use bevy::window::{Monitor, PrimaryMonitor};
-use eng_session::game::same;
-use eng_session::{Event, Topic};
+use fauri_session::game::same;
+use fauri_session::{Event, Topic};
 
 use crate::act::refresh;
 use crate::projects::{self, News};
@@ -30,14 +30,14 @@ pub fn poll(mut hub: ResMut<Hub>, session: Res<Session>, monitors: Query<&Monito
                     Err(error) => error,
                 };
             }
-            Some(dir) if dir.join(eng_editor_api::project::PROJECT_FILE).is_file() => {
+            Some(dir) if dir.join(fauri_editor_api::project::PROJECT_FILE).is_file() => {
                 if !hub.added.contains(&dir) {
                     hub.added.push(dir);
                     projects::save_added(&hub.added);
                 }
                 refresh(&mut hub);
             }
-            Some(dir) => hub.status = format!("{} has no {}", dir.display(), eng_editor_api::project::PROJECT_FILE),
+            Some(dir) => hub.status = format!("{} has no {}", dir.display(), fauri_editor_api::project::PROJECT_FILE),
             None => {}
         }
     }

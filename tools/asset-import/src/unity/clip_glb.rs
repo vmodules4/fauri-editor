@@ -4,7 +4,7 @@
 //! them by the same names under the object that plays the clip.
 
 /// Name of the root node: the object that plays the clip.
-pub const ROOT: &str = eng_scene::CLIP_ROOT;
+pub const ROOT: &str = fauri_scene::CLIP_ROOT;
 
 pub struct Channel {
     /// Names below the root, `/`-separated (empty: the root itself).

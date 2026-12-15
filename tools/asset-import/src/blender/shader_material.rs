@@ -1,12 +1,12 @@
 //! A Blender material carrying a shader component (`shader::<stem>`, the types the editor lists
-//! for the project's material shaders) -> an `eng_material::ShaderMaterial` file in the form the
+//! for the project's material shaders) -> a `fauri_material::ShaderMaterial` file in the form the
 //! game's material files have: the shader file (from the type's `"shader"`), the pipeline state
 //! where not the default, the parameters by name (alphabetical, each list on one line) and the
 //! texture slots. A material made of Blender's nodes (`nodes`) is written in the same form.
 
 use serde_json::{Map, Value};
 
-pub const MATERIAL: &str = "eng_material::ShaderMaterial";
+pub const MATERIAL: &str = "fauri_material::ShaderMaterial";
 const SLOTS: [&str; 4] = ["texture0", "texture1", "texture2", "texture3"];
 const STATE: [&str; 4] = ["blend", "cull", "depth_write", "order"];
 
@@ -87,7 +87,7 @@ mod tests {
         let schema = json!({"shader": "shaders/glow.wgsl"});
         let value = json!({"intensity": 0.6000000238418579, "color": [1.0, 0.5, 0.25, 1.0], "blend": "Add", "cull": "Back", "depth_write": false, "order": 0.0, "texture0": "", "texture1": "textures/t.png", "texture2": "", "texture3": ""});
         let text = write("m_glow", schema.as_object().unwrap(), &value).unwrap();
-        let expected = "// jackdaw asset eng_material::ShaderMaterial\n#m_glow\neng_material::ShaderMaterial {\n    shader: \"shaders/glow.wgsl\",\n    blend: Add,\n    depth_write: false,\n    params: map[\n        (\"color\", [1.0, 0.5, 0.25, 1.0]),\n        (\"intensity\", [0.6000000238418579]),\n    ],\n    texture1: \"textures/t.png\",\n}\n";
+        let expected = "// jackdaw asset fauri_material::ShaderMaterial\n#m_glow\nfauri_material::ShaderMaterial {\n    shader: \"shaders/glow.wgsl\",\n    blend: Add,\n    depth_write: false,\n    params: map[\n        (\"color\", [1.0, 0.5, 0.25, 1.0]),\n        (\"intensity\", [0.6000000238418579]),\n    ],\n    texture1: \"textures/t.png\",\n}\n";
         assert_eq!(text, expected);
     }
 }

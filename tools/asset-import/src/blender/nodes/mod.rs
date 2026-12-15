@@ -1,5 +1,5 @@
 //! A Blender material made of shader nodes -> a shader of the engine's API, generated here,
-//! and an `eng_material::ShaderMaterial` file that uses it. The add-on writes the nodes that
+//! and a `fauri_material::ShaderMaterial` file that uses it. The add-on writes the nodes that
 //! reach the material's surface into its extras (`eng_nodes`, `engine_export/nodes.py`) when
 //! the surface is not a Principled BSDF and the material has no shader of the game's own.
 //!
@@ -29,9 +29,9 @@ use crate::common::MaterialRef;
 use crate::writer::Writer;
 
 /// The key of a material's extras that holds its nodes.
-pub use eng_contract::NODES_KEY as EXTRA;
+pub use fauri_contract::NODES_KEY as EXTRA;
 // Where the generated shaders go, below the assets folder.
-use eng_contract::NODE_SHADERS as FOLDER;
+use fauri_contract::NODE_SHADERS as FOLDER;
 
 /// What a graph becomes: the shader's text, the material's state, its parameters by name and
 /// its image files by slot.

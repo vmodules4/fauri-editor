@@ -1,5 +1,5 @@
 [package]
-name = "eng-hub"
+name = "fauri-hub"
 description = "The engine's hub: lists the game projects (project.ron), adds and removes them, and opens one in its editor (the game's own editor package, else the engine's)."
 version.workspace = true
 edition.workspace = true
@@ -7,9 +7,9 @@ edition.workspace = true
 [dependencies]
 bevy = { workspace = true, features = ["bevy_ui", "bevy_ui_render", "bevy_text", "default_font"] }
 # The project file only: the hub does not link the editor.
-eng-editor-api = { workspace = true }
+fauri-editor-api = { workspace = true }
 # The projects' session: imports, jobs, problems, the bus.
-eng-session = { workspace = true }
+fauri-session = { workspace = true }
 serde = { workspace = true }
 ron = { workspace = true }
 serde_json = { workspace = true }

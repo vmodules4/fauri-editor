@@ -1,6 +1,6 @@
 # Where a .blend belongs: the game folder above it (the one with project.ron), the export of
 # this .blend (<its folder>/export/<name>.glb) and what the game's import list makes of it.
-# The list is read by the engine's own command (`eng sources --json`), not here. Running it
+# The list is read by the engine's own command (`fauri sources --json`), not here. Running it
 # takes a tenth of a second, and the link asks thirty times a second: the first answer and a
 # save's are waited for, every other is the last one known, asked again on a thread once it is
 # three seconds old - Blender's window never waits for it.
@@ -17,10 +17,10 @@ _asking = set()
 
 
 class Place:
-    def __init__(self, game, blend, sources, eng, assets=None):
+    def __init__(self, game, blend, sources, fauri, assets=None):
         self.game = game          # folder of project.ron and import.ron
         self.assets = assets or os.path.join(game, "assets")
-        self.eng = eng            # the engine's command
+        self.fauri = fauri            # the engine's command
         self.blend = blend
         name = os.path.splitext(os.path.basename(blend))[0]
         self.glb = os.path.join(os.path.dirname(blend), "export", name + ".glb")
@@ -56,9 +56,9 @@ def find(blend, configured="", fresh=False):
     game = game_of(blend)
     if game is None:
         return None
-    exe = eng(game, configured)
+    exe = fauri(game, configured)
     if exe is None:
-        return "The engine's command (eng) is not found: build the hub (editor/build-hub.ps1), or set it in the add-on's preferences."
+        return "The engine's command (fauri) is not found: build the hub (editor/build-hub.ps1), or set it in the add-on's preferences."
     at, listed = _cache.get(game, (0.0, None))
     if fresh or listed is None:
         listed = ask(exe, game)
@@ -89,12 +89,12 @@ def refresh(exe, game, known):
         _asking.discard(game)
 
 
-def eng(game, configured=""):
-    """The engine's command: the add-on's setting, ENG_CLI (the hub's session sets it for the
+def fauri(game, configured=""):
+    """The engine's command: the add-on's setting, FAURI_CLI (the hub's session sets it for the
     Blender it starts), else the newest of a hub's folder (dist/Hub, editor/dist/Hub) and the
     Cargo target folders above the game."""
-    exe = "eng.exe" if os.name == "nt" else "eng"
-    for candidate in (configured, os.environ.get("ENG_CLI")):
+    exe = "fauri.exe" if os.name == "nt" else "fauri"
+    for candidate in (configured, os.environ.get("FAURI_CLI")):
         if candidate and os.path.isfile(candidate):
             return candidate
     found = []

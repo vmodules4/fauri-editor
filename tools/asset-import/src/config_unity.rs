@@ -19,7 +19,7 @@
 //!         (when: Layer(8), insert: ["my_game::Interactive"]),
 //!         (when: Name("Spawn"), insert: ["my_game::SpawnPoint"]),
 //!     ],
-//!     // Materials of custom shaders -> `eng_material::ShaderMaterial` files: the game's shader
+//!     // Materials of custom shaders -> `fauri_material::ShaderMaterial` files: the game's shader
 //!     // file (on the engine's shader API), the pipeline state (`blend`: Opaque | Mask | Blend |
 //!     // Add, `cull`: Back | Front | None, `depth_write`; left out: the defaults), texture slots
 //!     // and parameters named as in the shader's parameter struct.

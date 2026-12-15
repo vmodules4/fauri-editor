@@ -1,5 +1,5 @@
 //! The hub's projects: the ones added by hand (kept in the user's local app data,
-//! `eng-hub/projects.ron`) and the ones found under `--root`, and opening one: its editor is
+//! `fauri-hub/projects.ron`) and the ones found under `--root`, and opening one: its editor is
 //! started and the last line of its output is the status.
 
 use std::io::{BufRead, BufReader};
@@ -7,7 +7,7 @@ use std::path::{Path, PathBuf};
 use std::process::Stdio;
 use std::sync::mpsc::{Receiver, Sender, channel};
 
-use eng_editor_api::{Project, project};
+use fauri_editor_api::{Project, project};
 
 /// How many folders below the root projects are looked for.
 const DEPTH: usize = 4;
@@ -21,7 +21,7 @@ pub struct Entry {
 /// Where the added projects are kept.
 fn list_file() -> Option<PathBuf> {
     let base = std::env::var_os("LOCALAPPDATA").or_else(|| std::env::var_os("XDG_CONFIG_HOME")).map(PathBuf::from)?;
-    Some(base.join("eng-hub").join("projects.ron"))
+    Some(fauri_session::tools::hub_folder(&base).join("projects.ron"))
 }
 
 /// The added projects' folders.
@@ -65,11 +65,11 @@ pub enum News {
     Ended(String),
 }
 
-/// Starts the project's editor (`eng_session::tools::editor`: the executable built beside the
+/// Starts the project's editor (`fauri_session::tools::editor`: the executable built beside the
 /// hub, else Cargo builds and runs the package) with these further arguments; its news come
 /// on the returned channel.
 pub fn open(entry: &Entry, args: &[String]) -> Result<Receiver<News>, String> {
-    let mut command = eng_session::tools::editor(&eng_session::Game::open(&entry.dir)?)?;
+    let mut command = fauri_session::tools::editor(&fauri_session::Game::open(&entry.dir)?)?;
     let mut child = command
         .args(args)
         .stdout(Stdio::null())

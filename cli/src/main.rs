@@ -1,24 +1,24 @@
-//! `eng`: a project's session from the command line.
+//! `fauri`: a project's session from the command line.
 //!
 //! ```text
-//! eng import [<file.blend>] [--force] [--exported [--link <file.blend>]...] [--push] [--game <folder>]
-//! eng check [<game folder>] [--editor <the executable that writes the game's types>] [--no-types]
-//! eng status [<game folder>]
-//! eng sources [<file or folder of the game>] [--json]
-//! eng new scene|prefab <name> [--game <folder>] [--open]
-//! eng open <file.blend>
-//! eng tools [install]
-//! eng run <action> [--game <folder>] [-- <further arguments>]
-//! eng actions [--game <folder>]
-//! eng devices
-//! eng android build | push | bench | list [<build>] [...]   (see android.rs)
-//! eng check-names [--game <folder>]
-//! eng edit <asset path> [<object id>...] [--game <folder>]
-//! eng say <topic> <json> [--game <folder>]
-//! eng report <file.blend> [<problem>]
-//! eng serve <game folder>...
-//! eng set blender <blender executable> | auto
-//! eng set after-import on | off [--game <folder>]
+//! fauri import [<file.blend>] [--force] [--exported [--link <file.blend>]...] [--push] [--game <folder>]
+//! fauri check [<game folder>] [--editor <the executable that writes the game's types>] [--no-types]
+//! fauri status [<game folder>]
+//! fauri sources [<file or folder of the game>] [--json]
+//! fauri new scene|prefab <name> [--game <folder>] [--open]
+//! fauri open <file.blend>
+//! fauri tools [install]
+//! fauri run <action> [--game <folder>] [-- <further arguments>]
+//! fauri actions [--game <folder>]
+//! fauri devices
+//! fauri android build | push | bench | list [<build>] [...]   (see android.rs)
+//! fauri check-names [--game <folder>]
+//! fauri edit <asset path> [<object id>...] [--game <folder>]
+//! fauri say <topic> <json> [--game <folder>]
+//! fauri report <file.blend> [<problem>]
+//! fauri serve <game folder>...
+//! fauri set blender <blender executable> | auto
+//! fauri set after-import on | off [--game <folder>]
 //! ```
 //!
 //! * `import`: a `.blend` (or with none every stale source, `--force`: every source) -> the
@@ -37,12 +37,12 @@
 //!   `actions` lists them; `devices`: the Android devices connected (adb).
 //! * `edit`: the asset's source in Blender with those objects selected (a Blender that has it
 //!   open selects them, else one is started), as Enter in the editor does.
-//! * `say`: a word to the project's windows (`eng say open '{"file": "scenes/room.bsn"}'`: the
+//! * `say`: a word to the project's windows (`fauri say open '{"file": "scenes/room.bsn"}'`: the
 //!   open editor shows that file).
 //! * `report`: a problem Blender's add-on found with the file itself (no text: solved).
 //! * `serve`: the session without the hub's window, until it is stopped.
 //!
-//! With a hub (or `eng serve`) running on the project, `import`, `status` and `report` go
+//! With a hub (or `fauri serve`) running on the project, `import`, `status` and `report` go
 //! through it - its window shows the job and the problem; without one `import` does the work
 //! itself. The game is the project above the file, the folder given, or the current folder.
 
@@ -56,7 +56,7 @@ mod serve;
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
-use eng_session::Game;
+use fauri_session::Game;
 
 /// The arguments after the command: the plain ones, the flags, and the options with a value.
 pub struct Args {
@@ -130,7 +130,7 @@ fn main() -> ExitCode {
         "edit" => make::edit(&parsed),
         "serve" => serve::serve(&parsed),
         "set" => commands::set(&parsed),
-        _ => Err("usage: eng import | check | status | sources | new | open | run | actions | devices | android | check-names | edit | say | tools | report | serve | set  (see editor/README.md)".to_owned()),
+        _ => Err("usage: fauri import | check | status | sources | new | open | run | actions | devices | android | check-names | edit | say | tools | report | serve | set  (see editor/README.md)".to_owned()),
     };
     match done {
         Ok(true) => ExitCode::SUCCESS,

@@ -1,5 +1,5 @@
 # What Blender's add-on says is what the session reads: topics.py makes exactly the examples of
-# editor/crates/eng-session/tests/topics.json, which a test of the session reads back. Plain
+# editor/crates/fauri-session/tests/topics.json, which a test of the session reads back. Plain
 # Python, no Blender needed (Blender's own Python does):
 #
 #   python editor/blender/tests/test_topics.py
@@ -12,7 +12,7 @@ import types
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ADDON = os.path.join(HERE, "..", "engine_export")
-EXAMPLES = os.path.join(HERE, "..", "..", "crates", "eng-session", "tests", "topics.json")
+EXAMPLES = os.path.join(HERE, "..", "..", "crates", "fauri-session", "tests", "topics.json")
 
 # The add-on's package without its __init__ (which needs Blender).
 package = types.ModuleType("engine_export")

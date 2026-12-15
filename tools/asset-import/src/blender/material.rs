@@ -1,6 +1,6 @@
 //! glTF materials -> `StandardMaterial` files (`materials/<name>.bsn`) and their textures
 //! (`textures/<image name>.<png|jpg>`); a material with a shader component from Skein
-//! (`shader::<stem>`) -> an `eng_material::ShaderMaterial` file (`shader_material.rs`); a material
+//! (`shader::<stem>`) -> a `fauri_material::ShaderMaterial` file (`shader_material.rs`); a material
 //! made of shader nodes the add-on wrote out (`eng_nodes`) -> a generated shader (`nodes`); a material
 //! whose extras name a file (`bsn_material`, the game's own material types) is referenced by
 //! that path, untouched.

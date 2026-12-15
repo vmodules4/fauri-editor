@@ -4,7 +4,7 @@
 //! skybox shader's math, run once per cube texel. The ramp is filtered as Unity's import
 //! settings say (point or bilinear, sRGB or linear data), in linear space, then written as
 //! sRGB. Output: six square faces stacked vertically (+X, -X, +Y, -Y, +Z, -Z), as
-//! `eng-graphics-core` reads skies.
+//! `fauri-graphics-core` reads skies.
 
 use std::f32::consts::PI;
 use std::path::Path;

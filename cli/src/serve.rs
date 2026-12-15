@@ -1,15 +1,15 @@
-//! `eng serve`: the session without the hub's window. It watches the projects given, imports
+//! `fauri serve`: the session without the hub's window. It watches the projects given, imports
 //! what changes and says what it does, a line each, until it is stopped.
 
 use std::path::Path;
 
-use eng_session::{Event, Service, bus};
+use fauri_session::{Event, Service, bus};
 
 use crate::Args;
 
 pub fn serve(args: &Args) -> Result<bool, String> {
     if args.plain.is_empty() {
-        return Err("eng serve <game folder>...".to_owned());
+        return Err("fauri serve <game folder>...".to_owned());
     }
     let service = Service::start();
     let events = service.subscribe();

@@ -40,7 +40,7 @@ state = {
 
 
 def port():
-    return int(os.environ.get("ENG_SESSION_PORT", "15703"))
+    return int(os.environ.get("FAURI_SESSION_PORT", "15703"))
 
 
 def send(message):

@@ -1,8 +1,8 @@
-//! Lights, colliders and cameras -> Bevy lights and `eng_scene` data.
+//! Lights, colliders and cameras -> Bevy lights and `fauri_scene` data.
 //!
 //! Lights: URP keeps intensities unit-less and linear (`lightsUseLinearIntensity`), with the
 //! same range window as Bevy (`(1 - (d/r)^4)^2 / d^2`) and no `1/pi` in its diffuse term. With
-//! the camera exposure pinned to 1 (`eng_graphics_core::UNIT_EXPOSURE_EV100`) a point or spot
+//! the camera exposure pinned to 1 (`fauri_graphics_core::UNIT_EXPOSURE_EV100`) a point or spot
 //! light of Unity intensity `I` matches a Bevy light of `I * 4 pi^2` lumens (Bevy divides by
 //! `4 pi` for the luminous intensity and by `pi` in the diffuse term), a directional light
 //! `I * pi` lux. Colours are sRGB like every Unity colour.
@@ -10,7 +10,7 @@
 use std::f32::consts::PI;
 
 use bevy::prelude::*;
-use eng_scene::{Axis3, BoxCollider, CapsuleCollider, MeshCollider, SceneCamera, SphereCollider};
+use fauri_scene::{Axis3, BoxCollider, CapsuleCollider, MeshCollider, SceneCamera, SphereCollider};
 
 use super::convert::position;
 use super::value::flag;

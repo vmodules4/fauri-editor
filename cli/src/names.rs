@@ -1,6 +1,6 @@
-//! `eng check-names [--game <folder>]`: the engine's and the editor's crates the game builds
+//! `fauri check-names [--game <folder>]`: the engine's and the editor's crates the game builds
 //! with do not name the game. The words are the game's (`names` in project.ron), the crates
-//! are the `eng-*` packages of the game's workspaces outside the game's folder, wherever Cargo
+//! are the `fauri-*` packages of the game's workspaces outside the game's folder, wherever Cargo
 //! takes them from (a folder beside it, a work folder's clone, a git checkout). Exit 1 when
 //! one does.
 
@@ -8,12 +8,12 @@ use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
-use eng_editor_api::project::workspace_of;
+use fauri_editor_api::project::workspace_of;
 use serde_json::Value;
 
 use crate::Args;
 
-/// The `eng-*` package folders of the workspace, outside `game`.
+/// The `fauri-*` package folders of the workspace, outside `game`.
 fn engine_crates(manifest: &Path, game: &Path) -> Result<Vec<PathBuf>, String> {
     let done = Command::new("cargo").args(["metadata", "--format-version", "1", "--manifest-path"]).arg(manifest).output().map_err(|error| format!("cannot start cargo: {error}"))?;
     if !done.status.success() {
@@ -23,7 +23,7 @@ fn engine_crates(manifest: &Path, game: &Path) -> Result<Vec<PathBuf>, String> {
     let packages = json["packages"].as_array().cloned().unwrap_or_default();
     Ok(packages
         .iter()
-        .filter(|package| package["name"].as_str().is_some_and(|name| name.starts_with("eng-")))
+        .filter(|package| package["name"].as_str().is_some_and(|name| name.starts_with("fauri-")))
         .filter_map(|package| Some(Path::new(package["manifest_path"].as_str()?).parent()?.to_path_buf()))
         .filter(|folder| !folder.starts_with(game))
         .collect())
@@ -45,7 +45,7 @@ fn files(folder: &Path, found: &mut Vec<PathBuf>) {
 }
 
 pub fn check_names(args: &Args) -> Result<bool, String> {
-    let game = eng_session::Game::above(Path::new(args.value("--game").unwrap_or(".")))?;
+    let game = fauri_session::Game::above(Path::new(args.value("--game").unwrap_or(".")))?;
     let words = &game.project.names;
     if words.is_empty() {
         println!("{}: project.ron has no `names` to look for", game.project.name);

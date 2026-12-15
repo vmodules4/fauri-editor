@@ -6,7 +6,7 @@
 #
 # writes <out.glb>; the component types are the game's registry.json. It prints the .blend
 # files this one links (LINK <file>), then EXPORTED <out.glb>. The session runs it for a source
-# nobody has open (`eng import`, the hub).
+# nobody has open (`fauri import`, the hub).
 
 import os
 import sys

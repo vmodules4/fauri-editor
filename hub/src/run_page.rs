@@ -12,7 +12,7 @@ pub fn fill(list: &mut ChildSpawnerCommands, shown: &Shown) {
     let jobs = shown.session.service.view().jobs;
     heading(list, "Actions");
     for (index, action) in project.actions.iter().enumerate() {
-        let busy = jobs.iter().any(|job| !job.over() && job.title == action.name && eng_session::game::same(&job.project, shown.dir));
+        let busy = jobs.iter().any(|job| !job.over() && job.title == action.name && fauri_session::game::same(&job.project, shown.dir));
         let line = format!("{} {}", action.program, action.args.join(" "));
         card(list, action.name.clone(), line.trim(), |row| {
             if busy {

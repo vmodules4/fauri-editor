@@ -1,20 +1,20 @@
-# editor
+# Fauri: редактор
 
 Редактор сцен и хаб проектов. Отдельный Cargo workspace: зависит только от движка (`../engine`) и
 не знает ни одной игры: зависимости проверяет `tools/check-deps.ps1`, а что крейты не называют
-игру — сама игра (`eng check-names`).
+игру — сама игра (`fauri check-names`).
 
 ```
 editor/
   Cargo.toml              workspace редактора
-  crates/eng-editor-api   интерфейс для игр: project.ron, Viewpoint, переключатели тулбара, Selected
-  crates/eng-editor       сам редактор: Hierarchy, Project, Inspector, выбор с обводкой, камера, перезагрузка файлов
-  app/                    eng-editor-app (бинарник eng-editor): редактор на любой проект без кода игры
-  crates/eng-session      сервис проекта: импорт источников, задачи, проблемы, шина (без окна)
-  crates/eng-android      сборки Android проекта: APK, ассеты на шлем, замер (eng android)
-  cli/                    eng-cli (бинарник eng): сервис из командной строки
-  hub/                    eng-hub: список проектов, страница проекта по разделам, сервис проектов
-  tools/asset-import      конвертер: Blender и Unity -> файлы движка (eng-asset-import)
+  crates/fauri-editor-api   интерфейс для игр: project.ron, Viewpoint, переключатели тулбара, Selected
+  crates/fauri-editor       сам редактор: Hierarchy, Project, Inspector, выбор с обводкой, камера, перезагрузка файлов
+  app/                    fauri-editor-app (бинарник fauri-editor): редактор на любой проект без кода игры
+  crates/fauri-session      сервис проекта: импорт источников, задачи, проблемы, шина (без окна)
+  crates/fauri-android      сборки Android проекта: APK, ассеты на шлем, замер (fauri android)
+  cli/                    fauri-cli (бинарник fauri): сервис из командной строки
+  hub/                    fauri-hub: список проектов, страница проекта по разделам, сервис проектов
+  tools/asset-import      конвертер: Blender и Unity -> файлы движка (fauri-asset-import)
   tools/check-deps.ps1    граница: редактор зависит только от движка
   build-hub.ps1           сборка хаба и редактора в одну папку (editor/dist/Hub)
 ```
@@ -23,16 +23,16 @@ editor/
 
 | Пакет | Зависит от |
 |---|---|
-| `eng-editor-api` | Bevy, serde, ron — без окна и панелей |
-| `eng-editor` | движок, `eng-editor-api` |
-| `eng-editor-app` | `eng-editor` |
-| `eng-session` | `eng-editor-api` (только `project.ron`), serde — без окна |
-| `eng-android` | `eng-editor-api` (только `project.ron`), zip — без окна |
-| `eng-cli` | `eng-session`, `eng-android` |
-| `eng-asset-import` | движок (`eng-scene`, `eng-contract`), Jackdaw, glTF, ufbx |
-| `eng-hub` | `eng-editor-api`, `eng-session` (редактор не линкует) |
-| крейты игры | движок и, если нужно, `eng-editor-api` |
-| пакет типов игры (`types` в `project.ron`) | игра, `eng-editor-api`, `eng-editor` (вызывает `eng_editor::run`) |
+| `fauri-editor-api` | Bevy, serde, ron — без окна и панелей |
+| `fauri-editor` | движок, `fauri-editor-api` |
+| `fauri-editor-app` | `fauri-editor` |
+| `fauri-session` | `fauri-editor-api` (только `project.ron`), serde — без окна |
+| `fauri-android` | `fauri-editor-api` (только `project.ron`), zip — без окна |
+| `fauri-cli` | `fauri-session`, `fauri-android` |
+| `fauri-asset-import` | движок (`fauri-scene`, `fauri-contract`), Jackdaw, glTF, ufbx |
+| `fauri-hub` | `fauri-editor-api`, `fauri-session` (редактор не линкует) |
+| крейты игры | движок и, если нужно, `fauri-editor-api` |
+| пакет типов игры (`types` в `project.ron`) | игра, `fauri-editor-api`, `fauri-editor` (вызывает `fauri_editor::run`) |
 
 Сборка идёт в общий `target/` репозитория (корневой `.cargo/config.toml`). Версия Bevy должна
 совпадать с версией движка: её задаёт `engine/Cargo.toml`.
@@ -42,12 +42,12 @@ editor/
 Готовая сборка, которой Cargo для запуска не нужен:
 
 ```
-pwsh editor/build-hub.ps1          # editor/dist/Hub: eng-hub.exe, eng-editor.exe, eng.exe, конвертер, скрипты Blender
-editor\dist\Hub\eng-hub.exe [--root <папка с проектами>]
+pwsh editor/build-hub.ps1          # editor/dist/Hub: fauri-hub.exe, fauri-editor.exe, fauri.exe, конвертер, скрипты Blender
+editor\dist\Hub\fauri-hub.exe [--root <папка с проектами>]
 ```
 
-**Редактор один на все проекты** — `eng-editor.exe` из папки хаба (если его там нет — `cargo run
--p eng-editor-app` из исходников). Кода игры в нём нет, и в папке хаба нет ничего от игр: новый
+**Редактор один на все проекты** — `fauri-editor.exe` из папки хаба (если его там нет — `cargo run
+-p fauri-editor-app` из исходников). Кода игры в нём нет, и в папке хаба нет ничего от игр: новый
 проект открывается без сборки. После правки кода редактора скрипт запускают снова. Проекты хаб
 берёт добавленные вручную (Add project folder, хранятся в настройках хаба), а с `--root` — ещё и
 найденные в этой папке. Своего места на диске проекты не имеют: хаб не ищет их рядом с собой.
@@ -72,27 +72,28 @@ editor\dist\Hub\eng-hub.exe [--root <папка с проектами>]
 материала) требует сборки: **Rebuild [F5]** в тулбаре собирает пакет редактора через Cargo, пока
 редактор работает, и открывает его заново на том же файле и с той же камерой. Строка статуса
 показывает ход сборки; при ошибке редактор остаётся открытым, весь вывод Cargo — в
-`%TEMP%\eng-editor-rebuild.log`. Для Rebuild нужен Rust на машине; собранный хаб без него
+`%TEMP%\fauri-editor-rebuild.log`. Для Rebuild нужен Rust на машине; собранный хаб без него
 работает, но код не пересоберёт. Редакторы собираются без оптимизации всей программы (`lto`
 выключен), чтобы пересборка занимала секунды.
 
 Из исходников:
 
 ```
-cargo run --manifest-path editor/Cargo.toml -p eng-hub
+cargo run --manifest-path editor/Cargo.toml -p fauri-hub
 ```
 
-Хаб находит проекты — папки с `project.ron` (`eng_editor_api::project`) — в репозитории и
-держит добавленные вручную (`%LOCALAPPDATA%\eng-hub\projects.ron`). Редактор открывает любой проект
-без кода игры и показывает сцены как игра: свет сцены (`eng_graphics_core::SceneLightPlugin`;
+Хаб находит проекты — папки с `project.ron` (`fauri_editor_api::project`) — в репозитории и
+держит добавленные вручную (`%LOCALAPPDATA%\fauri-hub\projects.ron`; настройки прежней папки
+`eng-hub` хаб берёт при первом запуске сам). Редактор открывает любой проект
+без кода игры и показывает сцены как игра: свет сцены (`fauri_graphics_core::SceneLightPlugin`;
 глубина сцены — `scene_depth` в `project.ron`, по умолчанию включена) и материалы-данные
-(`eng_material::ShaderMaterial`) — движка; компоненты игры показываются в Inspector как в файле
-(`eng_scene::UnknownComponents`), не применяясь. Виды 1–9 (места игроков, камеры) проект
+(`fauri_material::ShaderMaterial`) — движка; компоненты игры показываются в Inspector как в файле
+(`fauri_scene::UnknownComponents`), не применяясь. Виды 1–9 (места игроков, камеры) проект
 называет данными: `viewpoints` в `project.ron` — тип компонента, подпись и место глаз.
 
 Чего редактор не может без кода игры: знать её типы и рисовать то, что рисует только код. Для
 этого у игры может быть свой пакет — тот же редактор со слинкованным кодом игры
-(`eng_editor::run`), инструмент программиста. `project.ron` называет его в `types`: он пишет
+(`fauri_editor::run`), инструмент программиста. `project.ron` называет его в `types`: он пишет
 `registry.json` (`--registry`). Хаб его не запускает и не собирает; запустить его можно
 действием проекта.
 
@@ -119,12 +120,12 @@ F — кадрировать выбранное. Файлы сцен, префа
 Для снимков без человека: `--open`, `--view <n>`, `--switch <имя>`, `--select <путь/имён>`,
 `--camera` и флаги оболочки `--screenshot`, `--exit-after`, `--background`.
 
-## Сервис проекта и команда `eng`
+## Сервис проекта и команда `fauri`
 
-Кто что запускает, решает одно место — сервис проекта (`crates/eng-session`). Инструменты делают
+Кто что запускает, решает одно место — сервис проекта (`crates/fauri-session`). Инструменты делают
 своё дело и сообщают о нём; что дальше — решает сервис. Сервис живёт в хабе (редактор
 перезапускается при F5 и смене рендерера, хаб — нет) и берёт проект, когда его открывают; без
-окна его запускает `eng serve`.
+окна его запускает `fauri serve`.
 
 * **Источники** — `.blend` из раздела `blender` в `import.ron` (список читает сам конвертер:
   `asset-import --blender <list> <assets> --list`).
@@ -150,60 +151,60 @@ F — кадрировать выбранное. Файлы сцен, префа
 * **Задачи** идут по одной; **проблемы** — список по ключу (`import:<источник>`,
   `tools:blender`...): удачный импорт источника снимает его проблему. Хаб показывает идущую
   задачу в строке статуса и проблемы списком под проектами.
-* **Шина** — TCP `127.0.0.1:15703` (`ENG_SESSION_PORT`), строка — JSON (`proto.rs`): `hello` с
+* **Шина** — TCP `127.0.0.1:15703` (`FAURI_SESSION_PORT`), строка — JSON (`proto.rs`): `hello` с
   папкой проекта и версией шины, потом клиент слышит задачи и проблемы проекта и то, что говорят
-  другие клиенты (`say`). Клиенты — команда `eng`, аддон Blender, редактор.
+  другие клиенты (`say`). Клиенты — команда `fauri`, аддон Blender, редактор.
   * Темы `say` типизированы (`topic.rs`: `open`, `select`, `camera`, `shows`, `dock`, `layout`,
     `file`, `created`). Неизвестная тема или пропущенное поле — ответ `refused` с причиной, а не
     тишина.
   * Клиент другой версии шины (`SESSION_VERSION`) не принимается, ему говорят почему — аддон
     показывает это в панели Engine.
   * Как пишет темы аддон Blender (`topics.py`), проверяют общие образцы
-    `crates/eng-session/tests/topics.json`: их читает тест Rust и делает тест Python
+    `crates/fauri-session/tests/topics.json`: их читает тест Rust и делает тест Python
     (`blender/tests/test_topics.py`).
-* **Общие имена** — крейт движка `eng-contract`: версия шины, ключ узлов материала, метка
+* **Общие имена** — крейт движка `fauri-contract`: версия шины, ключ узлов материала, метка
   сгенерированных шейдеров, имена блоков движка, частота кадров времени в Blender. Аддон получает
-  их файлом `blender/engine_export/contract.py`. Его пишет `ENG_BLESS=1 cargo test -p
-  eng-session contract`, а без `ENG_BLESS` этот тест падает, если файл отстал.
+  их файлом `blender/engine_export/contract.py`. Его пишет `FAURI_BLESS=1 cargo test -p
+  fauri-session contract`, а без `FAURI_BLESS` этот тест падает, если файл отстал.
 
 ```
-eng import [<file.blend>] [--force] [--game <папка>]   # файл, без него — все устаревшие (--force: все)
-eng check [<игра>] [--editor <exe пакета типов игры>] [--no-types]
-eng status [<игра>]            # задачи и проблемы сервиса; без сервиса — устаревшие источники
-eng sources [<игра>] [--json]  # что из чего делается
-eng serve <игра>...            # сервис без окна хаба
-eng new scene|prefab <имя> [--open]   # новый файл из шаблона, сразу импортирован
-eng open <file.blend>          # файл в Blender, его сцена — в открытом редакторе проекта
-eng run <действие> [-- <аргументы>]   # действие проекта (project.ron): Play, сборка, шлем
-eng actions                    # какие действия есть у проекта
-eng devices                    # подключённые устройства Android (adb)
-eng android build [<сборка>] [--fast | --debug] [--install] [--abi x86_64]   # APK в <проект>/dist/
-eng android push [<сборка>] [--all] [--since <ref>] [--device <ip:port>] [--restart] [--clear]
-eng android bench [<сборка>] [--flags <флаги>] [--seconds <n>]   # GPU за кадр на шлеме
-eng android list               # сборки Android проекта (project.ron, android)
-eng check-names                # крейты движка и редактора не называют игру (project.ron, names)
-eng set after-import on | off  # запускать действие after_import после каждого импорта
-eng edit <ассет> [<id>...]     # объекты ассета в Blender (как Enter в редакторе)
-eng say <тема> <json>          # слово окнам проекта (проверяется до отправки): eng say open '{"file": "scenes/room.bsn"}'
-eng tools [install]            # где программы и какие Blender есть на машине; install — скачать свой Blender хаба
-eng set blender <blender.exe> | auto   # взять этот Blender (нужен 5.2+): в него ставятся только аддоны
+fauri import [<file.blend>] [--force] [--game <папка>]   # файл, без него — все устаревшие (--force: все)
+fauri check [<игра>] [--editor <exe пакета типов игры>] [--no-types]
+fauri status [<игра>]            # задачи и проблемы сервиса; без сервиса — устаревшие источники
+fauri sources [<игра>] [--json]  # что из чего делается
+fauri serve <игра>...            # сервис без окна хаба
+fauri new scene|prefab <имя> [--open]   # новый файл из шаблона, сразу импортирован
+fauri open <file.blend>          # файл в Blender, его сцена — в открытом редакторе проекта
+fauri run <действие> [-- <аргументы>]   # действие проекта (project.ron): Play, сборка, шлем
+fauri actions                    # какие действия есть у проекта
+fauri devices                    # подключённые устройства Android (adb)
+fauri android build [<сборка>] [--fast | --debug] [--install] [--abi x86_64]   # APK в <проект>/dist/
+fauri android push [<сборка>] [--all] [--since <ref>] [--device <ip:port>] [--restart] [--clear]
+fauri android bench [<сборка>] [--flags <флаги>] [--seconds <n>]   # GPU за кадр на шлеме
+fauri android list               # сборки Android проекта (project.ron, android)
+fauri check-names                # крейты движка и редактора не называют игру (project.ron, names)
+fauri set after-import on | off  # запускать действие after_import после каждого импорта
+fauri edit <ассет> [<id>...]     # объекты ассета в Blender (как Enter в редакторе)
+fauri say <тема> <json>          # слово окнам проекта (проверяется до отправки): fauri say open '{"file": "scenes/room.bsn"}'
+fauri tools [install]            # где программы и какие Blender есть на машине; install — скачать свой Blender хаба
+fauri set blender <blender.exe> | auto   # взять этот Blender (нужен 5.2+): в него ставятся только аддоны
 ```
 
-`eng check` — то, что в git, равно тому, что делают код и источники: `registry.json` равен типам
+`fauri check` — то, что в git, равно тому, что делают код и источники: `registry.json` равен типам
 кода (пакет `types` игры с `--registry`, через Cargo), каждый источник экспортируется и конвертируется, после чего
 ассеты и `import.lock` не отличаются от git. Код возврата 1 при расхождении; подходит для CI
-(нужны Blender, Rust для пакета типов и конвертер). Если хаб открыт на проекте, `eng import`,
-`status` и `report` идут через него — задача и проблема видны в его окне; без хаба `eng import`
+(нужны Blender, Rust для пакета типов и конвертер). Если хаб открыт на проекте, `fauri import`,
+`status` и `report` идут через него — задача и проблема видны в его окне; без хаба `fauri import`
 делает работу сам.
 
-Что где ищется (`tools.rs`): конвертер — `ENG_ASSET_IMPORT`, рядом с exe, иначе самая свежая
-сборка в `target/` над проектом; Blender — `BLENDER`, выбранный (раздел Setup хаба или `eng set blender`), Blender хаба,
+Что где ищется (`tools.rs`): конвертер — `FAURI_ASSET_IMPORT`, рядом с exe, иначе самая свежая
+сборка в `target/` над проектом; Blender — `BLENDER`, выбранный (раздел Setup хаба или `fauri set blender`), Blender хаба,
 `PATH`; остальные найденные на машине только предлагаются; скрипты Blender — `blender/` рядом с exe, иначе исходники. `build-hub.ps1` кладёт всё это
 в папку хаба.
 
 **Какой Blender** (`blenders.rs`, `toolchain.rs`). Хаб ищет Blender, которые уже есть на машине:
 папки установщика (`Blender Foundation` в Program Files), библиотеки Steam, программу, которой
-открываются `.blend`, `PATH`, папки из `ENG_BLENDER_SEARCH`. Копию, распакованную вручную, там
+открываются `.blend`, `PATH`, папки из `FAURI_BLENDER_SEARCH`. Копию, распакованную вручную, там
 не найти: для неё хаб обходит несъёмные диски и папку пользователя на четыре папки вглубь
 (`blenders::search`, секунды; не дольше 20 с) — сам при первом запуске и по кнопке **Search
 disks**; найденное хранится в настройках хаба и предлагается дальше без поиска. Версию
@@ -226,11 +227,11 @@ Skein, 33 КБ, если его нет). **Choose file...** берёт `blender.
 `eng_look` в сцене), дальше их меняет художник; мир следует за компонентом. Кнопка **Game
 Look** в панели Engine ставит всё заново. Лампы: ватты Blender — это люмены движка.
 
-**Blender хаба** — для машины без Blender (**Download and install**, `eng tools install`):
+**Blender хаба** — для машины без Blender (**Download and install**, `fauri tools install`):
 закреплённая версия (5.2.5) распаковывается в
-`%LOCALAPPDATA%\eng-hub\tools` (или `ENG_TOOLS_DIR`) с папкой `portable` — его настройки и
+`%LOCALAPPDATA%\fauri-hub\tools` (или `FAURI_TOOLS_DIR`) с папкой `portable` — его настройки и
 аддоны лежат при нём, другой Blender на машине не затрагивается. Архивы берутся из
-`ENG_TOOLS_DOWNLOADS` (папка с файлами, для машин без сети), из папки загрузок хаба, иначе
+`FAURI_TOOLS_DOWNLOADS` (папка с файлами, для машин без сети), из папки загрузок хаба, иначе
 скачиваются (`curl`); SHA-256 каждого сверяется с записанным в коде. В любой используемый
 Blender хаб перед запуском кладёт Engine Export из своей сборки (`setup_blender.py`): аддон не
 бывает старше хаба.
@@ -244,24 +245,24 @@ Blender хаб перед запуском кладёт Engine Export из св�
 
 **Действия проекта, игра и шлем.** Что можно сделать с проектом, он называет сам в `project.ron`
 (`actions`: имя, программа, аргументы; запускается в папке проекта) — хаб и сервис не знают ни
-одной игры. В разделе Run каждое действие — карточка с кнопкой, из консоли — `eng run <имя>`.
+одной игры. В разделе Run каждое действие — карточка с кнопкой, из консоли — `fauri run <имя>`.
 Действие идёт задачей сервиса в общей очереди; с `detached: true` (игра — своё окно) оно
 запускается сразу рядом с очередью, и импорт во время игры продолжается. Сбой — проблема
 `action:<имя>` с выводом программы. `after_import` называет действие, которое сервис ставит в
 очередь после каждого удачного импорта, пока включён переключатель страницы (хранится в
-настройках хаба; `eng set after-import on|off`): так сохранённый `.blend` доходит до шлема.
+настройках хаба; `fauri set after-import on|off`): так сохранённый `.blend` доходит до шлема.
 `devices: true` — страница показывает подключённые устройства (`adb devices`, раз в три
 секунды; первый запрос запускает фоновый сервер adb). Аддон Blender к отправке на шлем больше
-отношения не имеет. Действие с программой `eng` запускает тот `eng`, что рядом с хабом; любое
-действие получает его путь в `ENG_CLI`.
+отношения не имеет. Действие с программой `fauri` запускает тот `fauri`, что рядом с хабом; любое
+действие получает его путь в `FAURI_CLI`.
 
-**Сборки Android** (`crates/eng-android`, `eng android`). Проект перечисляет их в `project.ron`
+**Сборки Android** (`crates/fauri-android`, `fauri android`). Проект перечисляет их в `project.ron`
 (`android`: имя, workspace и пакет, id приложения, манифест, имя APK, свойство флагов; см.
-`eng-editor-api/src/android.rs`). `build` собирает библиотеку Cargo с компиляторами NDK, кладёт
-её, библиотеки крейтов движка (`[package.metadata.eng] android-libs` в их манифестах — так
-загрузчик OpenXR приходит из `eng-shell-xr`) и ассеты в APK, выравнивает и подписывает
+`fauri-editor-api/src/android.rs`). `build` собирает библиотеку Cargo с компиляторами NDK, кладёт
+её, библиотеки крейтов движка (`[package.metadata.fauri] android-libs` в их манифестах — так
+загрузчик OpenXR приходит из `fauri-shell-xr`) и ассеты в APK, выравнивает и подписывает
 отладочным ключом проекта. Сборка идёт в `android/` папки target workspace (`cargo metadata`),
-APK — в `dist/` проекта. Онлайн (EOS) — если в `.eos/` проекта (или `ENG_EOS_DIR`) есть
+APK — в `dist/` проекта. Онлайн (EOS) — если в `.eos/` проекта (или `FAURI_EOS_DIR`) есть
 `android/classes.dex`, `android/libs/<abi>/libEOSSDK.so` и `assets/eos.env`; тогда манифест
 получает `hasCode="true"` и `online_permissions`. SDK, NDK и JDK — из `ANDROID_HOME`,
 `ANDROID_NDK_HOME`, `JAVA_HOME`, папки `Android/Sdk` пользователя или из Unity с Android.
@@ -272,7 +273,7 @@ APK — в `dist/` проекта. Онлайн (EOS) — если в `.eos/` п
 * `select` (`file`, `ids`): объект, выбранный в Blender, выбирается в редакторе, и наоборот.
   Объекты различаются постоянными идентификаторами: свойство `eng_id` у объекта Blender
   (`engine_export/ids.py`: даётся по имени при первом экспорте и дальше не меняется, копия
-  получает новый), в сцене — компонент `eng_scene::SourceId`. То, что внутри экземпляра
+  получает новый), в сцене — компонент `fauri_scene::SourceId`. То, что внутри экземпляра
   префаба, для сцены означает сам экземпляр.
 * `camera` (`file`, `position`, `rotation`): камера в осях движка, в обе стороны. Вид Blender
   ведёт камеру редактора; камера, которую человек подвинул в редакторе (полёт, вид 1–9, F),
@@ -290,7 +291,7 @@ APK — в `dist/` проекта. Онлайн (EOS) — если в `.eos/` п
 
 Blender подключается таймером аддона (`engine_export/link.py`, 30 раз в секунду), пока открыт
 файл игры и включена настройка «Link with the editor»; панель Engine показывает, есть ли связь.
-`eng status` перечисляет клиентов и что у них открыто.
+`fauri status` перечисляет клиентов и что у них открыто.
 
 **Вид движка внутри Blender** (Windows). Окно редактора не стоит рядом, а сидит в одной из
 областей окна Blender — одно окно вместо двух:
@@ -305,7 +306,7 @@ Blender подключается таймером аддона (`engine_export/l
   раскладкой файла); у экрана без выбора — настройка аддона «Layout on open».
 * **Место**: аддон говорит по шине (`dock`) дескриптор окна Blender и прямоугольник области в
   пикселях; редактор делает своё окно дочерним окном Blender в этом прямоугольнике
-  (`eng-editor/src/dock`) и двигает его вслед за областью.
+  (`fauri-editor/src/dock`) и двигает его вслед за областью.
 * **Меню Blender поверх вида**: меню, выпадающая панель или подсказка Blender, попавшая на
   область, была бы закрыта окном редактора. Аддон находит прямоугольники всплывающих окон
   (`engine_export/popups.py`: читает их из памяти Blender по смещениям, которые сам вычисляет
@@ -318,7 +319,7 @@ Blender подключается таймером аддона (`engine_export/l
   либо снята галочка «Engine view inside Blender» (панель Engine, настройки аддона).
 * **Один угол обзора**: редактор говорит в `shows` вертикальный угол своей камеры (`fov`), и
   3D-вид Blender берёт такое же фокусное расстояние (`camera.lens`).
-* **Окно Blender не ждёт аддон**: список источников игры (`eng sources`, десятая доля секунды)
+* **Окно Blender не ждёт аддон**: список источников игры (`fauri sources`, десятая доля секунды)
   и подключение к сервису (полсекунды, когда хаб закрыт) идут в потоках, а не в таймере. Раньше
   таймер останавливал окно Blender раз в три секунды.
 * **Blender закрылся — редактор закрылся**: дочернее окно Windows уничтожает вместе с
@@ -350,7 +351,7 @@ Blender подключается таймером аддона (`engine_export/l
   проблема в списке хаба. Тесты (`nodes/tests.rs`) компилируют каждый шейдер так, как его
   компилирует нативный рендерер.
 * Редактор не включает сгенерированные шейдеры в типы `shader::` (`remote/shaders.rs`): их
-  первая строка — `// eng: generated from Blender nodes`.
+  первая строка — `// fauri: generated from Blender nodes`.
 
 **Шейдеры игры в Blender.** Материал со своим шейдером (`shader::<имя>`, компонент Skein с
 параметрами) Blender сам нарисовать не может. У каждого шейдера есть облик — группа узлов
@@ -365,12 +366,12 @@ Blender в `<игра>/art/looks.blend`, названная как тип шей
 **Правило вместо списка.** `.blend` ниже `art/scenes` становится `scenes/<...>.bsn`, ниже
 `art/prefabs` — `prefabs/<...>.bsn` (префаб), без строки в `import.ron`; подпапки сохраняются.
 Правило читает конвертер (`config_blender.rs`, поле `folders` раздела `blender`; по умолчанию эти
-две папки), поэтому все — хаб, `eng`, аддон — видят один список.
+две папки), поэтому все — хаб, `fauri`, аддон — видят один список.
 
 ## Blender (Skein)
 
 Открытый редактор отдаёт список типов проекта по Bevy Remote Protocol на `127.0.0.1:15702`
-(`crates/eng-editor/src/remote/`): к типам Bevy и игры он добавляет по типу `shader::<имя>` на
+(`crates/fauri-editor/src/remote/`): к типам Bevy и игры он добавляет по типу `shader::<имя>` на
 каждый шейдер материала в ассетах (поля — параметры шейдера и состояние материала), а
 `skein/presets` — значения файлов материалов игры для них (пресеты аддон Skein берёт кнопкой
 Fetch Type Registry). В список входят компоненты и типы, из которых они состоят.
@@ -379,7 +380,7 @@ Fetch Type Registry). В список входят компоненты и ти�
 и на каждый запрос `registry.schema`, только когда содержимое изменилось. Файл лежит в git: смена
 типов игры видна как его изменение. Аддон Engine Export загружает файл в Skein при открытии
 `.blend` и перед экспортом, конвертер читает его же — открытый редактор для этого не нужен.
-`--registry`: записать файл и выйти (с `--background --mute` — для проверки `eng check`).
+`--registry`: записать файл и выйти (с `--background --mute` — для проверки `fauri check`).
 Файл пишет программа, которая знает типы игры: пакет из `types` в `project.ron`,
 а для проекта без такого пакета — сам редактор. Редактор на проекте с пакетом
 типов файл не трогает и отдаёт Blender его содержимое с шейдерами как они есть сейчас. Порядок
@@ -400,8 +401,8 @@ Edit → Preferences → Get Extensions → Install from Disk). Провероч
 |---|---|
 | `import_bsn.py <assets> <файл.bsn> <out.blend>` | сцена или префаб движка → `.blend`: объекты, меши, материалы, компоненты Skein (типы — из `registry.json` игры) |
 | `export_glb.py <out.glb>` (после `.blend`) | `.blend` → `.glb` (компоненты в расширении `BEVY_skein`) |
-| `setup_blender.py <папка аддона> <eng> [<zip Skein>]` | ставит в Blender Engine Export из этой сборки и Skein, включает их (запускает хаб) |
-| `new_blend.py <out.blend> scene\|prefab <target>` | новый `.blend` из шаблона (запускает хаб, `eng new`) |
+| `setup_blender.py <папка аддона> <fauri> [<zip Skein>]` | ставит в Blender Engine Export из этой сборки и Skein, включает их (запускает хаб) |
+| `new_blend.py <out.blend> scene\|prefab <target>` | новый `.blend` из шаблона (запускает хаб, `fauri new`) |
 | `engine_export/` | аддон Engine Export: экспорт и конвертация по Ctrl+S (`install.ps1`; инструкция художника — `blender/README.md`) |
 | `prefabs.py`, `transforms.py`, `lights.py`, `principled.py` | префабы и экземпляры, положения, свет, материалы при переносе `.bsn` → `.blend` |
 | `bsn.py`, `bsn_emit.py`, `skein_values.py` | чтение и запись `.bsn`, перевод значений в Skein и Principled |

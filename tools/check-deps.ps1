@@ -3,9 +3,9 @@
 #   pwsh editor/tools/check-deps.ps1
 #
 # Fails (exit 1) when a package of the editor's workspace (editor/Cargo.toml) depends by path
-# on anything outside editor/ that is not the engine's (an `eng-*` package of another
+# on anything outside editor/ that is not the engine's (a `fauri-*` package of another
 # workspace: ../engine here, the engine's clone in a work folder). A game checks that the
-# editor does not name it with `eng check-names` (its `names` in project.ron).
+# editor does not name it with `fauri check-names` (its `names` in project.ron).
 $ErrorActionPreference = 'Stop'
 
 $editor = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path
@@ -17,7 +17,7 @@ if ($LASTEXITCODE) { Write-Host "cargo metadata failed for $manifest"; exit 1 }
 $meta = $json | ConvertFrom-Json
 foreach ($package in $meta.packages) {
     foreach ($dep in $package.dependencies) {
-        if (-not $dep.path -or ([string]$dep.path).StartsWith("$editor\", 'OrdinalIgnoreCase') -or $dep.name -like 'eng-*') { continue }
+        if (-not $dep.path -or ([string]$dep.path).StartsWith("$editor\", 'OrdinalIgnoreCase') -or $dep.name -like 'fauri-*') { continue }
         $kind = if ($dep.kind) { $dep.kind } else { 'normal' }
         $problems.Add("dependency: $($package.name) -> $($dep.name) ($kind) at $($dep.path)")
     }

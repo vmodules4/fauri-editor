@@ -1,4 +1,4 @@
-//! An `Animator` -> `eng_scene::SceneAnimator`: the states of its controller's base layer
+//! An `Animator` -> `fauri_scene::SceneAnimator`: the states of its controller's base layer
 //! whose clips the import list converted, the default state, and each state's exit-time
 //! transition (one without conditions: after `m_ExitTime` clip lengths, cross-fade to its
 //! destination over `m_TransitionDuration`, seconds when `m_HasFixedDuration`, else lengths of
@@ -9,7 +9,7 @@
 //! layers are carried over; each one left out is reported.
 
 use bevy::prelude::*;
-use eng_scene::{SceneAnimState, SceneAnimator, SceneStateExit};
+use fauri_scene::{SceneAnimState, SceneAnimator, SceneStateExit};
 
 use super::graph::UnityFile;
 use super::import::Importer;

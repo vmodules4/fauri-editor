@@ -1,0 +1,30 @@
+[package]
+name = "fauri-editor"
+description = "The editor: opens a game project (project.ron), shows its scenes and prefabs as the engine draws them with a Hierarchy, a Project panel, an Inspector and a click-to-select outline, and shows files again as they change on disk. Knows no game: a game adds its own types through `run`."
+version.workspace = true
+edition.workspace = true
+
+[dependencies]
+# The panels are Bevy UI (a tool's window, not a game's); the asset server watches the files;
+# a click selects by ray casting the meshes; `debug` names components without reflection;
+# `bevy_remote` gives Blender (Skein) the type registry.
+bevy = { workspace = true, features = ["bevy_ui", "bevy_ui_render", "bevy_text", "default_font", "file_watcher", "mesh_picking", "debug", "bevy_remote"] }
+fauri-editor-api = { workspace = true }
+# The project's session (the hub's): the editor is one of its clients.
+fauri-session = { workspace = true }
+fauri-contract = { workspace = true }
+fauri-scene = { workspace = true }
+fauri-input-core = { workspace = true }
+fauri-input-desktop = { workspace = true }
+fauri-shell-desktop = { workspace = true }
+fauri-graphics-core = { workspace = true }
+fauri-graphics-edges = { workspace = true }
+fauri-material = { workspace = true }
+fauri-graphics-native = { workspace = true }
+serde = { workspace = true }
+ron = { workspace = true }
+serde_json = "1"
+
+# The window's handle, to put it inside Blender's (`dock`).
+[target.'cfg(windows)'.dependencies]
+raw-window-handle = "0.6"

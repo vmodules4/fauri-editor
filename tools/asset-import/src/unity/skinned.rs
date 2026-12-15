@@ -1,6 +1,6 @@
 //! A `SkinnedMeshRenderer` -> the renderer's entities, drawn as a `MeshRenderer` is
 //! (`node::draw`: submesh 0 on the object, the others on children), each with an
-//! `eng_scene::SceneSkin`: the `.glb` its submesh came from and the bone objects by path.
+//! `fauri_scene::SceneSkin`: the `.glb` its submesh came from and the bone objects by path.
 //!
 //! The skin's joints are the FBX clusters' bones; each is matched by name to one of the
 //! renderer's `m_Bones` transforms, and its path is taken from the renderer's object. The
@@ -9,7 +9,7 @@
 //! computes bounds from the skin).
 
 use bevy::prelude::*;
-use eng_scene::SceneSkin;
+use fauri_scene::SceneSkin;
 
 use super::graph::{Node, UnityFile};
 use super::import::Importer;

@@ -12,8 +12,8 @@
 use std::path::Path;
 
 use bevy::prelude::*;
-use eng_editor_api::Project;
-use eng_session::create::Kind;
+use fauri_editor_api::Project;
+use fauri_session::create::Kind;
 
 use crate::frame::Part;
 use crate::machine::Machine;
@@ -63,7 +63,7 @@ fn head(shown: &Shown) -> (&'static str, String) {
         Section::Scenes => ("Scenes", "Made in Blender. Open shows a scene in Blender and in the editor side by side; saving in Blender updates it.".to_owned()),
         Section::Prefabs => ("Prefabs", "Things scenes are built of, made in Blender: a collection in its own file.".to_owned()),
         Section::Run => ("Run", "Play the game, build it, send it to a headset: what this project can do.".to_owned()),
-        Section::Setup => ("Setup", format!("The programs the hub works with. Blender must be {}.", eng_session::blenders::wanted())),
+        Section::Setup => ("Setup", format!("The programs the hub works with. Blender must be {}.", fauri_session::blenders::wanted())),
         Section::Problems => ("Problems", "What failed, for which file, and what the tool said. A problem leaves the list when it is fixed.".to_owned()),
     }
 }
@@ -84,7 +84,7 @@ fn side(node: &mut ChildSpawnerCommands, shown: &Shown) {
     // Something goes on in a section: its item turns a spinner, whichever section is open.
     let jobs = shown.session.service.view().jobs;
     let importing = |kind: Kind| shown.session.service.sources(shown.dir).iter().any(|source| crate::sources::kind_of(source) == kind && jobs.iter().any(|job| !job.over() && job.title.ends_with(&shown.session.service.game(shown.dir).map(|game| game.relative(&source.blend)).unwrap_or_default())));
-    let acting = jobs.iter().any(|job| !job.over() && eng_session::game::same(&job.project, shown.dir) && shown.project.actions.iter().any(|action| action.name == job.title));
+    let acting = jobs.iter().any(|job| !job.over() && fauri_session::game::same(&job.project, shown.dir) && shown.project.actions.iter().any(|action| action.name == job.title));
     let turning = |section: Section| match section {
         Section::Scenes => importing(Kind::Scene),
         Section::Prefabs => importing(Kind::Prefab),

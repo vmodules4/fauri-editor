@@ -1,13 +1,13 @@
 # The editor and the hub: a Cargo workspace of its own that depends on the engine (`../engine`)
-# and on nothing else of the repository; it knows no game (`tools/check-deps.ps1`, and each game's `eng check-names`). A game
-# depends on `eng-editor-api`, and its editor package on `eng-editor`.
+# and on nothing else of the repository; it knows no game (`tools/check-deps.ps1`, and each game's `fauri check-names`). A game
+# depends on `fauri-editor-api`, and its editor package on `fauri-editor`.
 [workspace]
 resolver = "2"
 members = [
-    "crates/eng-editor-api",
-    "crates/eng-editor",
-    "crates/eng-session",
-    "crates/eng-android",
+    "crates/fauri-editor-api",
+    "crates/fauri-editor",
+    "crates/fauri-session",
+    "crates/fauri-android",
     "cli",
     "app",
     "hub",
@@ -19,19 +19,19 @@ version = "0.1.0"
 edition = "2024"
 
 [workspace.dependencies]
-eng-editor-api = { path = "crates/eng-editor-api" }
-eng-editor = { path = "crates/eng-editor" }
-eng-session = { path = "crates/eng-session" }
-eng-android = { path = "crates/eng-android" }
-eng-scene = { path = "../engine/crates/eng-scene" }
-eng-input-core = { path = "../engine/crates/eng-input-core" }
-eng-input-desktop = { path = "../engine/crates/eng-input-desktop" }
-eng-shell-desktop = { path = "../engine/crates/eng-shell-desktop" }
-eng-graphics-core = { path = "../engine/crates/eng-graphics-core" }
-eng-graphics-edges = { path = "../engine/crates/eng-graphics-edges" }
-eng-material = { path = "../engine/crates/eng-material" }
-eng-graphics-native = { path = "../engine/crates/eng-graphics-native" }
-eng-contract = { path = "../engine/crates/eng-contract" }
+fauri-editor-api = { path = "crates/fauri-editor-api" }
+fauri-editor = { path = "crates/fauri-editor" }
+fauri-session = { path = "crates/fauri-session" }
+fauri-android = { path = "crates/fauri-android" }
+fauri-scene = { path = "../engine/crates/fauri-scene" }
+fauri-input-core = { path = "../engine/crates/fauri-input-core" }
+fauri-input-desktop = { path = "../engine/crates/fauri-input-desktop" }
+fauri-shell-desktop = { path = "../engine/crates/fauri-shell-desktop" }
+fauri-graphics-core = { path = "../engine/crates/fauri-graphics-core" }
+fauri-graphics-edges = { path = "../engine/crates/fauri-graphics-edges" }
+fauri-material = { path = "../engine/crates/fauri-material" }
+fauri-graphics-native = { path = "../engine/crates/fauri-graphics-native" }
+fauri-contract = { path = "../engine/crates/fauri-contract" }
 
 # The converter's scenes, written the way the Jackdaw editor saves them: the engine's parser's version.
 jackdaw_bsn = "=0.19.0-rc.10"

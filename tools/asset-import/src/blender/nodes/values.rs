@@ -2,7 +2,7 @@
 //! expression its output is. See `emit` for how values are written and `ops` for the
 //! operations of Math, Vector Math and Mix.
 
-use eng_contract::{BLOCK_BILLBOARD, BLOCK_SCENE_HEIGHT, BLOCK_TIME};
+use fauri_contract::{BLOCK_BILLBOARD, BLOCK_SCENE_HEIGHT, BLOCK_TIME};
 
 use super::emit::{Gen, Res, Stage, Ty, Val};
 use super::graph::{Node, number, numbers, vector};
@@ -38,7 +38,7 @@ impl<'a> Gen<'a> {
             ("CAMERA", "View Z Depth") => {
                 self.here(name, "the depth of the surface")?;
                 self.needs.view = true;
-                number("eng::view_depth(in.world, in.view)".to_owned())
+                number("fauri::view_depth(in.world, in.view)".to_owned())
             }
             ("MAPPING", _) => vector(self.mapping(name, node)?),
             ("MATH", _) => {
@@ -190,7 +190,7 @@ impl<'a> Gen<'a> {
         } else {
             "in.uv".to_owned()
         };
-        let read = self.bind(format!("textureSample(eng::texture{slot}, eng::sampler{slot}, {at})"));
+        let read = self.bind(format!("textureSample(fauri::texture{slot}, fauri::sampler{slot}, {at})"));
         self.note(name, "#read", read.clone());
         Ok(read)
     }
@@ -198,7 +198,7 @@ impl<'a> Gen<'a> {
     /// One of the engine's blocks: a node group of a known name.
     fn block(&mut self, name: &str, node: &Node) -> Res<Val> {
         Ok(match node.text("group") {
-            BLOCK_TIME => Val { code: "eng::time()".to_owned(), ty: Ty::F, color: false },
+            BLOCK_TIME => Val { code: "fauri::time()".to_owned(), ty: Ty::F, color: false },
             BLOCK_SCENE_HEIGHT => {
                 self.here(name, "the scene behind the surface")?;
                 let floor = self.want(name, "Floor", Ty::F)?;
@@ -207,8 +207,8 @@ impl<'a> Gen<'a> {
                 // With the scene's depth: the height of what lies behind the surface. Without
                 // it (no depth pass): the floor the node is given.
                 for line in [
-                    "#ifdef ENG_SCENE_DEPTH".to_owned(),
-                    format!("    let {height} = in.camera_y + (in.world.y - in.camera_y) * eng::scene_depth(in.clip, in.view) / max(0.0001, eng::view_depth(in.world, in.view));"),
+                    "#ifdef FAURI_SCENE_DEPTH".to_owned(),
+                    format!("    let {height} = in.camera_y + (in.world.y - in.camera_y) * fauri::scene_depth(in.clip, in.view) / max(0.0001, fauri::view_depth(in.world, in.view));"),
                     "#else".to_owned(),
                     format!("    let {height} = {floor};"),
                     "#endif".to_owned(),

@@ -27,6 +27,10 @@ def sync(game):
         block.write(json.dumps(types, indent=1))
     if parsed(bpy.context.window_manager.skein.registry) != types:
         bpy.ops.wm.reload_skein_registry()
+    from . import renamed
+    moved = renamed.apply()
+    if moved:
+        print(f"Engine: {moved} component(s) moved to the engine's crate names of now")
     return None
 
 

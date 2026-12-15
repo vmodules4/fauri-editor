@@ -1,4 +1,4 @@
-//! The Android devices connected (`eng_session::devices`), asked for every few seconds on a
+//! The Android devices connected (`fauri_session::devices`), asked for every few seconds on a
 //! thread of its own once a page that shows them is open, so the page says whether the headset
 //! is there before a button that needs it is pressed.
 
@@ -7,7 +7,7 @@ use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use bevy::prelude::*;
-use eng_session::devices;
+use fauri_session::devices;
 
 use crate::{Hub, Page};
 

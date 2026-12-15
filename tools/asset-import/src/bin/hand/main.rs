@@ -2,10 +2,10 @@
 //! the meshes `HandVisual` uses with the OpenXR hand skeleton) into a small skinned-mesh file
 //! the XR shell builds a Bevy `SkinnedMesh` from.
 //!
-//! usage: `cargo run --manifest-path editor/Cargo.toml -p eng-asset-import --release --bin hand -- <unity project> [output dir] [--dump]`
+//! usage: `cargo run --manifest-path editor/Cargo.toml -p fauri-asset-import --release --bin hand -- <unity project> [output dir] [--dump]`
 //!
 //! The output dir defaults to the hand visuals crate, which embeds the files
-//! (`engine/xr/eng-graphics-xr-hands/src/assets`).
+//! (`engine/xr/fauri-graphics-xr-hands/src/assets`).
 //!
 //! Everything is written in OpenXR space (right-handed, Y up, metres) - the space the runtime
 //! reports joint poses in - so a joint's world matrix from OpenXR times its inverse bind matrix
@@ -51,7 +51,7 @@ fn main() {
         eprintln!("usage: hand <unity project> [output dir] [--dump]");
         std::process::exit(2);
     };
-    let assets = args.next().unwrap_or_else(|| "engine/xr/eng-graphics-xr-hands/src/assets".into());
+    let assets = args.next().unwrap_or_else(|| "engine/xr/fauri-graphics-xr-hands/src/assets".into());
     let dump = args.any(|arg| arg == "--dump");
 
     for (source, target) in SOURCES {

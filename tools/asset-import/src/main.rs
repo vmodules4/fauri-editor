@@ -9,7 +9,7 @@
 //!   textures, lights, colliders and the game's components; `.anim` clips -> glTF animations;
 //!   a gradient skybox -> a cube map (`unity/`, list section `unity`).
 //!
-//! Usage: `cargo run --manifest-path editor/Cargo.toml -p eng-asset-import --release -- <import.ron> <unity project root> <assets dir>`
+//! Usage: `cargo run --manifest-path editor/Cargo.toml -p fauri-asset-import --release -- <import.ron> <unity project root> <assets dir>`
 //!
 //! `asset-import --blender <import.ron> <assets dir>` runs only the list's `blender` section:
 //! `.glb` files exported from Blender (`blender/`, sources relative to the list's folder) ->

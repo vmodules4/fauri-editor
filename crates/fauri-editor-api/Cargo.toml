@@ -1,0 +1,10 @@
+[package]
+name = "fauri-editor-api"
+description = "What a game sees of the editor: its project file (project.ron), the viewpoints a scene carries, the toolbar's switches and the selection. No panels, no window: a game's crates can depend on it without linking the editor."
+version.workspace = true
+edition.workspace = true
+
+[dependencies]
+bevy = { workspace = true }
+serde = { workspace = true }
+ron = { workspace = true }

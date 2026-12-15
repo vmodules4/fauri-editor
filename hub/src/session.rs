@@ -1,4 +1,4 @@
-//! The hub's session (`eng_session`): started with the hub and served on the bus; a project is
+//! The hub's session (`fauri_session`): started with the hub and served on the bus; a project is
 //! taken in when it is opened. The running job shows in the status line, the problems in the
 //! project's Problems section: what failed, for which file, and what the tool said.
 
@@ -6,14 +6,14 @@ use std::sync::Mutex;
 use std::sync::mpsc::Receiver;
 
 use bevy::prelude::*;
-use eng_session::proto::Envelope;
-use eng_session::{JobState, Service, bus};
+use fauri_session::proto::Envelope;
+use fauri_session::{JobState, Service, bus};
 
 use crate::Hub;
 use crate::page::Shown;
 use crate::ui::{BAD, CARD, DIM, GOOD, TEXT, label, note};
 
-/// A problem's text is cut to this many lines; the whole is in `eng status`.
+/// A problem's text is cut to this many lines; the whole is in `fauri status`.
 const LINES: usize = 14;
 
 #[derive(Resource)]
@@ -24,8 +24,8 @@ pub struct Session {
 
 impl Session {
     /// The problems of the project in `dir`.
-    pub fn problems(&self, dir: &std::path::Path) -> Vec<eng_session::Problem> {
-        self.service.view().problems.into_iter().filter(|(project, _)| eng_session::game::same(project, dir)).map(|(_, problem)| problem).collect()
+    pub fn problems(&self, dir: &std::path::Path) -> Vec<fauri_session::Problem> {
+        self.service.view().problems.into_iter().filter(|(project, _)| fauri_session::game::same(project, dir)).map(|(_, problem)| problem).collect()
     }
 
     /// What the session said since the last call.
@@ -37,7 +37,7 @@ impl Session {
 pub fn plugin(app: &mut App) {
     let service = Service::start();
     if let Err(error) = bus::serve(&service) {
-        warn!("{error}: the editor, Blender and `eng` talk to that one");
+        warn!("{error}: the editor, Blender and `fauri` talk to that one");
     }
     let heard = Mutex::new(service.subscribe());
     app.insert_resource(Session { service, heard }).add_systems(Update, show);
@@ -52,7 +52,7 @@ fn show(session: Res<Session>, mut hub: ResMut<Hub>, mut seen: Local<Option<u64>
     // The page shows the sources' states and the problems.
     hub.dirty = true;
     let view = session.service.view();
-    let name = |dir: &std::path::Path| hub.entries.iter().find(|entry| eng_session::game::same(&entry.dir, dir)).and_then(|entry| entry.project.as_ref().ok()).map_or_else(|| dir.display().to_string(), |project| project.name.clone());
+    let name = |dir: &std::path::Path| hub.entries.iter().find(|entry| fauri_session::game::same(&entry.dir, dir)).and_then(|entry| entry.project.as_ref().ok()).map_or_else(|| dir.display().to_string(), |project| project.name.clone());
     let running = view.jobs.iter().find(|job| job.state == JobState::Running);
     let waiting = view.jobs.iter().filter(|job| job.state == JobState::Queued).count();
     let status = match (running, view.jobs.iter().rev().find(|job| job.over())) {
@@ -80,11 +80,11 @@ pub fn problems(list: &mut ChildSpawnerCommands, shown: &Shown) {
             card.spawn(label(cut(&problem.text), 12.0, DIM));
         });
     }
-    note(list, "The whole text of each: `eng status` in the project folder.");
+    note(list, "The whole text of each: `fauri status` in the project folder.");
 }
 
 fn cut(text: &str) -> String {
     let lines: Vec<&str> = text.lines().collect();
-    let more = if lines.len() > LINES { format!("\n... {} more lines (eng status)", lines.len() - LINES) } else { String::new() };
+    let more = if lines.len() > LINES { format!("\n... {} more lines (fauri status)", lines.len() - LINES) } else { String::new() };
     format!("{}{more}", lines.iter().take(LINES).copied().collect::<Vec<_>>().join("\n"))
 }

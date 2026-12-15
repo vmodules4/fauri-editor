@@ -1,5 +1,5 @@
 //! What this machine has for the hub to work with: the Blender in use and whether its add-ons
-//! are this hub's, every other Blender found (`eng_session::blenders`), and the engine's own
+//! are this hub's, every other Blender found (`fauri_session::blenders`), and the engine's own
 //! programs. Looked at on a thread of its own (a Blender may have to be asked for its
 //! version): when a project's page opens, when a job of the session ends, and when asked.
 //! The first look ever also searches the disks for Blenders unpacked by hand
@@ -11,8 +11,8 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 
 use bevy::prelude::*;
-use eng_session::blenders::{self, Found};
-use eng_session::{Game, toolchain, tools};
+use fauri_session::blenders::{self, Found};
+use fauri_session::{Game, toolchain, tools};
 
 use crate::session::Session;
 use crate::{Hub, Page};
@@ -75,7 +75,7 @@ fn scan(game: Option<Game>) -> Scan {
         own: toolchain::managed().is_ok_and(|exe| exe.is_file()),
         why: used.as_ref().err().cloned().unwrap_or_default(),
         used: used.ok(),
-        programs: vec![("Editor", editor), ("Converter", converter), ("Command (eng)", place(tools::eng())), ("Blender scripts", place(tools::scripts()))],
+        programs: vec![("Editor", editor), ("Converter", converter), ("Command (fauri)", place(tools::fauri())), ("Blender scripts", place(tools::scripts()))],
         searching: false,
     }
 }

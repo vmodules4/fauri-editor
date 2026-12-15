@@ -1,4 +1,4 @@
-# A new scene or prefab to start from, without Blender's window (the hub runs it: eng-session,
+# A new scene or prefab to start from, without Blender's window (the hub runs it: fauri-session,
 # create.rs):
 #
 #   blender --background --python editor/blender/new_blend.py -- <out.blend> scene|prefab <target .bsn>
@@ -69,7 +69,7 @@ else:
     holder.location = (2.0, -2.0, 3.0)
     scene.collection.objects.link(holder)
 
-LIGHTING = "eng_scene::data::SceneLighting"
+LIGHTING = "fauri_scene::data::SceneLighting"
 game = project.game_of(out)
 if game and hasattr(bpy.context.window_manager, "skein") and registry.sync(game) is None and kind != "prefab":
     # The scene's own light that is no lamp (ambient, sky): the engine lights a scene that

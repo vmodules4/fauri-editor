@@ -41,7 +41,7 @@ impl Writer {
             .register_type::<DirectionalLight>()
             .register_type::<bevy::light::NotShadowCaster>()
             .register_type::<bevy::light::NotShadowReceiver>();
-        eng_scene::data::register(&mut app);
+        fauri_scene::data::register(&mut app);
         Self { app, material_files: HashMap::new(), extra: HashMap::new(), outputs: Outputs::new(assets) }
     }
 

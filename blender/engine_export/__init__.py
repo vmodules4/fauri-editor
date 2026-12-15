@@ -21,9 +21,9 @@ class EnginePreferences(bpy.types.AddonPreferences):
     bl_idname = __package__
 
     on_save: bpy.props.BoolProperty(name="Export on save", default=True)  # type: ignore
-    eng: bpy.props.StringProperty(  # type: ignore
+    fauri: bpy.props.StringProperty(  # type: ignore
         name="Engine command",
-        description="The eng executable; empty: ENG_CLI, else the newest of the hub's folder and the builds above the game",
+        description="The fauri executable; empty: FAURI_CLI, else the newest of the hub's folder and the builds above the game",
         subtype="FILE_PATH",
     )
     link: bpy.props.BoolProperty(  # type: ignore
@@ -46,7 +46,7 @@ class EnginePreferences(bpy.types.AddonPreferences):
 
     def draw(self, context):
         self.layout.prop(self, "on_save")
-        self.layout.prop(self, "eng")
+        self.layout.prop(self, "fauri")
         self.layout.prop(self, "link")
         self.layout.prop(self, "dock")
         self.layout.prop(self, "start")
@@ -63,8 +63,8 @@ def docking(on):
 def on_save(_filepath):
     # The fog's stand-ins for linked materials, back in Blender's view (before_save took them).
     overrides.restore()
-    # A Blender the session itself runs (ENG_SESSION_JOB) is one of its jobs: it asks for nothing.
-    if not save.prefs().on_save or state["busy"] or os.environ.get("ENG_SESSION_JOB"):
+    # A Blender the session itself runs (FAURI_SESSION_JOB) is one of its jobs: it asks for nothing.
+    if not save.prefs().on_save or state["busy"] or os.environ.get("FAURI_SESSION_JOB"):
         return
     here = save.place()
     if here is not None and not isinstance(here, str) and shared.is_library(here.game):

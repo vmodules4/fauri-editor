@@ -7,8 +7,8 @@ use bevy::input::ButtonState;
 use bevy::input::keyboard::{Key, KeyboardInput};
 use bevy::prelude::*;
 use bevy::window::{Monitor, PrimaryMonitor};
-use eng_session::create::Kind;
-use eng_session::launch;
+use fauri_session::create::Kind;
+use fauri_session::launch;
 
 use crate::machine::Machine;
 use crate::session::Session;

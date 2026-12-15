@@ -9,8 +9,8 @@ use std::sync::Mutex;
 
 use bevy::prelude::*;
 use bevy::window::{Monitor, PrimaryMonitor};
-use eng_session::Topic;
-use eng_session::launch::{self, Rect};
+use fauri_session::Topic;
+use fauri_session::launch::{self, Rect};
 
 use crate::projects;
 use crate::session::Session;

@@ -1,10 +1,10 @@
-//! `eng android`: the project's Android builds (`project.ron`, `android`).
+//! `fauri android`: the project's Android builds (`project.ron`, `android`).
 //!
 //! ```text
-//! eng android build [<name>] [--fast | --debug] [--install] [--abi arm64-v8a|x86_64]
-//! eng android push [<name>] [--all] [--since <git ref>] [--device <serial or ip:port>] [--restart] [--clear]
-//! eng android bench [<name>] [--flags <flags>] [--seconds <n>] [--device <...>]
-//! eng android list
+//! fauri android build [<name>] [--fast | --debug] [--install] [--abi arm64-v8a|x86_64]
+//! fauri android push [<name>] [--all] [--since <git ref>] [--device <serial or ip:port>] [--restart] [--clear]
+//! fauri android bench [<name>] [--flags <flags>] [--seconds <n>] [--device <...>]
+//! fauri android list
 //! ```
 //!
 //! `<name>`: one of the project's builds, the first when none is given. `--game <folder>` as
@@ -12,15 +12,15 @@
 
 use std::path::Path;
 
-use eng_android::apk::{Options, Profile};
-use eng_android::bench::Bench;
-use eng_android::push::Push;
-use eng_editor_api::android::AndroidBuild;
-use eng_session::Game;
+use fauri_android::apk::{Options, Profile};
+use fauri_android::bench::Bench;
+use fauri_android::push::Push;
+use fauri_editor_api::android::AndroidBuild;
+use fauri_session::Game;
 
 use crate::Args;
 
-const USAGE: &str = "eng android build | push | bench | list [<build>] (see editor/README.md)";
+const USAGE: &str = "fauri android build | push | bench | list [<build>] (see editor/README.md)";
 
 fn chosen<'a>(game: &'a Game, name: Option<&String>) -> Result<&'a AndroidBuild, String> {
     let builds = &game.project.android;
@@ -50,19 +50,19 @@ pub fn android(args: &Args) -> Result<bool, String> {
         Some("build") => {
             let profile = if args.flag("--debug") { Profile::Debug } else if args.flag("--fast") { Profile::Fast } else { Profile::Release };
             let options = Options { profile, abi: args.value("--abi").map(str::to_owned), install: args.flag("--install") };
-            eng_android::apk::build(&game.dir, &game.assets, build, &options)?;
+            fauri_android::apk::build(&game.dir, &game.assets, build, &options)?;
         }
         Some("push") => {
             let since = args.value("--since").unwrap_or("HEAD").to_owned();
             let push = Push { app_id: build.app_id.clone(), flags_property: flags_property(build)?, assets: game.assets.clone(), since, all: args.flag("--all"), device, restart: args.flag("--restart"), clear: args.flag("--clear") };
-            eng_android::push::push(&push)?;
+            fauri_android::push::push(&push)?;
         }
         Some("bench") => {
             let flags = args.value("--flags").map(str::to_owned).unwrap_or_else(|| build.bench_flags.clone());
             let seconds = args.value("--seconds").map(|text| text.parse().map_err(|_| format!("--seconds {text}: not a number"))).transpose()?.unwrap_or(30);
             let bench = Bench { app_id: build.app_id.clone(), flags_property: flags_property(build)?, flags, seconds, device };
-            let log = eng_android::cargo::metadata(&game.dir.join(&build.workspace), &build.package)?.target_dir.join("android").join(format!("bench-{}.log", build.name));
-            eng_android::bench::bench(&bench, &log)?;
+            let log = fauri_android::cargo::metadata(&game.dir.join(&build.workspace), &build.package)?.target_dir.join("android").join(format!("bench-{}.log", build.name));
+            fauri_android::bench::bench(&bench, &log)?;
         }
         _ => return Err(USAGE.to_owned()),
     }

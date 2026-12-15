@@ -1,4 +1,4 @@
-//! Materials of custom shaders -> the engine's data material (`eng_material::ShaderMaterial`), as
+//! Materials of custom shaders -> the engine's data material (`fauri_material::ShaderMaterial`), as
 //! a Jackdaw asset file: the shader file, the pipeline state, and the import list's
 //! [`ShaderMap`] fields - texture slots (`texture0`..`texture3`) and parameters by the names of
 //! the shader's parameter struct (`params: map[("name", [values])]`). No game type: the shader
@@ -11,7 +11,7 @@ use super::textures::Textures;
 use crate::config_unity::{Property, ShaderMap};
 
 /// The material type every such file holds.
-pub const MATERIAL: &str = "eng_material::ShaderMaterial";
+pub const MATERIAL: &str = "fauri_material::ShaderMaterial";
 
 /// The file's text.
 pub fn write(unity: &UnityMaterial, map: &ShaderMap, textures: &mut Textures) -> Result<String, String> {
@@ -92,7 +92,7 @@ mod tests {
             colors: HashMap::from([("_Up".to_owned(), [0.0, 1.0, 0.5, 0.0])]),
         };
         let text = write_with(&unity, &map, |_| unreachable!("no textures")).expect("written");
-        assert!(text.starts_with("// jackdaw asset eng_material::ShaderMaterial"), "{text}");
+        assert!(text.starts_with("// jackdaw asset fauri_material::ShaderMaterial"), "{text}");
         // The emitter lays lists out a value a line: compare without white space.
         let compact: String = text.split_whitespace().collect();
         for part in ["shader:\"shaders/glow.wgsl\"", "blend:Add", "cull:None", "depth_write:false", "(\"strength\",[2.5,])", "(\"up\",[0.0,1.0,-0.5,])"] {

@@ -1,5 +1,5 @@
 # What a save does: the open .blend is exported here, in this Blender (it has the file open,
-# no second Blender starts), and the engine's command is asked to import it (`eng import
+# no second Blender starts), and the engine's command is asked to import it (`fauri import
 # --exported`). With the hub open the command hands the job to the hub's session, which shows
 # it and its problems; without one it converts the file itself. What happens after the import
 # (the editor's reload, the push to a headset) is the session's business, not this add-on's.
@@ -24,7 +24,7 @@ def prefs():
 
 
 def place(fresh=False):
-    return project.find(bpy.data.filepath, bpy.path.abspath(prefs().eng), fresh)
+    return project.find(bpy.data.filepath, bpy.path.abspath(prefs().fauri), fresh)
 
 
 def start():
@@ -42,9 +42,9 @@ def start():
     error = export(here)
     if error:
         os.remove(here.claim)
-        subprocess.Popen([here.eng, "report", here.blend, error], creationflags=FLAGS)
+        subprocess.Popen([here.fauri, "report", here.blend, error], creationflags=FLAGS)
         return fail(error)
-    command = [here.eng, "import", here.blend, "--exported"]
+    command = [here.fauri, "import", here.blend, "--exported"]
     for link in instances.links():
         command += ["--link", os.path.abspath(link)]
     if bpy.app.background:

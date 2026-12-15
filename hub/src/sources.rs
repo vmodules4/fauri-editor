@@ -4,9 +4,9 @@
 //! and the editor side by side) and Editor (the editor alone, for a look).
 
 use bevy::prelude::*;
-use eng_session::JobState;
-use eng_session::create::{self, Kind};
-use eng_session::sources::Source;
+use fauri_session::JobState;
+use fauri_session::create::{self, Kind};
+use fauri_session::sources::Source;
 
 use crate::page::Shown;
 use crate::ui::{BAD, DIM, GOOD, WARN, busy_chip, button, card, chip, field, label, note, quiet};

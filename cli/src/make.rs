@@ -1,13 +1,13 @@
-//! `eng new`, `eng open` and `eng tools`: making a scene or prefab, opening a file in Blender,
+//! `fauri new`, `fauri open` and `fauri tools`: making a scene or prefab, opening a file in Blender,
 //! and the programs the session runs.
 
 use std::path::Path;
 
-use eng_session::bus::Client;
-use eng_session::create::Kind;
-use eng_session::game::{clean, same};
-use eng_session::import::{Failure, From};
-use eng_session::{Game, Request, Topic, create, import, launch, sources, toolchain, tools};
+use fauri_session::bus::Client;
+use fauri_session::create::Kind;
+use fauri_session::game::{clean, same};
+use fauri_session::import::{Failure, From};
+use fauri_session::{Game, Request, Topic, create, import, launch, sources, toolchain, tools};
 use serde_json::json;
 
 use crate::Args;
@@ -16,11 +16,11 @@ pub fn new(args: &Args) -> Result<bool, String> {
     let (kind, name) = match args.plain.as_slice() {
         [kind, name] if kind == "scene" => (Kind::Scene, name),
         [kind, name] if kind == "prefab" => (Kind::Prefab, name),
-        _ => return Err("eng new scene|prefab <name> [--game <folder>] [--open]".to_owned()),
+        _ => return Err("fauri new scene|prefab <name> [--game <folder>] [--open]".to_owned()),
     };
     let game = Game::above(Path::new(args.value("--game").unwrap_or(".")))?;
     let blend = create::place(&game, kind, name)?;
-    let ok = match Client::connect("eng", &game.dir) {
+    let ok = match Client::connect("fauri", &game.dir) {
         Some(mut client) => {
             client.send(&Request::New { kind, name: name.clone() }).map_err(|error| error.to_string())?;
             crate::commands::through(&mut client)?
@@ -44,15 +44,15 @@ pub fn new(args: &Args) -> Result<bool, String> {
 
 /// Opens a `.blend` in Blender and, when an editor is open on the project, its scene there.
 pub fn open(args: &Args) -> Result<bool, String> {
-    let blend = clean(Path::new(args.plain.first().ok_or("eng open <file.blend>")?));
+    let blend = clean(Path::new(args.plain.first().ok_or("fauri open <file.blend>")?));
     if !blend.is_file() {
         return Err(format!("no {}", blend.display()));
     }
     let game = Game::above(&blend)?;
-    if let (Some(mut client), Some(source)) = (Client::connect("eng", &game.dir), sources::list(&game)?.into_iter().find(|source| same(&source.blend, &blend))) {
+    if let (Some(mut client), Some(source)) = (Client::connect("fauri", &game.dir), sources::list(&game)?.into_iter().find(|source| same(&source.blend, &blend))) {
         client.send(&Request::Say(Topic::Open { file: source.target })).map_err(|error| error.to_string())?;
         client.send(&Request::Status).map_err(|error| error.to_string())?;
-        while !matches!(client.event(), Some(eng_session::Event::Status { .. }) | None) {}
+        while !matches!(client.event(), Some(fauri_session::Event::Status { .. }) | None) {}
     }
     launch::blender(&blend, None)?;
     Ok(true)
@@ -60,15 +60,15 @@ pub fn open(args: &Args) -> Result<bool, String> {
 
 /// Asks the session to show objects of an asset's source in Blender, as the editor's Enter does.
 pub fn edit(args: &Args) -> Result<bool, String> {
-    let [file, ids @ ..] = args.plain.as_slice() else { return Err("eng edit <asset path> [<object id>...] [--game <folder>]".to_owned()) };
+    let [file, ids @ ..] = args.plain.as_slice() else { return Err("fauri edit <asset path> [<object id>...] [--game <folder>]".to_owned()) };
     let game = Game::above(Path::new(args.value("--game").unwrap_or(".")))?;
-    let mut client = Client::connect("eng", &game.dir).ok_or("no session runs on this project (open it in the hub, or `eng serve`)")?;
+    let mut client = Client::connect("fauri", &game.dir).ok_or("no session runs on this project (open it in the hub, or `fauri serve`)")?;
     client.send(&Request::Edit { file: file.replace('\\', "/"), ids: ids.to_vec() }).map_err(|error| error.to_string())?;
     client.send(&Request::Status).map_err(|error| error.to_string())?;
     loop {
         match client.event() {
-            Some(eng_session::Event::Refused { why }) => return Err(why),
-            Some(eng_session::Event::Status { .. }) | None => return Ok(true),
+            Some(fauri_session::Event::Refused { why }) => return Err(why),
+            Some(fauri_session::Event::Status { .. }) | None => return Ok(true),
             _ => {}
         }
     }
@@ -76,15 +76,15 @@ pub fn edit(args: &Args) -> Result<bool, String> {
 
 /// Says something to the project's other clients, as they say it to each other.
 pub fn say(args: &Args) -> Result<bool, String> {
-    let [topic, data] = args.plain.as_slice() else { return Err("eng say <topic> <json> [--game <folder>]".to_owned()) };
+    let [topic, data] = args.plain.as_slice() else { return Err("fauri say <topic> <json> [--game <folder>]".to_owned()) };
     let data: serde_json::Value = serde_json::from_str(data).map_err(|error| format!("{data}: {error}"))?;
     // Read as the session reads it: a topic it does not know, or a field missing, stops here.
     let said: Topic = serde_json::from_value(json!({ "topic": topic, "data": data })).map_err(|error| format!("{topic} {data}: {error}"))?;
     let game = Game::above(Path::new(args.value("--game").unwrap_or(".")))?;
-    let mut client = Client::connect("eng", &game.dir).ok_or("no session runs on this project (open it in the hub, or `eng serve`)")?;
+    let mut client = Client::connect("fauri", &game.dir).ok_or("no session runs on this project (open it in the hub, or `fauri serve`)")?;
     client.send(&Request::Say(said)).map_err(|error| error.to_string())?;
     client.send(&Request::Status).map_err(|error| error.to_string())?;
-    while !matches!(client.event(), Some(eng_session::Event::Status { .. }) | None) {}
+    while !matches!(client.event(), Some(fauri_session::Event::Status { .. }) | None) {}
     Ok(true)
 }
 
@@ -97,7 +97,7 @@ pub fn tools(args: &Args) -> Result<bool, String> {
             println!("Blender is ready: {}", blender.display());
             Ok(true)
         }
-        Some(other) => Err(format!("eng tools [install]: not {other}")),
+        Some(other) => Err(format!("fauri tools [install]: not {other}")),
         None => {
             let game = Game::above(Path::new(args.value("--game").unwrap_or("."))).ok();
             let show = |name: &str, found: Result<std::path::PathBuf, String>| match found {
@@ -106,16 +106,16 @@ pub fn tools(args: &Args) -> Result<bool, String> {
             };
             show("blender", tools::blender());
             let used = tools::blender().ok();
-            for found in eng_session::blenders::find() {
+            for found in fauri_session::blenders::find() {
                 let note = match (used.as_ref().is_some_and(|used| same(used, &found.exe)), found.fits()) {
                     (true, _) if toolchain::prepared(&found.exe) => "in use, add-ons ready".to_owned(),
                     (true, _) => "in use, add-ons not set up yet".to_owned(),
-                    (false, true) => "fits: `eng set blender <file>` uses it".to_owned(),
-                    (false, false) => format!("too old or unknown: {} is needed", eng_session::blenders::wanted()),
+                    (false, true) => "fits: `fauri set blender <file>` uses it".to_owned(),
+                    (false, false) => format!("too old or unknown: {} is needed", fauri_session::blenders::wanted()),
                 };
                 println!("           {} ({}) {}  - {note}", found.name(), found.from, found.exe.display());
             }
-            show("eng", tools::eng());
+            show("fauri", tools::fauri());
             show("scripts", tools::scripts());
             match &game {
                 Some(game) => show("converter", tools::converter(game)),

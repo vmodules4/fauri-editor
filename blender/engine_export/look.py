@@ -22,7 +22,7 @@ from . import skein
 
 VERSION = 1
 MARK = "eng_look"
-LIGHTING = "eng_scene::data::SceneLighting"
+LIGHTING = "fauri_scene::data::SceneLighting"
 
 
 def ambient():

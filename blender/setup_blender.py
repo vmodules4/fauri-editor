@@ -1,10 +1,10 @@
-# Makes a Blender ready for the engine, without its window (the hub runs it: eng-session,
+# Makes a Blender ready for the engine, without its window (the hub runs it: fauri-session,
 # toolchain.rs):
 #
-#   blender --background --python editor/blender/setup_blender.py -- <engine_export folder> <eng executable> [<Skein zip>]
+#   blender --background --python editor/blender/setup_blender.py -- <engine_export folder> <fauri executable> [<Skein zip>]
 #
 # * Engine Export: this build's files copied into Blender's own extensions folder (so the
-#   add-on is never older than the hub) and turned on, with the `eng` it calls;
+#   add-on is never older than the hub) and turned on, with the `fauri` it calls;
 # * Skein: installed from the zip when Blender has none ("SKEIN MISSING" and exit code 3 when
 #   it has none and no zip is given), and turned on.
 #
@@ -18,7 +18,7 @@ import addon_utils
 import bpy
 
 args = sys.argv[sys.argv.index("--") + 1:]
-source, eng = args[0], args[1]
+source, fauri = args[0], args[1]
 skein_zip = args[2] if len(args) > 2 else ""
 
 repo = bpy.utils.user_resource("EXTENSIONS", path="user_default", create=True)
@@ -51,7 +51,7 @@ for module in ("bl_ext.user_default.bevy_skein", ENGINE):
     addon_utils.enable(module, default_set=True, persistent=True)
     if module not in bpy.context.preferences.addons:
         raise SystemExit(f"{module} did not turn on")
-if eng:
-    bpy.context.preferences.addons[ENGINE].preferences.eng = eng
+if fauri:
+    bpy.context.preferences.addons[ENGINE].preferences.fauri = fauri
 bpy.ops.wm.save_userpref()
 print("PREPARED")

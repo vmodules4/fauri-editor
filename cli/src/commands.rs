@@ -3,12 +3,12 @@
 
 use std::path::{Path, PathBuf};
 
-use eng_session::bus::Client;
-use eng_session::check::Types;
-use eng_session::game::{clean, same};
-use eng_session::import::{Failure, From};
-use eng_session::lock::Lock;
-use eng_session::{Event, Job, JobState, Request, sources, tools};
+use fauri_session::bus::Client;
+use fauri_session::check::Types;
+use fauri_session::game::{clean, same};
+use fauri_session::import::{Failure, From};
+use fauri_session::lock::Lock;
+use fauri_session::{Event, Job, JobState, Request, sources, tools};
 
 use crate::Args;
 
@@ -17,7 +17,7 @@ pub fn import(args: &Args) -> Result<bool, String> {
     let blend = args.plain.first().map(|file| clean(Path::new(file)));
     let (exported, force, push) = (args.flag("--exported"), args.flag("--force"), args.flag("--push"));
     let links = args.all("--link");
-    if let Some(mut client) = Client::connect("eng", &game.dir) {
+    if let Some(mut client) = Client::connect("fauri", &game.dir) {
         client.send(&Request::Import { blend, exported, links, force, push }).map_err(|error| error.to_string())?;
         return through(&mut client);
     }
@@ -30,7 +30,7 @@ pub fn import(args: &Args) -> Result<bool, String> {
     let from = if exported { From::Exported { links: links.iter().map(|link| clean(link)).collect() } } else { From::Blend };
     let mut ok = true;
     for source in &chosen {
-        match eng_session::import::import(&game, source, &from) {
+        match fauri_session::import::import(&game, source, &from) {
             Ok(text) => println!("{text}"),
             Err(Failure::Tool(_, text) | Failure::Source(text)) => {
                 eprintln!("{}: {text}", game.relative(&source.blend));
@@ -43,7 +43,7 @@ pub fn import(args: &Args) -> Result<bool, String> {
     }
     let after = game.project.after_import.as_ref().and_then(|name| game.project.actions.iter().find(|action| &action.name == name));
     if let (true, true, Some(action)) = (ok, push, after) {
-        let done = eng_session::run::run(&mut eng_session::tools::action(&action.program, &action.args, &game.dir))?;
+        let done = fauri_session::run::run(&mut fauri_session::tools::action(&action.program, &action.args, &game.dir))?;
         println!("{}", done.tail(if done.ok { 1 } else { 10 }));
         ok = done.ok;
     }
@@ -83,7 +83,7 @@ pub fn through(client: &mut Client) -> Result<bool, String> {
 pub fn check(args: &Args) -> Result<bool, String> {
     let game = args.game()?;
     let types = if args.flag("--no-types") { Types::Skip } else { Types::Editor(args.value("--editor").map(PathBuf::from)) };
-    let (imported, problems) = eng_session::check::check(&game, &types, &mut |line| println!("{line}"));
+    let (imported, problems) = fauri_session::check::check(&game, &types, &mut |line| println!("{line}"));
     if problems.is_empty() {
         println!("check OK: {imported} sources give the assets in git");
         return Ok(true);
@@ -100,7 +100,7 @@ pub fn status(args: &Args) -> Result<bool, String> {
     if let Some(problem) = game.engine_problem() {
         println!("problem [engine] {problem}");
     }
-    if let Some(mut client) = Client::connect("eng", &game.dir) {
+    if let Some(mut client) = Client::connect("fauri", &game.dir) {
         client.send(&Request::Status).map_err(|error| error.to_string())?;
         loop {
             let Event::Status { jobs, problems, clients } = client.event().ok_or("the session went away")? else { continue };
@@ -140,10 +140,10 @@ pub fn sources(args: &Args) -> Result<bool, String> {
 }
 
 pub fn report(args: &Args) -> Result<bool, String> {
-    let blend = clean(Path::new(args.plain.first().ok_or("eng report <file.blend> [<problem>]")?));
-    let game = eng_session::Game::above(&blend)?;
+    let blend = clean(Path::new(args.plain.first().ok_or("fauri report <file.blend> [<problem>]")?));
+    let game = fauri_session::Game::above(&blend)?;
     let problem = args.plain.get(1).cloned().unwrap_or_default();
-    if let Some(mut client) = Client::connect("eng", &game.dir) {
+    if let Some(mut client) = Client::connect("fauri", &game.dir) {
         client.send(&Request::Report { blend, problem }).map_err(|error| error.to_string())?;
         // Answered, so the line is through before this ends.
         client.send(&Request::Status).map_err(|error| error.to_string())?;
@@ -153,9 +153,9 @@ pub fn report(args: &Args) -> Result<bool, String> {
 }
 
 pub fn set(args: &Args) -> Result<bool, String> {
-    let [what, file] = args.plain.as_slice() else { return Err("eng set blender <blender executable> | auto\neng set after-import on | off [--game <folder>]".to_owned()) };
+    let [what, file] = args.plain.as_slice() else { return Err("fauri set blender <blender executable> | auto\nfauri set after-import on | off [--game <folder>]".to_owned()) };
     if what == "after-import" {
-        let game = eng_session::Game::above(Path::new(args.value("--game").unwrap_or(".")))?;
+        let game = fauri_session::Game::above(Path::new(args.value("--game").unwrap_or(".")))?;
         let mut settings = tools::Settings::load();
         settings.after_import.retain(|project| !same(project, &game.dir));
         if file == "on" {
@@ -170,7 +170,7 @@ pub fn set(args: &Args) -> Result<bool, String> {
         return Ok(true);
     }
     if what != "blender" {
-        return Err(format!("eng set: {what} is not a setting (blender, after-import)"));
+        return Err(format!("fauri set: {what} is not a setting (blender, after-import)"));
     }
     if file == "auto" {
         let mut settings = tools::Settings::load();
@@ -181,7 +181,7 @@ pub fn set(args: &Args) -> Result<bool, String> {
     }
     // A Blender already on the machine: it must be new enough, and gets the add-ons only.
     let file = clean(Path::new(file));
-    eng_session::toolchain::choose(&file, &mut |line| println!("{line}"))?;
+    fauri_session::toolchain::choose(&file, &mut |line| println!("{line}"))?;
     println!("Blender: {}", file.display());
     Ok(true)
 }

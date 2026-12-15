@@ -15,7 +15,7 @@ use crate::common::MaterialRef;
 use crate::writer::parse_component;
 
 const VISIBILITY: &str = "bevy_camera::visibility::Visibility";
-const SOURCE_ID: &str = "eng_scene::data::SourceId";
+const SOURCE_ID: &str = "fauri_scene::data::SourceId";
 
 pub fn spawn(job: &mut Job, node: gltf::Node, parent: Option<Entity>) -> Result<Entity, String> {
     let extras = extras(&node);
@@ -69,7 +69,7 @@ pub fn spawn(job: &mut Job, node: gltf::Node, parent: Option<Entity>) -> Result<
         job.writer.add_patch(entity, parse_component(&text).map_err(|error| format!("{name:?}: {error}"))?);
     }
     if node.camera().is_some() {
-        job.report.notes.push(format!("{name:?}: glTF camera left out (put eng_scene's SceneCamera on it in Skein)"));
+        job.report.notes.push(format!("{name:?}: glTF camera left out (put fauri_scene's SceneCamera on it in Skein)"));
     }
     // An instance's children are the expanded copy of its prefab.
     for child in node.children().filter(|_| prefab.is_none()) {

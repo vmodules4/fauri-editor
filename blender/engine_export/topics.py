@@ -1,6 +1,6 @@
 # What Blender says to the project's other windows, spelled as the session reads it (the
-# engine's `eng_session::topic::Topic`; a misspelt field is refused there). Each topic is made
-# here and nowhere else; `editor/crates/eng-session/tests/topics.json` holds one of each, and
+# engine's `fauri_session::topic::Topic`; a misspelt field is refused there). Each topic is made
+# here and nowhere else; `editor/crates/fauri-session/tests/topics.json` holds one of each, and
 # tests/test_topics.py checks these make exactly that. No `bpy`: plain values in, plain out.
 
 from . import contract

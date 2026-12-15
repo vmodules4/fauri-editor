@@ -1,15 +1,15 @@
 # Blender's add-on linked with a project's session, end to end, without a window: a project
-# made in a temporary folder (one scene, the default cube), imported by `eng`, served by
-# `eng serve`, and the add-on in a Blender without a window connecting to it - it must be taken
+# made in a temporary folder (one scene, the default cube), imported by `fauri`, served by
+# `fauri serve`, and the add-on in a Blender without a window connecting to it - it must be taken
 # (its version of the session), say what it has open, its camera and its selection, as the
-# session reads them (topics.py, eng_session::topic).
+# session reads them (topics.py, fauri_session::topic).
 #
-#   set BLENDER=D:/Tools/eng-hub/blender-5.2.5-windows-x64/blender.exe
+#   set BLENDER=D:/Tools/fauri-hub/blender-5.2.5-windows-x64/blender.exe
 #   python editor/blender/tests/test_link.py
 #
 # BLENDER must name the Blender to test with: the test prepares it (puts this add-on in), so it
-# is never a Blender somebody works in. `eng` and the converter are the repository's debug
-# builds unless ENG_CLI / ENG_ASSET_IMPORT name others. Nothing outside the temporary folder is
+# is never a Blender somebody works in. `fauri` and the converter are the repository's debug
+# builds unless FAURI_CLI / FAURI_ASSET_IMPORT name others. Nothing outside the temporary folder is
 # written but that Blender's add-ons.
 
 import json
@@ -81,9 +81,9 @@ def main():
     if not blender or not os.path.isfile(blender):
         print("set BLENDER to a Blender to test with (it gets this add-on)")
         return 2
-    eng = os.environ.get("ENG_CLI") or os.path.join(REPO, "target", "debug", "eng" + EXE)
-    converter = os.environ.get("ENG_ASSET_IMPORT") or os.path.join(REPO, "target", "debug", "asset-import" + EXE)
-    root = tempfile.mkdtemp(prefix="eng-link-test-")
+    fauri = os.environ.get("FAURI_CLI") or os.path.join(REPO, "target", "debug", "fauri" + EXE)
+    converter = os.environ.get("FAURI_ASSET_IMPORT") or os.path.join(REPO, "target", "debug", "asset-import" + EXE)
+    root = tempfile.mkdtemp(prefix="fauri-link-test-")
     project = os.path.join(root, "game")
     os.makedirs(os.path.join(project, "art", "scenes"))
     with open(os.path.join(project, "project.ron"), "w") as file:
@@ -95,13 +95,13 @@ def main():
     blend = os.path.join(project, "art", "scenes", "probe.blend")
     port = free_port()
     # Its own settings (no chosen Blender of anybody's), its own port, no window on the screen.
-    env = dict(os.environ, LOCALAPPDATA=os.path.join(root, "local"), ENG_SESSION_PORT=str(port), ENG_UNATTENDED="1", ENG_CLI=eng, ENG_ASSET_IMPORT=converter)
+    env = dict(os.environ, LOCALAPPDATA=os.path.join(root, "local"), FAURI_SESSION_PORT=str(port), FAURI_UNATTENDED="1", FAURI_CLI=fauri, FAURI_ASSET_IMPORT=converter)
     failed, serve = [], None
     try:
         subprocess.run([blender, "--background", "--factory-startup", "--python-expr", f"import bpy; bpy.ops.wm.save_as_mainfile(filepath={blend!r})"], env=env, check=True, capture_output=True)
-        done = subprocess.run([eng, "import", blend, "--game", project], env=env, capture_output=True, text=True)
+        done = subprocess.run([fauri, "import", blend, "--game", project], env=env, capture_output=True, text=True)
         print("import:", (done.stdout + done.stderr).strip().splitlines()[-1:] or "-")
-        serve = subprocess.Popen([eng, "serve", project], env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        serve = subprocess.Popen([fauri, "serve", project], env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         heard, ready = [], threading.Event()
         threading.Thread(target=listen, args=(port, project, heard, ready), daemon=True).start()
         if not ready.wait(30):

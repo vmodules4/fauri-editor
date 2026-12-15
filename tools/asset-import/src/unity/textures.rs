@@ -3,7 +3,7 @@
 //! never above the import list's cap (Lanczos-3), with a Bevy `.meta` beside each that carries
 //! Unity's import settings: sRGB or linear data, wrap mode, point / bilinear filter. A texture
 //! Unity mip-maps gets linear mip filtering and 8x anisotropy (the original's quality level
-//! forces anisotropic filtering on); the runtime builds its mip chain (`eng-graphics-core`).
+//! forces anisotropic filtering on); the runtime builds its mip chain (`fauri-graphics-core`).
 
 use std::collections::HashMap;
 use std::fs;

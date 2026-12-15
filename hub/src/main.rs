@@ -8,9 +8,9 @@
 //! add-ons go into it) or downloaded by the hub; and the problems. The window is laid out in
 //! `frame`, its pieces look as `ui` makes them; the buttons act in `act`, which starts programs
 //! through `start` and hears of them in `news`. The session is served to the editor, Blender
-//! and the `eng` command (`eng_session::bus`).
+//! and the `fauri` command (`fauri_session::bus`).
 //!
-//!   cargo run --manifest-path editor/Cargo.toml -p eng-hub [-- --root <folder to look for projects in>]
+//!   cargo run --manifest-path editor/Cargo.toml -p fauri-hub [-- --root <folder to look for projects in>]
 //!
 //! `--session <project folder>` opens that project's page at once (repeatable: the others are
 //! only taken into the session), `--section scenes|prefabs|run|setup|problems` at that
@@ -40,7 +40,7 @@ use std::sync::Mutex;
 use std::sync::mpsc::Receiver;
 
 use bevy::prelude::*;
-use eng_session::create::Kind;
+use fauri_session::create::Kind;
 use projects::{Entry, News};
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -135,7 +135,7 @@ fn main() -> AppExit {
             _ => eprintln!("unknown argument {arg}"),
         }
     }
-    let root = root.map(|root| eng_session::game::clean(&root));
+    let root = root.map(|root| fauri_session::game::clean(&root));
     let added = projects::added();
     let entries = projects::all(root.as_deref(), &added);
     let status = projects::count(&entries, root.as_deref());
@@ -161,7 +161,7 @@ fn main() -> AppExit {
             for (index, dir) in watched.iter().enumerate() {
                 match session.service.open(dir) {
                     Ok(()) if index == 0 => {
-                        hub.page = hub.entries.iter().position(|entry| eng_session::game::same(&entry.dir, dir)).map_or(Page::Projects, Page::Project);
+                        hub.page = hub.entries.iter().position(|entry| fauri_session::game::same(&entry.dir, dir)).map_or(Page::Projects, Page::Project);
                         hub.status = format!("{}: its sources are watched and imported when they change", dir.display());
                     }
                     Ok(()) => {}

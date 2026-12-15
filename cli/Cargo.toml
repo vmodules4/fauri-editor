@@ -1,15 +1,15 @@
 [package]
-name = "eng-cli"
-description = "The `eng` command: a project's session from the command line - import its sources, check them against git, list its problems, or serve the session without the hub. What the hub's buttons do, for scripts, CI and Blender's add-on."
+name = "fauri-cli"
+description = "The `fauri` command: a project's session from the command line - import its sources, check them against git, list its problems, or serve the session without the hub. What the hub's buttons do, for scripts, CI and Blender's add-on."
 version.workspace = true
 edition.workspace = true
 
 [[bin]]
-name = "eng"
+name = "fauri"
 path = "src/main.rs"
 
 [dependencies]
-eng-session = { workspace = true }
-eng-android = { workspace = true }
-eng-editor-api = { workspace = true }
+fauri-session = { workspace = true }
+fauri-android = { workspace = true }
+fauri-editor-api = { workspace = true }
 serde_json = { workspace = true }

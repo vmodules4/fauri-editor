@@ -1,10 +1,10 @@
-# Written from engine/crates/eng-contract (the names the engine, the editor and this add-on
-# agree on); do not edit: change them there, and `ENG_BLESS=1 cargo test -p eng-session contract`
+# Written from engine/crates/fauri-contract (the names the engine, the editor and this add-on
+# agree on); do not edit: change them there, and `FAURI_BLESS=1 cargo test -p fauri-session contract`
 # writes this file again.
 
 SESSION_VERSION = 2
 NODES_KEY = "eng_nodes"
-GENERATED_SHADER = "// eng: generated from Blender nodes"
+GENERATED_SHADER = "// fauri: generated from Blender nodes"
 NODE_SHADERS = "shaders/nodes"
 BLOCK_TIME = "Engine Time"
 BLOCK_BILLBOARD = "Engine Billboard"

@@ -5,15 +5,15 @@
 //! with none - then where the engine's own programs are.
 
 use bevy::prelude::*;
-use eng_session::game::same;
-use eng_session::{blenders, toolchain};
+use fauri_session::game::same;
+use fauri_session::{blenders, toolchain};
 
 use crate::Does;
 use crate::page::Shown;
 use crate::ui::{BAD, DIM, GOOD, WARN, button, card, chip, heading, note, quiet, working};
 
 /// The session's job that sets a Blender up or installs the hub's own, while it runs or waits.
-pub fn blender_job(shown: &Shown) -> Option<eng_session::Job> {
+pub fn blender_job(shown: &Shown) -> Option<fauri_session::Job> {
     shown.session.service.view().jobs.into_iter().find(|job| !job.over() && same(&job.project, shown.dir) && (job.title.starts_with("Set up ") || job.title.starts_with("Install Blender")))
 }
 

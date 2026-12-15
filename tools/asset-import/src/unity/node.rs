@@ -4,7 +4,7 @@
 
 use bevy::light::{NotShadowCaster, NotShadowReceiver};
 use bevy::prelude::*;
-use eng_scene::SceneClips;
+use fauri_scene::SceneClips;
 
 use super::components::{self, Light};
 use super::convert;

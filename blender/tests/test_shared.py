@@ -6,7 +6,7 @@
 # it depends on the library (`instances.links`, the session's LINK); the fog's stand-in for
 # Blender's view leaves the file with the link only (overrides.py).
 #
-#   set BLENDER=D:/Tools/eng-hub/blender-5.2.5-windows-x64/blender.exe
+#   set BLENDER=D:/Tools/fauri-hub/blender-5.2.5-windows-x64/blender.exe
 #   python editor/blender/tests/test_shared.py
 #
 # BLENDER must name a Blender nobody works in (its add-ons are this repository's). Nothing outside
@@ -86,7 +86,7 @@ def main():
     exe = os.environ.get("BLENDER")
     if not exe or not os.path.isfile(exe):
         raise SystemExit("set BLENDER to a Blender nobody works in")
-    folder = tempfile.mkdtemp(prefix="eng-shared-")
+    folder = tempfile.mkdtemp(prefix="fauri-shared-")
     try:
         art = os.path.join(folder, "art")
         os.makedirs(art)

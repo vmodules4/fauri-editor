@@ -11,7 +11,7 @@ const FLAME: &str = include_str!("test_flame.json");
 const GLOW: &str = include_str!("test_glow.json");
 
 fn compiles(shader: &str) {
-    eng_graphics_native::validate_material_shader(shader, "generated.wgsl");
+    fauri_graphics_native::validate_material_shader(shader, "generated.wgsl");
 }
 
 /// A graph of `nodes` whose surface is the first output of `last`.
@@ -29,7 +29,7 @@ fn a_textured_unlit_surface() {
     assert_eq!(made.blend, Blend::Opaque);
     assert_eq!(made.params, [("color".to_owned(), vec![0.7993376851081848, 0.7993376851081848, 0.7993376851081848, 1.0])]);
     assert_eq!(made.images, ["assets/textures/noise.png"]);
-    assert!(made.shader.contains("textureSample(eng::texture0, eng::sampler0, in.uv)"), "{}", made.shader);
+    assert!(made.shader.contains("textureSample(fauri::texture0, fauri::sampler0, in.uv)"), "{}", made.shader);
     assert!(made.shader.contains("return vec4<f32>("), "{}", made.shader);
     compiles(&made.shader);
 }
@@ -42,8 +42,8 @@ fn a_glow_turned_to_the_camera_and_added() {
     assert_eq!(names, ["camera_offset", "color", "core_color", "core_size", "falloff", "flicker", "flicker_speed", "intensity"]);
     // The flicker is the vertices' work, carried to the fragments; the quad faces the camera.
     assert!(made.shader.contains("@interpolate(flat) h1: f32"), "{}", made.shader);
-    assert!(made.shader.contains("eng::camera_right(v) * v.position.x * size"), "{}", made.shader);
-    assert!(made.shader.contains("return eng::additive("), "{}", made.shader);
+    assert!(made.shader.contains("fauri::camera_right(v) * v.position.x * size"), "{}", made.shader);
+    assert!(made.shader.contains("return fauri::additive("), "{}", made.shader);
     let fragment = made.shader.split("@fragment").nth(1).unwrap();
     assert!(!fragment.contains("sin("), "the wave is computed a pixel:\n{fragment}");
     compiles(&made.shader);
@@ -98,7 +98,7 @@ fn the_other_nodes_compile() {
     assert_eq!(made.params, [("fog_height".to_owned(), vec![0.35])]);
     // The scroll does not change over the surface: carried; the height behind it does.
     assert!(made.shader.contains("@interpolate(flat) h1: vec3<f32>"), "{}", made.shader);
-    assert!(made.shader.contains("#ifdef ENG_SCENE_DEPTH"), "{}", made.shader);
+    assert!(made.shader.contains("#ifdef FAURI_SCENE_DEPTH"), "{}", made.shader);
     compiles(&made.shader);
 }
 
@@ -143,7 +143,7 @@ fn a_node_it_cannot_draw_is_named() {
 /// file - is one of this source's files, so the session does not delete it as no longer made.
 #[test]
 fn an_image_inside_the_assets_is_made_too() {
-    let game = std::env::temp_dir().join(format!("eng-nodes-image-{}", std::process::id()));
+    let game = std::env::temp_dir().join(format!("fauri-nodes-image-{}", std::process::id()));
     let assets = game.join("assets");
     std::fs::create_dir_all(assets.join("textures")).unwrap();
     std::fs::write(assets.join("textures/noise.png"), b"png").unwrap();

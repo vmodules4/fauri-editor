@@ -72,9 +72,9 @@ def handle(window):
 
 
 def away(window):
-    """An unattended Blender (`ENG_UNATTENDED`: a test beside somebody's work) goes far off the
+    """An unattended Blender (`FAURI_UNATTENDED`: a test beside somebody's work) goes far off the
     screen: Blender itself keeps a window on the screen whatever place it is started at."""
-    if state["away"] or not WINDOWS or not os.environ.get("ENG_UNATTENDED"):
+    if state["away"] or not WINDOWS or not os.environ.get("FAURI_UNATTENDED"):
         return
     hwnd = handle(window)
     if hwnd:

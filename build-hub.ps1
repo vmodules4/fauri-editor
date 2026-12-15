@@ -3,9 +3,9 @@
 #
 #   pwsh editor/build-hub.ps1 [-Out editor/dist/Hub] [-Debug]
 #
-# In the folder: eng-hub.exe and eng-editor.exe (the one editor of every project). The hub
+# In the folder: fauri-hub.exe and fauri-editor.exe (the one editor of every project). The hub
 # lists the projects added by hand (and, with --root, the ones under that folder). Also what the hub's
-# session runs: the `eng` command (eng.exe, which Blender's Engine Export add-on finds here
+# session runs: the `fauri` command (fauri.exe, which Blender's Engine Export add-on finds here
 # too), the converter (asset-import.exe) and the engine's Blender scripts (blender/); and that
 # add-on packed (engine_export.zip, installed by blender/install.ps1 or Install from Disk).
 param([string]$Out, [switch]$Debug)
@@ -45,14 +45,14 @@ function Place($from, $to) {
 }
 
 New-Item -ItemType Directory -Force $Out | Out-Null
-Build "$PSScriptRoot\Cargo.toml" 'eng-hub'
-Build "$PSScriptRoot\Cargo.toml" 'eng-editor-app'
-Place "$target\$profile\eng-hub.exe" "$Out\eng-hub.exe"
-Place "$target\$profile\eng-editor.exe" "$Out\eng-editor.exe"
-Build "$PSScriptRoot\Cargo.toml" 'eng-asset-import'
+Build "$PSScriptRoot\Cargo.toml" 'fauri-hub'
+Build "$PSScriptRoot\Cargo.toml" 'fauri-editor-app'
+Place "$target\$profile\fauri-hub.exe" "$Out\fauri-hub.exe"
+Place "$target\$profile\fauri-editor.exe" "$Out\fauri-editor.exe"
+Build "$PSScriptRoot\Cargo.toml" 'fauri-asset-import'
 Place "$target\$profile\asset-import.exe" "$Out\asset-import.exe"
-Build "$PSScriptRoot\Cargo.toml" 'eng-cli'
-Place "$target\$profile\eng.exe" "$Out\eng.exe"
+Build "$PSScriptRoot\Cargo.toml" 'fauri-cli'
+Place "$target\$profile\fauri.exe" "$Out\fauri.exe"
 # The scripts the session runs Blender with (export_glb.py and the add-on's modules it imports).
 Remove-Item "$Out\blender" -Recurse -Force -ErrorAction SilentlyContinue
 New-Item -ItemType Directory -Force "$Out\blender\engine_export" | Out-Null
@@ -61,4 +61,4 @@ Copy-Item "$PSScriptRoot\blender\engine_export\*.py" "$Out\blender\engine_export
 & "$PSScriptRoot\blender\install.ps1" -Zip "$Out\engine_export.zip"
 
 Get-ChildItem $Out -Filter *.exe | Where-Object Name -notlike '*.old*.exe' | ForEach-Object { Write-Host ("{0,-28} {1,6:N0} MB" -f $_.Name, ($_.Length / 1MB)) }
-Write-Host "HUB  $Out\eng-hub.exe"
+Write-Host "HUB  $Out\fauri-hub.exe"

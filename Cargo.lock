@@ -2385,217 +2385,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "66b7e2430c6dff6a955451e2cfc438f09cea1965a9d6f87f7e3b90decc014099"
 
 [[package]]
-name = "eng-android"
-version = "0.1.0"
-dependencies = [
- "blake3",
- "eng-editor-api",
- "flate2",
- "serde_json",
- "zip",
-]
-
-[[package]]
-name = "eng-app-screens"
-version = "0.1.0"
-dependencies = [
- "bevy",
-]
-
-[[package]]
-name = "eng-asset-import"
-version = "0.1.0"
-dependencies = [
- "bevy",
- "eng-contract",
- "eng-graphics-native",
- "eng-scene",
- "gltf",
- "image",
- "jackdaw_bsn",
- "jackdaw_prefab",
- "ron",
- "serde",
- "serde_json",
- "ufbx",
-]
-
-[[package]]
-name = "eng-assets-core"
-version = "0.1.0"
-dependencies = [
- "bevy",
- "eng-app-screens",
- "ron",
- "serde",
-]
-
-[[package]]
-name = "eng-cli"
-version = "0.1.0"
-dependencies = [
- "eng-android",
- "eng-editor-api",
- "eng-session",
- "serde_json",
-]
-
-[[package]]
-name = "eng-contract"
-version = "0.1.0"
-
-[[package]]
-name = "eng-editor"
-version = "0.1.0"
-dependencies = [
- "bevy",
- "eng-contract",
- "eng-editor-api",
- "eng-graphics-core",
- "eng-graphics-edges",
- "eng-graphics-native",
- "eng-input-core",
- "eng-input-desktop",
- "eng-material",
- "eng-scene",
- "eng-session",
- "eng-shell-desktop",
- "raw-window-handle",
- "ron",
- "serde",
- "serde_json",
-]
-
-[[package]]
-name = "eng-editor-api"
-version = "0.1.0"
-dependencies = [
- "bevy",
- "ron",
- "serde",
-]
-
-[[package]]
-name = "eng-editor-app"
-version = "0.1.0"
-dependencies = [
- "eng-editor",
-]
-
-[[package]]
-name = "eng-graphics-core"
-version = "0.1.0"
-dependencies = [
- "bevy",
- "eng-assets-core",
- "eng-scene",
- "serde",
-]
-
-[[package]]
-name = "eng-graphics-edges"
-version = "0.1.0"
-dependencies = [
- "bevy",
- "eng-graphics-native",
- "eng-shader-api",
-]
-
-[[package]]
-name = "eng-graphics-native"
-version = "0.1.0"
-dependencies = [
- "ash",
- "bevy",
- "bytemuck",
- "eng-shader-api",
- "gpu-allocator",
- "naga",
- "naga_oil",
- "wgpu",
-]
-
-[[package]]
-name = "eng-hub"
-version = "0.1.0"
-dependencies = [
- "bevy",
- "eng-editor-api",
- "eng-session",
- "rfd",
- "ron",
- "serde",
- "serde_json",
-]
-
-[[package]]
-name = "eng-input-core"
-version = "0.1.0"
-dependencies = [
- "bevy",
-]
-
-[[package]]
-name = "eng-input-desktop"
-version = "0.1.0"
-dependencies = [
- "bevy",
- "eng-input-core",
-]
-
-[[package]]
-name = "eng-material"
-version = "0.1.0"
-dependencies = [
- "bevy",
- "eng-graphics-native",
- "eng-scene",
- "eng-shader-api",
- "naga",
-]
-
-[[package]]
-name = "eng-scene"
-version = "0.1.0"
-dependencies = [
- "bevy",
- "jackdaw_bsn",
- "jackdaw_prefab",
- "thiserror 2.0.21",
-]
-
-[[package]]
-name = "eng-session"
-version = "0.1.0"
-dependencies = [
- "eng-contract",
- "eng-editor-api",
- "ron",
- "serde",
- "serde_json",
-]
-
-[[package]]
-name = "eng-shader-api"
-version = "0.1.0"
-dependencies = [
- "bevy",
-]
-
-[[package]]
-name = "eng-shell-desktop"
-version = "0.1.0"
-dependencies = [
- "bevy",
- "eng-app-screens",
- "eng-assets-core",
- "eng-graphics-core",
- "eng-graphics-native",
- "eng-input-core",
- "eng-input-desktop",
-]
-
-[[package]]
 name = "enumflags2"
 version = "0.7.12"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2694,6 +2483,217 @@ name = "fastrand"
 version = "2.5.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "da7c62ceae207dd37ea5b845da6a0696c799f85e97da1ab5b7910be3c1c80223"
+
+[[package]]
+name = "fauri-android"
+version = "0.1.0"
+dependencies = [
+ "blake3",
+ "fauri-editor-api",
+ "flate2",
+ "serde_json",
+ "zip",
+]
+
+[[package]]
+name = "fauri-app-screens"
+version = "0.1.0"
+dependencies = [
+ "bevy",
+]
+
+[[package]]
+name = "fauri-asset-import"
+version = "0.1.0"
+dependencies = [
+ "bevy",
+ "fauri-contract",
+ "fauri-graphics-native",
+ "fauri-scene",
+ "gltf",
+ "image",
+ "jackdaw_bsn",
+ "jackdaw_prefab",
+ "ron",
+ "serde",
+ "serde_json",
+ "ufbx",
+]
+
+[[package]]
+name = "fauri-assets-core"
+version = "0.1.0"
+dependencies = [
+ "bevy",
+ "fauri-app-screens",
+ "ron",
+ "serde",
+]
+
+[[package]]
+name = "fauri-cli"
+version = "0.1.0"
+dependencies = [
+ "fauri-android",
+ "fauri-editor-api",
+ "fauri-session",
+ "serde_json",
+]
+
+[[package]]
+name = "fauri-contract"
+version = "0.1.0"
+
+[[package]]
+name = "fauri-editor"
+version = "0.1.0"
+dependencies = [
+ "bevy",
+ "fauri-contract",
+ "fauri-editor-api",
+ "fauri-graphics-core",
+ "fauri-graphics-edges",
+ "fauri-graphics-native",
+ "fauri-input-core",
+ "fauri-input-desktop",
+ "fauri-material",
+ "fauri-scene",
+ "fauri-session",
+ "fauri-shell-desktop",
+ "raw-window-handle",
+ "ron",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
+name = "fauri-editor-api"
+version = "0.1.0"
+dependencies = [
+ "bevy",
+ "ron",
+ "serde",
+]
+
+[[package]]
+name = "fauri-editor-app"
+version = "0.1.0"
+dependencies = [
+ "fauri-editor",
+]
+
+[[package]]
+name = "fauri-graphics-core"
+version = "0.1.0"
+dependencies = [
+ "bevy",
+ "fauri-assets-core",
+ "fauri-scene",
+ "serde",
+]
+
+[[package]]
+name = "fauri-graphics-edges"
+version = "0.1.0"
+dependencies = [
+ "bevy",
+ "fauri-graphics-native",
+ "fauri-shader-api",
+]
+
+[[package]]
+name = "fauri-graphics-native"
+version = "0.1.0"
+dependencies = [
+ "ash",
+ "bevy",
+ "bytemuck",
+ "fauri-shader-api",
+ "gpu-allocator",
+ "naga",
+ "naga_oil",
+ "wgpu",
+]
+
+[[package]]
+name = "fauri-hub"
+version = "0.1.0"
+dependencies = [
+ "bevy",
+ "fauri-editor-api",
+ "fauri-session",
+ "rfd",
+ "ron",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
+name = "fauri-input-core"
+version = "0.1.0"
+dependencies = [
+ "bevy",
+]
+
+[[package]]
+name = "fauri-input-desktop"
+version = "0.1.0"
+dependencies = [
+ "bevy",
+ "fauri-input-core",
+]
+
+[[package]]
+name = "fauri-material"
+version = "0.1.0"
+dependencies = [
+ "bevy",
+ "fauri-graphics-native",
+ "fauri-scene",
+ "fauri-shader-api",
+ "naga",
+]
+
+[[package]]
+name = "fauri-scene"
+version = "0.1.0"
+dependencies = [
+ "bevy",
+ "jackdaw_bsn",
+ "jackdaw_prefab",
+ "thiserror 2.0.21",
+]
+
+[[package]]
+name = "fauri-session"
+version = "0.1.0"
+dependencies = [
+ "fauri-contract",
+ "fauri-editor-api",
+ "ron",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
+name = "fauri-shader-api"
+version = "0.1.0"
+dependencies = [
+ "bevy",
+]
+
+[[package]]
+name = "fauri-shell-desktop"
+version = "0.1.0"
+dependencies = [
+ "bevy",
+ "fauri-app-screens",
+ "fauri-assets-core",
+ "fauri-graphics-core",
+ "fauri-graphics-native",
+ "fauri-input-core",
+ "fauri-input-desktop",
+]
 
 [[package]]
 name = "fdeflate"

@@ -7,7 +7,7 @@ use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 
 use bevy::prelude::*;
-use eng_scene::SceneLighting;
+use fauri_scene::SceneLighting;
 use jackdaw_bsn::BsnPatch;
 
 use super::graph::{UnityFile, class};

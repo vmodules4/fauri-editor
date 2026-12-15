@@ -14,7 +14,7 @@ use super::emit::{Gen, Res, Stage, Ty};
 use super::graph::Graph;
 
 // The first line of every generated shader: what lists the project's shaders skips those.
-use eng_contract::GENERATED_SHADER as MARK;
+use fauri_contract::GENERATED_SHADER as MARK;
 
 /// A surface that adds nothing of its own.
 const BLACK: &str = "vec3<f32>(0.0)";
@@ -81,7 +81,7 @@ impl Gen<'_> {
             }
             "BSDF_DIFFUSE" => {
                 let color = self.want(name, "Color", Ty::V)?;
-                Surface { color: self.bind(format!("{color} * eng::diffuse_light(normalize(in.normal), in.world, in.clip)")), through: Through::Nothing }
+                Surface { color: self.bind(format!("{color} * fauri::diffuse_light(normalize(in.normal), in.world, in.clip)")), through: Through::Nothing }
             }
             "BSDF_TRANSPARENT" => Surface { color: BLACK.to_owned(), through: Through::All },
             "ADD_SHADER" => {
@@ -118,7 +118,7 @@ pub fn build(graph: &Graph, make: &mut Gen) -> Res<Built> {
     let last = &graph.surface.0;
     let end = make.node(last)?;
     // A billboard block right before the output: its inputs are the vertices' business.
-    let (from, billboard) = if end.kind == "GROUP" && !end.muted && end.text("group") == eng_contract::BLOCK_BILLBOARD {
+    let (from, billboard) = if end.kind == "GROUP" && !end.muted && end.text("group") == fauri_contract::BLOCK_BILLBOARD {
         let from = end.inputs.get("Shader").and_then(|input| input.from.clone()).ok_or_else(|| make.bad(last, "has no surface plugged in"))?.0;
         let turned = make.in_vertex(|make| Ok((make.want(last, "Offset", Ty::F)?, make.want(last, "Size", Ty::F)?)))?;
         (from, Some(turned))
@@ -129,12 +129,12 @@ pub fn build(graph: &Graph, make: &mut Gen) -> Res<Built> {
     let surface = make.surface(&from)?;
     let (blend, result) = match &surface.through {
         Through::Nothing => (Blend::Opaque, format!("    return vec4<f32>({}, 1.0);", surface.color)),
-        Through::All => (Blend::Added, format!("    return eng::additive({});", surface.color)),
+        Through::All => (Blend::Added, format!("    return fauri::additive({});", surface.color)),
         // Blended as colour times alpha over the background: the colour is what the surface
         // adds, divided by its share.
         Through::Some(through) => (Blend::Mixed, format!("    let alpha = saturate(1.0 - {through});\n    return vec4<f32>({} / max(alpha, 0.0001), alpha);", surface.color)),
     };
-    let mut text = format!("{MARK}: change the material in Blender, not this file.\n\n#import eng\n\nstruct Material {{\n");
+    let mut text = format!("{MARK}: change the material in Blender, not this file.\n\n#import fauri\n\nstruct Material {{\n");
     // Colours first: no gaps between the members.
     for count in [4, 1] {
         for param in make.params.iter().filter(|param| param.values.len() == count) {
@@ -152,20 +152,20 @@ pub fn build(graph: &Graph, make: &mut Gen) -> Res<Built> {
     for (location, member) in extra.iter().enumerate() {
         text += &format!("    @location({}) {member},\n", location + 3);
     }
-    text += "}\n\n@vertex\nfn vertex(v: eng::VertexIn) -> Varyings {\n    let m = eng::model(v);\n    let pivot = m[3].xyz;\n    let pivot_b = vec3<f32>(pivot.x, -pivot.z, pivot.y);\n    var out: Varyings;\n";
+    text += "}\n\n@vertex\nfn vertex(v: fauri::VertexIn) -> Varyings {\n    let m = fauri::model(v);\n    let pivot = m[3].xyz;\n    let pivot_b = vec3<f32>(pivot.x, -pivot.z, pivot.y);\n    var out: Varyings;\n";
     for line in make.lines(Stage::Vertex) {
         text += &format!("{line}\n");
     }
     match &billboard {
-        None => text += "    let base = eng::standard_vertex(v);\n    out.clip = base.clip;\n    out.world = base.world;\n    out.normal = base.normal;\n    out.uv = base.uv;\n",
+        None => text += "    let base = fauri::standard_vertex(v);\n    out.clip = base.clip;\n    out.world = base.world;\n    out.normal = base.normal;\n    out.uv = base.uv;\n",
         Some((offset, size)) => {
-            text += "    let scale = vec2<f32>(length(m[0].xyz), length(m[1].xyz));\n    let to_camera = eng::camera_position(v) - pivot;\n";
+            text += "    let scale = vec2<f32>(length(m[0].xyz), length(m[1].xyz));\n    let to_camera = fauri::camera_position(v) - pivot;\n";
             text += "    let toward = select(vec3<f32>(0.0), normalize(to_camera), dot(to_camera, to_camera) > 1e-12);\n";
-            text += &format!("    let size = {size};\n    let world = pivot + toward * {offset}\n        + eng::camera_right(v) * v.position.x * size * scale.x\n        + eng::camera_up(v) * v.position.y * size * scale.y;\n");
-            text += "    out.clip = eng::world_to_clip(v, world);\n    out.world = world;\n    out.normal = toward;\n    out.uv = v.uv;\n";
+            text += &format!("    let size = {size};\n    let world = pivot + toward * {offset}\n        + fauri::camera_right(v) * v.position.x * size * scale.x\n        + fauri::camera_up(v) * v.position.y * size * scale.y;\n");
+            text += "    out.clip = fauri::world_to_clip(v, world);\n    out.world = world;\n    out.normal = toward;\n    out.uv = v.uv;\n";
         }
     }
-    for (wanted, line) in [(needs.pivot, "out.pivot = pivot_b;"), (needs.camera_y, "out.camera_y = eng::camera_position(v).y;"), (needs.view, "out.view = eng::view_index(v);")] {
+    for (wanted, line) in [(needs.pivot, "out.pivot = pivot_b;"), (needs.camera_y, "out.camera_y = fauri::camera_position(v).y;"), (needs.view, "out.view = fauri::view_index(v);")] {
         if wanted {
             text += &format!("    {line}\n");
         }

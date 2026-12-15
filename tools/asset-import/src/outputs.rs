@@ -36,7 +36,7 @@ impl Outputs {
         if !same && path.exists() {
             if let Some(other) = self.others.get(file) {
                 // A material both files use is one material: kept once, in the shared library.
-                let shared = if file.starts_with("materials/") { format!(", or keep the material once, in {} (Blender: Engine panel, Share)", eng_contract::MATERIALS_LIBRARY) } else { String::new() };
+                let shared = if file.starts_with("materials/") { format!(", or keep the material once, in {} (Blender: Engine panel, Share)", fauri_contract::MATERIALS_LIBRARY) } else { String::new() };
                 return Err(format!("{file} is made by {other} too, differently: rename one of the two (a mesh, material or image of the same name){shared}"));
             }
             if self.made.contains(file) {
