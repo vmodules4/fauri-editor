@@ -15,7 +15,7 @@ members = [
 ]
 
 [workspace.package]
-version = "0.2.0"
+version = "0.3.0"
 edition = "2024"
 license = "MIT"
 repository = "https://github.com/vmodules4/fauri-editor"
@@ -25,15 +25,15 @@ fauri-editor-api = { path = "crates/fauri-editor-api" }
 fauri-editor = { path = "crates/fauri-editor" }
 fauri-session = { path = "crates/fauri-session" }
 fauri-android = { path = "crates/fauri-android" }
-fauri-scene = { git = "https://github.com/vmodules4/fauri.git", tag = "v0.2.0" }
-fauri-input-core = { git = "https://github.com/vmodules4/fauri.git", tag = "v0.2.0" }
-fauri-input-desktop = { git = "https://github.com/vmodules4/fauri.git", tag = "v0.2.0" }
-fauri-shell-desktop = { git = "https://github.com/vmodules4/fauri.git", tag = "v0.2.0" }
-fauri-graphics-core = { git = "https://github.com/vmodules4/fauri.git", tag = "v0.2.0" }
-fauri-graphics-edges = { git = "https://github.com/vmodules4/fauri.git", tag = "v0.2.0" }
-fauri-material = { git = "https://github.com/vmodules4/fauri.git", tag = "v0.2.0" }
-fauri-graphics-native = { git = "https://github.com/vmodules4/fauri.git", tag = "v0.2.0" }
-fauri-contract = { git = "https://github.com/vmodules4/fauri.git", tag = "v0.2.0" }
+fauri-scene = { git = "https://github.com/vmodules4/fauri.git", tag = "v0.3.0" }
+fauri-input-core = { git = "https://github.com/vmodules4/fauri.git", tag = "v0.3.0" }
+fauri-input-desktop = { git = "https://github.com/vmodules4/fauri.git", tag = "v0.3.0" }
+fauri-shell-desktop = { git = "https://github.com/vmodules4/fauri.git", tag = "v0.3.0" }
+fauri-graphics-core = { git = "https://github.com/vmodules4/fauri.git", tag = "v0.3.0" }
+fauri-graphics-edges = { git = "https://github.com/vmodules4/fauri.git", tag = "v0.3.0" }
+fauri-material = { git = "https://github.com/vmodules4/fauri.git", tag = "v0.3.0" }
+fauri-graphics-native = { git = "https://github.com/vmodules4/fauri.git", tag = "v0.3.0" }
+fauri-contract = { git = "https://github.com/vmodules4/fauri.git", tag = "v0.3.0" }
 
 # The converter's scenes, written the way the Jackdaw editor saves them: the engine's parser's version.
 jackdaw_bsn = "=0.19.0-rc.10"

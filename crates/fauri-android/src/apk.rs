@@ -1,10 +1,10 @@
 //! `fauri android build`: the application library built for Android, then packed, aligned and
 //! signed into `<project>/dist/<apk>`, and installed on the connected device if asked.
 //!
-//! Online play (EOS) comes in when the project's `.eos/` (or `FAURI_EOS_DIR`) has it, never
-//! committed: `android/classes.dex` and `android/libs/<abi>/libEOSSDK.so` (from the engine's
-//! `fauri-online-eos/android/build-dex.ps1`) and the product settings `assets/eos.env`, which
-//! end up inside the APK: such an APK is for the developer's own devices only.
+//! Online play comes in when a crate the application links names a folder of the project for
+//! its files (`cargo.rs`: a vendor's SDK and the product's settings, never committed) and the
+//! folder has them: its `android/classes.dex`, `android/libs/<abi>/` and `assets/` end up inside
+//! the APK. With the product's keys in it, such an APK is for the developer's own devices only.
 
 use std::path::{Path, PathBuf};
 use std::process::Command;
@@ -12,7 +12,7 @@ use std::time::Instant;
 
 use fauri_editor_api::android::AndroidBuild;
 
-use crate::cargo::metadata;
+use crate::cargo::{ProjectFiles, metadata};
 use crate::pack::{Contents, pack};
 use crate::sdk::Sdk;
 use crate::{check, status};
@@ -43,17 +43,16 @@ pub struct Options {
     pub install: bool,
 }
 
-/// The project's EOS files, when all are there.
+/// The files of a project's folder a linked crate names, when all it needs are there.
 pub struct Online {
     pub dex: PathBuf,
     pub libs: PathBuf,
     pub assets: PathBuf,
 }
 
-fn online(project: &Path, abi: &str) -> Option<Online> {
-    let eos = std::env::var_os("FAURI_EOS_DIR").map(PathBuf::from).unwrap_or_else(|| project.join(".eos"));
-    let found = Online { dex: eos.join("android/classes.dex"), libs: eos.join("android/libs"), assets: eos.join("assets") };
-    (found.dex.is_file() && found.assets.join("eos.env").is_file() && found.libs.join(abi).join("libEOSSDK.so").is_file()).then_some(found)
+fn online(project: &Path, abi: &str, files: &[ProjectFiles]) -> Option<Online> {
+    let folder = files.iter().find_map(|files| files.found(project, abi))?;
+    Some(Online { dex: folder.join("android/classes.dex"), libs: folder.join("android/libs"), assets: folder.join("assets") })
 }
 
 fn triple(abi: &str) -> Result<&'static str, String> {
@@ -92,9 +91,14 @@ pub fn build(project: &Path, assets: &Path, build: &AndroidBuild, options: &Opti
     println!("cargo    {} s", clock.elapsed().as_secs());
 
     let library = target.join(triple).join(options.profile.folder()).join(format!("lib{}.so", build.library()));
-    let online = build.online.then(|| online(project, &abi)).flatten();
+    let online = build.online.then(|| online(project, &abi, &meta.files)).flatten();
     if build.online {
-        println!("online   {}", if online.is_some() { "EOS from .eos/" } else { "no EOS files in .eos/: LAN only" });
+        let folders = meta.files.iter().map(|files| files.folder.as_str()).collect::<Vec<_>>().join(", ");
+        match (&online, meta.files.is_empty()) {
+            (Some(online), _) => println!("online   files from {}", online.assets.parent().unwrap_or(project).display()),
+            (None, true) => println!("online   no linked crate names files for it: without online play"),
+            (None, false) => println!("online   the files are not in {folders}: without online play"),
+        }
     }
     let apk = project.join("dist").join(build.apk_name(&abi));
     let contents = Contents { library, abi: abi.clone(), triple, libs: meta.libs, manifest: project.join(&build.manifest), assets: assets.to_path_buf(), keystore: project.join(&build.keystore), permissions: build.online_permissions.clone() };

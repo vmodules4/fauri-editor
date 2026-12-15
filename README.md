@@ -99,7 +99,7 @@ One file in the game's root tells the tools what the project is. The template wr
 ```ron
 (
     name: "My Game",
-    engine: Some("0.2"),
+    engine: Some("0.3"),
     folders: ["scenes", "prefabs", "materials", "shaders"],
     actions: [
         (name: "Play", program: "cargo", args: ["run"], detached: true),

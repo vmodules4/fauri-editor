@@ -14,9 +14,9 @@ env:
   CARGO_NET_GIT_FETCH_WITH_CLI: true
 
 jobs:
-  # The engine is fetched from its own repository. While that one is private this job finds it
-  # unreachable and the rest is skipped, unless the FAURI_READ_TOKEN secret (a token that can
-  # read vmodules4/fauri and vmodules4/fauri-editor) is set.
+  # The engine, the editor and the plugins are fetched from their own repositories. While one of
+  # them is private this job finds it unreachable and the rest is skipped, unless the
+  # FAURI_READ_TOKEN secret (a token that can read them) is set.
   access:
     runs-on: ubuntu-latest
     outputs:
@@ -26,15 +26,19 @@ jobs:
         env:
           TOKEN: ${{ secrets.FAURI_READ_TOKEN }}
           GIT_TERMINAL_PROMPT: 0
+          # The repositories this one is built from.
+          NEEDS: fauri
         run: |
           host=github.com
           if [ -n "$TOKEN" ]; then host="x-access-token:$TOKEN@github.com"; fi
-          if git ls-remote "https://$host/vmodules4/fauri.git" HEAD > /dev/null 2>&1; then
-            echo "ok=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "ok=false" >> "$GITHUB_OUTPUT"
-            echo "::warning::vmodules4/fauri cannot be read from here: the build is skipped. Make it public or set the FAURI_READ_TOKEN secret."
-          fi
+          ok=true
+          for repository in $NEEDS; do
+            if ! git ls-remote "https://$host/vmodules4/$repository.git" HEAD > /dev/null 2>&1; then
+              ok=false
+              echo "::warning::vmodules4/$repository cannot be read from here: the build is skipped. Make it public or set the FAURI_READ_TOKEN secret."
+            fi
+          done
+          echo "ok=$ok" >> "$GITHUB_OUTPUT"
 
   hub:
     needs: access

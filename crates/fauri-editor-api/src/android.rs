@@ -15,7 +15,7 @@
 //!         // The system property the application reads its debug flags from.
 //!         flags_property: Some("debug.mygame.flags"),
 //!         bench_flags: "bot,freeze=6,stages=default",
-//!         // Online play (EOS) when the project's `.eos/` has it, with these permissions.
+//!         // Online play when the project has its provider's files, with these permissions.
 //!         online: true,
 //!         online_permissions: ["android.permission.RECORD_AUDIO"],
 //!     ),
@@ -45,7 +45,8 @@ pub struct AndroidBuild {
     /// The flags of `fauri android bench` when none are given.
     #[serde(default)]
     pub bench_flags: String,
-    /// The APK carries online play (EOS) when the project's files for it are there.
+    /// The APK carries online play when the project has the files a linked crate asks for
+    /// (`[package.metadata.fauri.android-files]` in that crate's manifest).
     #[serde(default)]
     pub online: bool,
     #[serde(default)]
