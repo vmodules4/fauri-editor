@@ -115,6 +115,16 @@ pub fn action(program: &str, args: &[String], dir: &Path) -> Command {
     command
 }
 
+/// A command that starts Blender: the add-on in it calls this `eng` (`ENG_CLI`), not one it
+/// would look for above the game, which a project of its own repository has not.
+pub fn blender_command(blender: &Path) -> Command {
+    let mut command = Command::new(blender);
+    if let Ok(eng) = eng() {
+        command.env("ENG_CLI", eng);
+    }
+    command
+}
+
 /// The folder of the engine's Blender scripts.
 pub fn scripts() -> Result<PathBuf, String> {
     let built = beside().map(|folder| folder.join("blender"));

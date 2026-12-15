@@ -153,7 +153,7 @@ pub fn prepare(blender: &Path, say: &mut dyn FnMut(String)) -> Result<(), String
     }
     let scripts = tools::scripts()?;
     let setup = |skein: &Path| -> Result<crate::run::Output, String> {
-        let mut command = Command::new(blender);
+        let mut command = tools::blender_command(blender);
         command.env("ENG_SESSION_JOB", "1").args(["--background", "--python-exit-code", "1", "--python"]).arg(scripts.join("setup_blender.py")).arg("--").arg(scripts.join("engine_export"));
         run(command.arg(tools::eng().unwrap_or_default()).arg(skein))
     };

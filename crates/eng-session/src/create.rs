@@ -4,7 +4,6 @@
 //! `art/prefabs` - and imported at once, so it is in the editor when Blender opens it.
 
 use std::path::PathBuf;
-use std::process::Command;
 
 use serde::{Deserialize, Serialize};
 
@@ -64,7 +63,7 @@ pub fn create(game: &Game, kind: Kind, name: &str) -> Result<PathBuf, String> {
     }
     std::fs::create_dir_all(blend.parent().unwrap_or(&game.dir)).map_err(|error| error.to_string())?;
     let target = format!("{}/{name}.bsn", kind.folders().1);
-    let mut command = Command::new(tools::blender()?);
+    let mut command = tools::blender_command(&tools::blender()?);
     command.env("ENG_SESSION_JOB", "1").args(["--background", "--python-exit-code", "1", "--python"]).arg(tools::scripts()?.join("new_blend.py")).arg("--").arg(&blend).arg(kind.word()).arg(target);
     let done = run(&mut command)?;
     if !done.ok || !blend.is_file() {

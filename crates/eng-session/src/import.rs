@@ -88,7 +88,7 @@ fn export(source: &Source) -> Result<Vec<PathBuf>, Failure> {
     // Its add-ons write the components into the export: they must be there, and this build's.
     crate::toolchain::prepare(&blender, &mut |_| {}).map_err(|error| Failure::Tool("blender", error))?;
     let script = tools::scripts().map_err(|error| Failure::Tool("scripts", error))?.join("export_glb.py");
-    let done = run(Command::new(blender).args(["--background", "--python-exit-code", "1"]).arg(&source.blend).arg("--python").arg(script).arg("--").arg(&source.glb)).map_err(Failure::Source)?;
+    let done = run(tools::blender_command(&blender).args(["--background", "--python-exit-code", "1"]).arg(&source.blend).arg("--python").arg(script).arg("--").arg(&source.glb)).map_err(Failure::Source)?;
     if !done.ok || !done.text.lines().any(|line| line.starts_with("EXPORTED ")) {
         return Err(Failure::Source(format!("the export failed:\n{}", said(&done.text))));
     }
