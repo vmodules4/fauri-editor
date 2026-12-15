@@ -3,6 +3,7 @@ name = "fauri-session"
 description = "A project's session: its sources (.blend files) imported when they change, the jobs, the problems and the message bus the hub, the editor, Blender and the `fauri` command share. No window."
 version.workspace = true
 edition.workspace = true
+license.workspace = true
 
 [dependencies]
 # The project file only.

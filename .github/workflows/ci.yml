@@ -1,0 +1,59 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+    paths-ignore: ['**.md', 'docs/**']
+  pull_request:
+    paths-ignore: ['**.md', 'docs/**']
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CARGO_TERM_COLOR: always
+  CARGO_NET_GIT_FETCH_WITH_CLI: true
+
+jobs:
+  # The engine is fetched from its own repository. While that one is private this job finds it
+  # unreachable and the rest is skipped, unless the FAURI_READ_TOKEN secret (a token that can
+  # read vmodules4/fauri and vmodules4/fauri-editor) is set.
+  access:
+    runs-on: ubuntu-latest
+    outputs:
+      ok: ${{ steps.probe.outputs.ok }}
+    steps:
+      - id: probe
+        env:
+          TOKEN: ${{ secrets.FAURI_READ_TOKEN }}
+          GIT_TERMINAL_PROMPT: 0
+        run: |
+          host=github.com
+          if [ -n "$TOKEN" ]; then host="x-access-token:$TOKEN@github.com"; fi
+          if git ls-remote "https://$host/vmodules4/fauri.git" HEAD > /dev/null 2>&1; then
+            echo "ok=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "ok=false" >> "$GITHUB_OUTPUT"
+            echo "::warning::vmodules4/fauri cannot be read from here: the build is skipped. Make it public or set the FAURI_READ_TOKEN secret."
+          fi
+
+  test:
+    needs: access
+    if: needs.access.outputs.ok == 'true'
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Read the private engine with the token, if there is one
+        shell: bash
+        env:
+          TOKEN: ${{ secrets.FAURI_READ_TOKEN }}
+        run: |
+          if [ -n "$TOKEN" ]; then
+            git config --global url."https://x-access-token:$TOKEN@github.com/vmodules4/".insteadOf "https://github.com/vmodules4/"
+          fi
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      # The editor may depend on the engine, never on a game.
+      - run: pwsh tools/check-deps.ps1
+      - run: cargo test --locked

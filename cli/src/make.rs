@@ -7,16 +7,17 @@ use fauri_session::bus::Client;
 use fauri_session::create::Kind;
 use fauri_session::game::{clean, same};
 use fauri_session::import::{Failure, From};
-use fauri_session::{Game, Request, Topic, create, import, launch, sources, toolchain, tools};
+use fauri_session::{Game, Request, Topic, create, import, launch, sources, template, toolchain, tools};
 use serde_json::json;
 
 use crate::Args;
 
 pub fn new(args: &Args) -> Result<bool, String> {
     let (kind, name) = match args.plain.as_slice() {
+        [kind, folder] if kind == "game" => return new_game(Path::new(folder), args.value("--name")),
         [kind, name] if kind == "scene" => (Kind::Scene, name),
         [kind, name] if kind == "prefab" => (Kind::Prefab, name),
-        _ => return Err("fauri new scene|prefab <name> [--game <folder>] [--open]".to_owned()),
+        _ => return Err("fauri new game <folder> [--name <title>]\nfauri new scene|prefab <name> [--game <folder>] [--open]".to_owned()),
     };
     let game = Game::above(Path::new(args.value("--game").unwrap_or(".")))?;
     let blend = create::place(&game, kind, name)?;
@@ -40,6 +41,19 @@ pub fn new(args: &Args) -> Result<bool, String> {
         launch::blender(&blend, None)?;
     }
     Ok(ok)
+}
+
+/// A new game in `folder`, ready for `cargo run`.
+fn new_game(folder: &Path, title: Option<&str>) -> Result<bool, String> {
+    let game = template::write(folder, title)?;
+    println!("{}: {}", game.project.name, game.dir.display());
+    // Without the types the game still runs; only Blender's add-on needs them.
+    let typed = template::types(&game);
+    if let Err(error) = &typed {
+        eprintln!("{error}\n`fauri check` in the game's folder writes them later");
+    }
+    println!("cd {} && cargo run", folder.display());
+    Ok(typed.is_ok())
 }
 
 /// Opens a `.blend` in Blender and, when an editor is open on the project, its scene there.

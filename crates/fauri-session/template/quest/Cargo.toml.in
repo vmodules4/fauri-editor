@@ -1,0 +1,31 @@
+# The headset build: a workspace of its own, so that Android never touches the PC build.
+[package]
+name = "{{package}}-quest"
+version = "0.1.0"
+edition = "2024"
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+{{package}} = { path = "..", default-features = false }
+fauri-shell-xr = { git = "{{engine}}", tag = "v{{version}}" }
+bevy = { version = "0.19.1", default-features = false, features = [
+    "bevy_gizmos_render",
+    "tonemapping_luts",
+    "ktx2",
+    "zstd_rust",
+    "android-native-activity",
+] }
+
+[workspace]
+
+[profile.release]
+opt-level = 3
+lto = "thin"
+
+# `fauri android build --fast`
+[profile.quest-dev]
+inherits = "release"
+lto = "off"
+incremental = true

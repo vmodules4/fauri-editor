@@ -3,6 +3,7 @@ name = "fauri-android"
 description = "A project's Android builds (project.ron `android`): the APK built, packed and signed, changed assets sent to the installed app, frame cost measured on a headset. What `fauri android` does; no window."
 version.workspace = true
 edition.workspace = true
+license.workspace = true
 
 [dependencies]
 fauri-editor-api = { workspace = true }

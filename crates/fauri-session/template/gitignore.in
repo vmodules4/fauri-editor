@@ -1,0 +1,5 @@
+target/
+dist/
+debug.keystore
+art/export/
+*.blend1

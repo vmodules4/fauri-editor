@@ -1,0 +1,27 @@
+use bevy::prelude::*;
+use fauri_shell_xr::XrShell;
+use {{lib}}::{EYES, GamePlugin};
+
+#[bevy_main]
+fn main() {
+    run();
+}
+
+pub fn run() -> AppExit {
+    XrShell {
+        app_name: "{{title}}",
+        flags_property: "debug.{{lib}}.flags",
+        flags_env: "XR_FLAGS",
+        dev_assets: concat!(env!("CARGO_MANIFEST_DIR"), "/../assets"),
+        eyes: EYES,
+        action_set: "pointers",
+        eye_resolution: UVec2::new(1680, 1760),
+        foveation_level: 0,
+        bevy_renderer_on_pc: false,
+        depth32: false,
+        visuals: None,
+    }
+    .run(|_, _| {}, |app, _| {
+        app.add_plugins(GamePlugin);
+    })
+}

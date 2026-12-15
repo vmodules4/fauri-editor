@@ -3,6 +3,7 @@ name = "fauri-asset-import"
 description = "Offline converter: pulls models / textures / skybox, and whole scenes and prefabs (as Jackdaw .bsn) with their materials and animation clips, out of a Unity project, and scenes and prefabs exported from Blender (.glb with Skein components), into engine-neutral files, driven by a game's import list."
 version.workspace = true
 edition.workspace = true
+license.workspace = true
 publish = false
 
 [[bin]]

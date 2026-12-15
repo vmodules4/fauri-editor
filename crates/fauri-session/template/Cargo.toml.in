@@ -1,0 +1,34 @@
+[package]
+name = "{{package}}"
+version = "0.1.0"
+edition = "2024"
+
+[lib]
+name = "{{lib}}"
+
+[[bin]]
+name = "{{package}}"
+path = "src/main.rs"
+required-features = ["desktop"]
+
+[features]
+default = ["desktop"]
+# The window, for a PC. The Quest build (quest/) leaves it out.
+desktop = ["dep:fauri-shell-desktop", "dep:fauri-input-desktop"]
+
+[dependencies]
+bevy = { version = "0.19.1", default-features = false }
+fauri-input-core = { git = "{{engine}}", tag = "v{{version}}" }
+fauri-scene = { git = "{{engine}}", tag = "v{{version}}" }
+fauri-shell-desktop = { git = "{{engine}}", tag = "v{{version}}", optional = true }
+fauri-input-desktop = { git = "{{engine}}", tag = "v{{version}}", optional = true }
+
+[workspace]
+exclude = ["quest"]
+
+[profile.dev]
+debug = "line-tables-only"
+opt-level = 1
+
+[profile.dev.package."*"]
+opt-level = 3

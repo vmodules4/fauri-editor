@@ -1,0 +1,66 @@
+//! {{title}}: everything that is the same on a monitor and in a headset.
+
+use bevy::prelude::*;
+use fauri_input_core::{InteractPlugin, Interactable, Interaction3d};
+use fauri_scene::ScenePlugin;
+
+#[derive(States, Debug, Clone, Copy, Default, PartialEq, Eq, Hash)]
+pub enum Screen {
+    #[default]
+    Play,
+}
+
+/// Where the player looks from.
+pub const EYES: Vec3 = Vec3::new(0.0, 1.5, 2.5);
+
+pub struct GamePlugin;
+
+impl Plugin for GamePlugin {
+    fn build(&self, app: &mut App) {
+        if !app.is_plugin_added::<InteractPlugin>() {
+            app.add_plugins(InteractPlugin);
+        }
+        app.add_plugins(ScenePlugin)
+            .init_state::<Screen>()
+            .insert_resource(ClearColor(Color::srgb(0.08, 0.09, 0.12)))
+            .add_systems(Startup, setup)
+            .add_systems(Update, (click, spin));
+    }
+}
+
+#[derive(Component)]
+struct Spin(f32);
+
+fn setup(mut commands: Commands, mut meshes: ResMut<Assets<Mesh>>, mut materials: ResMut<Assets<StandardMaterial>>) {
+    // A scene made in Blender (`fauri new scene room`) is loaded like this:
+    // commands.spawn(fauri_scene::SceneInstance(assets.load("scenes/room.bsn")));   // assets: Res<AssetServer>
+    commands.spawn((DirectionalLight { illuminance: 6_000.0, ..default() }, Transform::from_xyz(2.0, 4.0, 3.0).looking_at(Vec3::ZERO, Vec3::Y)));
+    commands.spawn((
+        Mesh3d(meshes.add(Plane3d::default().mesh().size(4.0, 4.0))),
+        MeshMaterial3d(materials.add(Color::srgb(0.25, 0.28, 0.35))),
+    ));
+    commands.spawn((
+        Mesh3d(meshes.add(Cuboid::from_length(0.5))),
+        MeshMaterial3d(materials.add(Color::srgb(0.9, 0.45, 0.2))),
+        Transform::from_xyz(0.0, 1.2, 0.0),
+        // Mouse, touch, controllers and hands all reach it.
+        Interactable::cuboid(Vec3::splat(0.25)),
+        Spin(0.5),
+    ));
+}
+
+/// A click on the cube spins it faster.
+fn click(mut clicks: MessageReader<Interaction3d>, mut cubes: Query<&mut Spin>) {
+    for click in clicks.read().filter(|click| click.is_activate()) {
+        if let Ok(mut spin) = cubes.get_mut(click.target) {
+            spin.0 += 2.0;
+        }
+    }
+}
+
+fn spin(time: Res<Time>, mut cubes: Query<(&mut Transform, &mut Spin)>) {
+    for (mut transform, mut spin) in &mut cubes {
+        transform.rotate_y(spin.0 * time.delta_secs());
+        spin.0 += (0.5 - spin.0) * time.delta_secs();
+    }
+}

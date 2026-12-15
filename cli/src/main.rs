@@ -5,6 +5,7 @@
 //! fauri check [<game folder>] [--editor <the executable that writes the game's types>] [--no-types]
 //! fauri status [<game folder>]
 //! fauri sources [<file or folder of the game>] [--json]
+//! fauri new game <folder> [--name <title>]
 //! fauri new scene|prefab <name> [--game <folder>] [--open]
 //! fauri open <file.blend>
 //! fauri tools [install]
@@ -27,6 +28,7 @@
 //!   `after_import` action (send the changed assets to a headset).
 //! * `check`: is what git holds what the code and the sources make; exit 1 when not.
 //! * `status`: the session's jobs and problems, or without one the stale sources.
+//! * `new game`: a folder with a small game for a PC and a Quest, ready for `cargo run`.
 //! * `new`: a scene (`art/scenes/<name>.blend`) or a prefab (`art/prefabs/<name>.blend`) from
 //!   the engine's template, imported at once; `--open`: then opened in Blender.
 //! * `open`: the file in Blender, and its scene in the project's open editor.

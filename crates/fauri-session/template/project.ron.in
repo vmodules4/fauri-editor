@@ -1,0 +1,23 @@
+(
+    name: "{{title}}",
+    engine: Some("{{engine_version}}"),
+    folders: ["scenes", "prefabs", "materials", "shaders"],
+    actions: [
+        (name: "Play", program: "cargo", args: ["run"], detached: true),
+        (name: "Build for Quest", program: "fauri", args: ["android", "build", "--fast"]),
+        (name: "Install on Quest", program: "fauri", args: ["android", "build", "--fast", "--install"]),
+    ],
+    devices: true,
+    android: [
+        (
+            name: "quest",
+            workspace: "quest/Cargo.toml",
+            package: "{{package}}-quest",
+            app_id: "com.example.{{lib}}",
+            manifest: "quest/AndroidManifest.xml",
+            apk: "{{package}}-quest.apk",
+            keystore: "quest/debug.keystore",
+            flags_property: Some("debug.{{lib}}.flags"),
+        ),
+    ],
+)

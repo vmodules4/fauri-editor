@@ -1,0 +1,22 @@
+#![cfg_attr(all(windows, not(debug_assertions)), windows_subsystem = "windows")]
+
+use bevy::prelude::*;
+use fauri_input_desktop::DesktopInputPlugin;
+use fauri_shell_desktop::{DesktopShell, ShellArgs};
+use {{lib}}::{EYES, GamePlugin, Screen};
+
+fn main() -> AppExit {
+    // --windowed, --screenshot, --exit-after and others are the shell's; the rest is yours.
+    let (shell_args, _game_args) = ShellArgs::parse(std::env::args().skip(1));
+    DesktopShell {
+        title: "{{title}}".into(),
+        size: (1280, 720),
+        camera: Transform::from_translation(EYES).looking_at(Vec3::new(0.0, 1.0, 0.0), Vec3::Y),
+        fov_degrees: 45.0,
+        dev_assets: concat!(env!("CARGO_MANIFEST_DIR"), "/assets"),
+        no_vsync_env: "NO_VSYNC",
+    }
+    .run::<Screen>(shell_args, |_| {}, |app| {
+        app.add_plugins((DesktopInputPlugin, GamePlugin));
+    })
+}

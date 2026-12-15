@@ -231,6 +231,6 @@ fn unknown(kind: &str, out: &str) -> String {
         }
         "TEX_COORD" | "NEW_GEOMETRY" | "OBJECT_INFO" | "CAMERA" | "SEPARATE_COLOR" | "COMBINE_COLOR" | "MAP_RANGE" | "VALTORGB" | "TEX_IMAGE" | "SEPXYZ" => format!("has nothing supported at its output {out:?}"),
         "EMISSION" | "BSDF_DIFFUSE" | "BSDF_TRANSPARENT" | "ADD_SHADER" | "MIX_SHADER" => "is a surface plugged into a number or a colour".to_owned(),
-        other => format!("is of a kind ({other}) that cannot be made into the game's shader; see editor/blender/README.md for the nodes that can"),
+        other => format!("is of a kind ({other}) that cannot be made into the game's shader; see docs/blender-ru.md in the editor for the nodes that can"),
     }
 }

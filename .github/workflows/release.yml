@@ -1,0 +1,65 @@
+name: Release
+
+# A tag v* builds the hub (hub, editor, `fauri`, converter, Blender add-on) and attaches it to a
+# GitHub release as FauriHub-windows-x64.zip.
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: write
+
+env:
+  CARGO_TERM_COLOR: always
+  CARGO_NET_GIT_FETCH_WITH_CLI: true
+
+jobs:
+  # The engine is fetched from its own repository. While that one is private this job finds it
+  # unreachable and the rest is skipped, unless the FAURI_READ_TOKEN secret (a token that can
+  # read vmodules4/fauri and vmodules4/fauri-editor) is set.
+  access:
+    runs-on: ubuntu-latest
+    outputs:
+      ok: ${{ steps.probe.outputs.ok }}
+    steps:
+      - id: probe
+        env:
+          TOKEN: ${{ secrets.FAURI_READ_TOKEN }}
+          GIT_TERMINAL_PROMPT: 0
+        run: |
+          host=github.com
+          if [ -n "$TOKEN" ]; then host="x-access-token:$TOKEN@github.com"; fi
+          if git ls-remote "https://$host/vmodules4/fauri.git" HEAD > /dev/null 2>&1; then
+            echo "ok=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "ok=false" >> "$GITHUB_OUTPUT"
+            echo "::warning::vmodules4/fauri cannot be read from here: the build is skipped. Make it public or set the FAURI_READ_TOKEN secret."
+          fi
+
+  hub:
+    needs: access
+    if: needs.access.outputs.ok == 'true'
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Read the private engine with the token, if there is one
+        shell: bash
+        env:
+          TOKEN: ${{ secrets.FAURI_READ_TOKEN }}
+        run: |
+          if [ -n "$TOKEN" ]; then
+            git config --global url."https://x-access-token:$TOKEN@github.com/vmodules4/".insteadOf "https://github.com/vmodules4/"
+          fi
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - run: pwsh build-hub.ps1 -Out dist/Hub
+      - name: Pack
+        shell: pwsh
+        run: |
+          Compress-Archive -Path dist/Hub/* -DestinationPath FauriHub-windows-x64.zip
+          (Get-FileHash FauriHub-windows-x64.zip -Algorithm SHA256).Hash.ToLower() + '  FauriHub-windows-x64.zip' | Set-Content FauriHub-windows-x64.zip.sha256
+      - name: Release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "$GITHUB_REF_NAME" FauriHub-windows-x64.zip FauriHub-windows-x64.zip.sha256 --title "Fauri Hub $GITHUB_REF_NAME" --generate-notes

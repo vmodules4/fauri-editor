@@ -17,7 +17,7 @@ if ($LASTEXITCODE) { Write-Host "cargo metadata failed for $manifest"; exit 1 }
 $meta = $json | ConvertFrom-Json
 foreach ($package in $meta.packages) {
     foreach ($dep in $package.dependencies) {
-        if (-not $dep.path -or ([string]$dep.path).StartsWith("$editor\", 'OrdinalIgnoreCase') -or $dep.name -like 'fauri-*') { continue }
+        if (-not $dep.path -or ([string]$dep.path).StartsWith("$editor$([IO.Path]::DirectorySeparatorChar)", 'OrdinalIgnoreCase') -or $dep.name -like 'fauri-*') { continue }
         $kind = if ($dep.kind) { $dep.kind } else { 'normal' }
         $problems.Add("dependency: $($package.name) -> $($dep.name) ($kind) at $($dep.path)")
     }

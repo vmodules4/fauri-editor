@@ -26,6 +26,7 @@ pub mod proto;
 pub mod run;
 pub mod service;
 pub mod sources;
+pub mod template;
 mod state;
 pub mod toolchain;
 pub mod tools;

@@ -1,0 +1,12 @@
+# {{title}}
+
+Made with [Fauri](https://github.com/vmodules4/fauri).
+
+```
+cargo run                         # on this PC
+fauri android build --install     # on a connected Quest
+fauri new scene room --open       # a new scene in Blender
+```
+
+The game is `src/lib.rs`. `src/main.rs` opens the window, `quest/` is the headset app.
+Change `com.example.{{lib}}` in `project.ron` and `quest/AndroidManifest.xml` before you publish.

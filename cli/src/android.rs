@@ -20,7 +20,7 @@ use fauri_session::Game;
 
 use crate::Args;
 
-const USAGE: &str = "fauri android build | push | bench | list [<build>] (see editor/README.md)";
+const USAGE: &str = "fauri android build | push | bench | list [<build>] (see docs/notes-ru.md)";
 
 fn chosen<'a>(game: &'a Game, name: Option<&String>) -> Result<&'a AndroidBuild, String> {
     let builds = &game.project.android;

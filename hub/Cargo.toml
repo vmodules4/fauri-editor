@@ -3,6 +3,7 @@ name = "fauri-hub"
 description = "The engine's hub: lists the game projects (project.ron), adds and removes them, and opens one in its editor (the game's own editor package, else the engine's)."
 version.workspace = true
 edition.workspace = true
+license.workspace = true
 
 [dependencies]
 bevy = { workspace = true, features = ["bevy_ui", "bevy_ui_render", "bevy_text", "default_font"] }
