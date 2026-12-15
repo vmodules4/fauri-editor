@@ -1,6 +1,6 @@
 //! A Blender material made of shader nodes -> a shader of the engine's API, generated here,
 //! and a `fauri_material::ShaderMaterial` file that uses it. The add-on writes the nodes that
-//! reach the material's surface into its extras (`eng_nodes`, `engine_export/nodes.py`) when
+//! reach the material's surface into its extras (`fauri_nodes`, `engine_export/nodes.py`) when
 //! the surface is not a Principled BSDF and the material has no shader of the game's own.
 //!
 //! * The shader is named by what it draws (`shaders/nodes/<hash>.wgsl`): materials of the same

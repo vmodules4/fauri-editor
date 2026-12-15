@@ -35,12 +35,12 @@ for _ in range(80):
         break
     time.sleep(0.1)
 print("PROBE linked", link.state["sock"] is not None, link.state["refused"])
-obj = next(o for o in bpy.context.view_layer.objects if o.get("eng_id"))
+obj = next(o for o in bpy.context.view_layer.objects if o.get("fauri_id"))
 obj.select_set(True)
 bpy.context.view_layer.objects.active = obj
 link.pump()
 time.sleep(0.5)
-print("PROBE selected", obj["eng_id"])
+print("PROBE selected", obj["fauri_id"])
 """
 
 

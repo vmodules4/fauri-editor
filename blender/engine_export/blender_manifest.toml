@@ -2,7 +2,7 @@ schema_version = "1.0.0"
 
 id = "engine_export"
 version = "0.1.0"
-name = "Engine Export"
+name = "Fauri Export"
 tagline = "Save a .blend and see it in the engine's editor"
 maintainer = "Engine team"
 type = "add-on"

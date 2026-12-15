@@ -74,7 +74,7 @@ def finish(code, output):
         return
     state["ok"] = True
     target = next((line.split(" -> ")[-1] for line in lines if line.startswith("converted ")), "")
-    print("Engine Export:", output.strip())
+    print("Fauri Export:", output.strip())
     status(f"Engine: {target} updated")
     if not bpy.app.background:
         bpy.app.timers.register(lambda: status(None), first_interval=4.0)
@@ -83,7 +83,7 @@ def finish(code, output):
 
 def fail(text):
     state.update(ok=False, busy=False, lines=text.splitlines())
-    print("Engine Export FAILED:", text)
+    print("Fauri Export FAILED:", text)
     if not bpy.app.background:
         status(None)
         popup(text)
@@ -98,7 +98,7 @@ def popup(text):
     wm = bpy.context.window_manager
     if wm.windows:
         with bpy.context.temp_override(window=wm.windows[0]):
-            wm.popup_menu(draw, title="Engine Export", icon="ERROR")
+            wm.popup_menu(draw, title="Fauri Export", icon="ERROR")
 
 
 def status(text):

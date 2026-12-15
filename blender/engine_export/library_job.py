@@ -5,7 +5,7 @@
 #
 # A material comes as the game draws it, not as one file's view showed it: an engine block's
 # copy for that view (the fog's baked scene, heights.py) is the block again. The library keeps
-# the nodes of its materials made of nodes (`eng_nodes`, nodes.py): a file that links one
+# the nodes of its materials made of nodes (`fauri_nodes`, nodes.py): a file that links one
 # exports them from there. The paths of images and node libraries are made relative to the
 # library. Prints SHARED <name> for each.
 

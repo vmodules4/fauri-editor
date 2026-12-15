@@ -27,8 +27,8 @@ import bpy
 
 from . import blocks, contract, skein
 
-# The material's mark: what its look was built of (the scene's own `eng_look` is look.py's).
-MARK = "eng_shader_look"
+# The material's mark: what its look was built of (the scene's own `fauri_look` is look.py's).
+MARK = "fauri_shader_look"
 SLOTS = ("texture0", "texture1", "texture2", "texture3")
 STATE = ("blend", "cull", "depth_write", "order") + SLOTS
 AXES = {"x": 0, "y": 1, "z": 2, "w": 3, "r": 0, "g": 1, "b": 2, "a": 3}

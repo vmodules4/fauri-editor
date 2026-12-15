@@ -59,13 +59,11 @@ impl Settings {
 }
 
 /// The hub's folder in `base` (the user's local app data). It was `eng-hub` before the engine
-/// had its name: what the person chose there, and the projects added, are taken over once.
+/// had its name: a folder of that name becomes this one, with what the person chose in it.
 pub fn hub_folder(base: &Path) -> PathBuf {
     let (folder, before) = (base.join("fauri-hub"), base.join("eng-hub"));
-    if !folder.exists() && before.is_dir() && std::fs::create_dir_all(&folder).is_ok() {
-        for file in ["settings.ron", "projects.ron"] {
-            let _ = std::fs::copy(before.join(file), folder.join(file));
-        }
+    if !folder.exists() && before.is_dir() {
+        let _ = std::fs::rename(before, &folder);
     }
     folder
 }
@@ -192,9 +190,10 @@ mod tests {
         std::fs::write(base.join("eng-hub/projects.ron"), "[\"a\"]").unwrap();
         let folder = hub_folder(&base);
         assert_eq!(std::fs::read_to_string(folder.join("projects.ron")).unwrap(), "[\"a\"]");
+        assert!(!base.join("eng-hub").exists());
         // Once: what is kept now is not written over.
-        std::fs::write(folder.join("projects.ron"), "[]").unwrap();
-        assert_eq!(std::fs::read_to_string(hub_folder(&base).join("projects.ron")).unwrap(), "[]");
+        std::fs::create_dir_all(base.join("eng-hub")).unwrap();
+        assert_eq!(std::fs::read_to_string(hub_folder(&base).join("projects.ron")).unwrap(), "[\"a\"]");
         std::fs::remove_dir_all(&base).unwrap();
     }
 }

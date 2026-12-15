@@ -3,7 +3,7 @@
 # writes this file again.
 
 SESSION_VERSION = 2
-NODES_KEY = "eng_nodes"
+NODES_KEY = "fauri_nodes"
 GENERATED_SHADER = "// fauri: generated from Blender nodes"
 NODE_SHADERS = "shaders/nodes"
 BLOCK_TIME = "Engine Time"

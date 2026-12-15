@@ -30,7 +30,7 @@ def sync(game):
     from . import renamed
     moved = renamed.apply()
     if moved:
-        print(f"Engine: {moved} component(s) moved to the engine's crate names of now")
+        print(f"Engine: {moved} name(s) of an older file moved to those of now")
     return None
 
 

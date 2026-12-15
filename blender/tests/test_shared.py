@@ -69,7 +69,7 @@ import bpy
 for material in bpy.data.materials:
     roughness = material.node_tree.nodes["Principled BSDF"].inputs["Roughness"].default_value if material.name == "paint" else None
     groups = [node.node_tree.name for node in material.node_tree.nodes if node.type == "GROUP"]
-    print("PROBE library", material.name, material.asset_data is not None, material.use_fake_user, "eng_nodes" in material, roughness, groups)
+    print("PROBE library", material.name, material.asset_data is not None, material.use_fake_user, "fauri_nodes" in material, roughness, groups)
 print("PROBE images", sorted(image.name for image in bpy.data.images))
 """
 

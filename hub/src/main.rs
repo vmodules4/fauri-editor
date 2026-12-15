@@ -140,7 +140,7 @@ fn main() -> AppExit {
     let entries = projects::all(root.as_deref(), &added);
     let status = projects::count(&entries, root.as_deref());
     let position = if shots.is_empty() { default() } else { bevy::window::WindowPosition::At(IVec2::new(-20_000, -20_000)) };
-    let window = Window { title: "Engine Hub".into(), resolution: (1040, 680).into(), position, focused: shots.is_empty(), ..default() };
+    let window = Window { title: "Fauri Hub".into(), resolution: (1040, 680).into(), position, focused: shots.is_empty(), ..default() };
     shots.sort_by(|one, other| one.0.total_cmp(&other.0));
     let last = shots.last().map(|shot| shot.0);
     App::new()

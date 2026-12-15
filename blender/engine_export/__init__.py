@@ -1,4 +1,4 @@
-# Engine Export: saving a .blend of a game (a folder with project.ron above it) exports it to
+# Fauri Export: saving a .blend of a game (a folder with project.ron above it) exports it to
 # <its folder>/export/<name>.glb and asks the engine to import it (`save`), so the open editor
 # shows the change. Errors show in a popup and in the sidebar panel (3D view, N, tab Engine);
 # the panel also exports by hand. The component types are the game's registry.json, loaded into

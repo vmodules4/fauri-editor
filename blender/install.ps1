@@ -1,4 +1,4 @@
-# Installs (or updates) the Engine Export add-on into a Blender 5.2+:
+# Installs (or updates) the Fauri Export add-on into a Blender 5.2+:
 #
 #   pwsh editor/blender/install.ps1 -Blender "C:\Program Files\Blender Foundation\Blender 5.2\blender.exe"
 #   pwsh editor/blender/install.ps1 -Zip dist/Hub/engine_export.zip     # only pack it

@@ -1,4 +1,4 @@
-# Every object of a game's .blend has a lasting id, the custom property `eng_id` (exported as
+# Every object of a game's .blend has a lasting id, the custom property `fauri_id` (exported as
 # glTF extras, `SourceId` on the entity): the same after the object is renamed or moved in its
 # tree, so the engine's editor and Blender mean the same object by it.
 #
@@ -8,7 +8,7 @@
 
 import bpy
 
-KEY = "eng_id"
+KEY = "fauri_id"
 
 
 def fnv(text):

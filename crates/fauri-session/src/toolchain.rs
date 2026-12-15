@@ -1,5 +1,5 @@
 //! Making a Blender ready for the engine. The add-ons the engine needs are put into whatever
-//! Blender is used ([`prepare`], [`choose`]): Skein and Engine Export, the latter copied from
+//! Blender is used ([`prepare`], [`choose`]): Skein and Fauri Export, the latter copied from
 //! this build so it is never older than the hub - a Blender already on the machine
 //! (`blenders`) gets nothing else. For a machine without one the hub installs its own
 //! ([`install`]): a pinned version unpacked into the hub's folder (`fauri-hub/tools` in the
@@ -45,9 +45,7 @@ pub fn folder() -> Result<PathBuf, String> {
         return Ok(PathBuf::from(chosen));
     }
     let base = std::env::var_os("LOCALAPPDATA").or_else(|| std::env::var_os("XDG_DATA_HOME")).map(PathBuf::from).ok_or("no folder for the hub's programs (LOCALAPPDATA)")?;
-    let (tools, before) = (tools::hub_folder(&base).join("tools"), base.join("eng-hub").join("tools"));
-    // A Blender installed before the engine had its name stays where it is.
-    Ok(if !tools.exists() && before.is_dir() { before } else { tools })
+    Ok(tools::hub_folder(&base).join("tools"))
 }
 
 /// The executable of the Blender the hub installs, installed or not.
@@ -142,7 +140,7 @@ pub fn prepared(blender: &Path) -> bool {
     mark(blender).is_ok_and(|mark| Settings::load().prepared.as_deref() == Some(mark.as_str()))
 }
 
-/// Puts Skein and this build's Engine Export into `blender` and turns them on, unless that was
+/// Puts Skein and this build's Fauri Export into `blender` and turns them on, unless that was
 /// done already with these very files. Skein (33 KB) is downloaded when that Blender has none.
 pub fn prepare(blender: &Path, say: &mut dyn FnMut(String)) -> Result<(), String> {
     let mark = mark(blender)?;

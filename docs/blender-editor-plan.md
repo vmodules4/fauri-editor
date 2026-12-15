@@ -163,7 +163,7 @@
 
 ### 4. Экспорт по сохранению (1–2 дня) — сделан
 
-Сделано: аддон Blender **Engine Export** (`editor/blender/engine_export/`, ставится
+Сделано: аддон Blender **Fauri Export** (`editor/blender/engine_export/`, ставится
 `editor/blender/install.ps1` или из `engine_export.zip`, который кладёт `build-hub.ps1`). На
 сохранение `.blend` внутри папки игры (выше есть `import.ron`) он экспортирует
 `art/export/<имя>.glb` с `types.json` и в фоне запускает конвертер на этот файл

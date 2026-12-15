@@ -74,7 +74,7 @@ pub fn fill(list: &mut ChildSpawnerCommands, shown: &Shown) {
         let line = format!("Blender {} ({} download), kept in the hub's own folder with its own settings: no other Blender is touched.", toolchain::BLENDER_VERSION, toolchain::BLENDER.size);
         card(list, "The hub's own Blender", line, |row| quiet(row, "Download and install", Does::Install));
     }
-    note(list, "The add-ons: Engine Export (the engine's own, from this hub) and Skein (the components panel, 33 KB download when missing).");
+    note(list, "The add-ons: Fauri Export (the engine's own, from this hub) and Skein (the components panel, 33 KB download when missing).");
 
     heading(list, "The engine's programs");
     for (name, place) in &scan.programs {

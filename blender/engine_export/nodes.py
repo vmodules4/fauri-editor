@@ -1,5 +1,5 @@
 # A material made of Blender's shader nodes becomes a shader of the game: before the export
-# its nodes are written into the material (`eng_nodes`, a custom property that the export
+# its nodes are written into the material (`fauri_nodes`, a custom property that the export
 # carries as glTF extras), and the engine's converter generates the shader from them
 # (asset-import, `blender/nodes`). Which nodes it knows, and how their numbers become constants
 # and parameters, is said there and in the README.

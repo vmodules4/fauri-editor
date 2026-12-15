@@ -1,5 +1,5 @@
 # A .blend -> the .glb the converter (editor/tools/asset-import, `blender` section) reads,
-# without the window (the Engine Export add-on does
+# without the window (the Fauri Export add-on does
 # the same on save):
 #
 #   blender --background <file.blend> --python editor/blender/export_glb.py -- <out.glb>

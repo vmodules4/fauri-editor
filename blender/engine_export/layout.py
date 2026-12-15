@@ -9,12 +9,12 @@
 # the editor's window goes over it (dock.py). `split` makes it by halving the window's largest
 # 3D view, `view` maximises it the way Ctrl+Space does (and comes back the same way).
 #
-# The choice is kept on the screen (`eng_layout`, saved with the file's layout). A screen that
+# The choice is kept on the screen (`fauri_layout`, saved with the file's layout). A screen that
 # has none yet gets the add-on's "Layout on open"; an area closed or made by hand is a choice.
 
 import bpy
 
-MARK = "eng_layout"
+MARK = "fauri_layout"
 ORDER = ("blender", "split", "view")
 
 

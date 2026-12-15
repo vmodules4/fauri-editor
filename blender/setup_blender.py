@@ -3,7 +3,7 @@
 #
 #   blender --background --python editor/blender/setup_blender.py -- <engine_export folder> <fauri executable> [<Skein zip>]
 #
-# * Engine Export: this build's files copied into Blender's own extensions folder (so the
+# * Fauri Export: this build's files copied into Blender's own extensions folder (so the
 #   add-on is never older than the hub) and turned on, with the `fauri` it calls;
 # * Skein: installed from the zip when Blender has none ("SKEIN MISSING" and exit code 3 when
 #   it has none and no zip is given), and turned on.

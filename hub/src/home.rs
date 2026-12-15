@@ -11,7 +11,7 @@ use crate::{Does, Hub};
 pub fn fill(node: &mut ChildSpawnerCommands, part: Part, hub: &Hub, session: &Session) {
     match part {
         Part::Side => {
-            node.spawn(label("Engine Hub", 18.0, TEXT));
+            node.spawn(label("Fauri Hub", 18.0, TEXT));
             node.spawn(label("Pick a project to work on. Its scenes, the game and the tools are on its page.", 12.0, DIM));
         }
         Part::Head => {

@@ -13,7 +13,7 @@
 #   (a prefab) - as the engine's editor does.
 #
 # The views and the colour management are set once a file, and the views then look at the whole
-# scene (`eng_look` on the scene, saved with it): after that they are the artist's to change.
+# scene (`fauri_look` on the scene, saved with it): after that they are the artist's to change.
 # A material with a shader of the game's own shows by its look (looks.py).
 
 import bpy
@@ -21,7 +21,7 @@ import bpy
 from . import skein
 
 VERSION = 1
-MARK = "eng_look"
+MARK = "fauri_look"
 LIGHTING = "fauri_scene::data::SceneLighting"
 
 
@@ -50,14 +50,14 @@ def world(colour):
         scene.world = bpy.data.worlds.new("World")
     scene.world.use_nodes = True
     tree = scene.world.node_tree
-    light = tree.nodes.get("eng_ambient")
+    light = tree.nodes.get("fauri_ambient")
     if light is None:
         # Ours from here on: what the camera sees is the backdrop, everything else the light.
         tree.nodes.clear()
         light = tree.nodes.new("ShaderNodeBackground")
-        light.name = "eng_ambient"
+        light.name = "fauri_ambient"
         backdrop = tree.nodes.new("ShaderNodeBackground")
-        backdrop.name = "eng_backdrop"
+        backdrop.name = "fauri_backdrop"
         backdrop.inputs[0].default_value = BACKDROP
         path = tree.nodes.new("ShaderNodeLightPath")
         mix = tree.nodes.new("ShaderNodeMixShader")

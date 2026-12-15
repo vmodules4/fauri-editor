@@ -5,7 +5,7 @@
 #
 # In the folder: fauri-hub.exe and fauri-editor.exe (the one editor of every project). The hub
 # lists the projects added by hand (and, with --root, the ones under that folder). Also what the hub's
-# session runs: the `fauri` command (fauri.exe, which Blender's Engine Export add-on finds here
+# session runs: the `fauri` command (fauri.exe, which Blender's Fauri Export add-on finds here
 # too), the converter (asset-import.exe) and the engine's Blender scripts (blender/); and that
 # add-on packed (engine_export.zip, installed by blender/install.ps1 or Install from Disk).
 param([string]$Out, [switch]$Debug)
