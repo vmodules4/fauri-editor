@@ -6,9 +6,16 @@ name: Build
 #   run's artifacts, which GitHub hands out as zip files. Name a tag to publish them as a
 #   release too.
 # * A tag v*: all three systems, published as the release of that tag.
+# * A new Cargo.lock on main: all three systems, nothing published. This run fills the cache.
+#
+# The cache holds the built dependencies (the engine, Bevy and the rest), keyed by Cargo.lock.
+# GitHub lets a tag's run read the caches of main but keeps what a tag's run saves to that tag
+# alone, so only runs on main save one, and a tag's run builds just the editor's own crates.
 on:
   push:
     tags: ['v*']
+    branches: [main]
+    paths: ['Cargo.lock', '.github/workflows/build.yml']
   workflow_dispatch:
     inputs:
       windows:
@@ -100,10 +107,12 @@ jobs:
           fi
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
+        with:
+          save-if: ${{ github.ref == 'refs/heads/main' }}
       - name: Linux packages
         if: runner.os == 'Linux'
         run: sudo apt-get update && sudo apt-get install -y --no-install-recommends pkg-config libasound2-dev libudev-dev libwayland-dev libxkbcommon-dev libx11-dev libxi-dev libxcursor-dev libxrandr-dev
-      - run: pwsh build-hub.ps1 -Out dist/FauriHub
+      - run: pwsh build-hub.ps1 -Out dist/FauriHub -Together
       # GitHub zips an artifact itself: this is what the button gives.
       - uses: actions/upload-artifact@v4
         with:
@@ -125,7 +134,7 @@ jobs:
 
   release:
     needs: hub
-    if: github.event_name == 'push' || inputs.release != ''
+    if: (github.event_name == 'push' && startsWith(github.ref, 'refs/tags/')) || inputs.release != ''
     runs-on: ubuntu-latest
     steps:
       - uses: actions/download-artifact@v4

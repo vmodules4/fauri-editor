@@ -1,7 +1,11 @@
 # Builds the hub with the editor as executables in one folder: no Cargo is needed to run them,
 # and nothing in the folder is of a game.
 #
-#   pwsh editor/build-hub.ps1 [-Out editor/dist/Hub] [-Debug]
+#   pwsh editor/build-hub.ps1 [-Out editor/dist/Hub] [-Debug] [-Together]
+#
+# -Together builds the four programs in one Cargo run: what they share is compiled once (a
+# clean machine, CI). Without it each is built alone, as the editor's own Rebuild (F5) does, so
+# the two share what is built.
 #
 # Works on Windows, Linux and macOS (PowerShell 7); the executables have no .exe elsewhere.
 #
@@ -10,7 +14,7 @@
 # session runs: the `fauri` command (fauri.exe, which Blender's Fauri Export add-on finds here
 # too), the converter (asset-import.exe) and the engine's Blender scripts (blender/); and that
 # add-on packed (engine_export.zip, installed by blender/install.ps1 or Install from Disk).
-param([string]$Out, [switch]$Debug)
+param([string]$Out, [switch]$Debug, [switch]$Together)
 $ErrorActionPreference = 'Stop'
 if (-not $Out) { $Out = "$PSScriptRoot/dist/Hub" }
 # Windows PowerShell 5 has no $IsWindows and runs on Windows only.
@@ -51,8 +55,14 @@ function Place($from, $to) {
 New-Item -ItemType Directory -Force $Out | Out-Null
 $manifest = "$PSScriptRoot/Cargo.toml"
 # (package, the executable it builds)
-foreach ($one in @(('fauri-hub', 'fauri-hub'), ('fauri-editor-app', 'fauri-editor'), ('fauri-asset-import', 'asset-import'), ('fauri-cli', 'fauri'))) {
-    Build $manifest $one[0]
+$programs = @(('fauri-hub', 'fauri-hub'), ('fauri-editor-app', 'fauri-editor'), ('fauri-asset-import', 'asset-import'), ('fauri-cli', 'fauri'))
+if ($Together) {
+    $packages = $programs | ForEach-Object { '-p'; $_[0] }
+    & cargo build @flags --manifest-path $manifest --target-dir $target @packages
+    if ($LASTEXITCODE) { throw 'building the hub failed' }
+}
+foreach ($one in $programs) {
+    if (-not $Together) { Build $manifest $one[0] }
     Place "$target/$profile/$($one[1])$exe" "$Out/$($one[1])$exe"
 }
 # The scripts the session runs Blender with (export_glb.py and the add-on's modules it imports).
