@@ -1,0 +1,147 @@
+name: Build
+
+# Builds the hub (hub, editor, `fauri`, converter, Blender add-on) into one folder per system.
+#
+# * The button (Actions > Build > Run workflow): pick the systems; the folders come out as the
+#   run's artifacts, which GitHub hands out as zip files. Name a tag to publish them as a
+#   release too.
+# * A tag v*: all three systems, published as the release of that tag.
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+    inputs:
+      windows:
+        description: Windows
+        type: boolean
+        default: true
+      linux:
+        description: Linux (experimental)
+        type: boolean
+        default: false
+      macos:
+        description: macOS (experimental)
+        type: boolean
+        default: false
+      release:
+        description: 'Publish as a release with this tag, e.g. v0.3.5 (empty: artifacts only)'
+        type: string
+        default: ''
+
+permissions:
+  contents: write
+
+env:
+  CARGO_TERM_COLOR: always
+  CARGO_NET_GIT_FETCH_WITH_CLI: true
+
+jobs:
+  access:
+    runs-on: ubuntu-latest
+    outputs:
+      ok: ${{ steps.probe.outputs.ok }}
+      systems: ${{ steps.plan.outputs.systems }}
+    steps:
+      # A tag builds all three; the button builds what is ticked. Linux and macOS are
+      # experimental: when one fails the others are still published.
+      - id: plan
+        env:
+          EVENT: ${{ github.event_name }}
+          WINDOWS: ${{ inputs.windows }}
+          LINUX: ${{ inputs.linux }}
+          MACOS: ${{ inputs.macos }}
+        run: |
+          windows='{"os":"windows-latest","name":"windows-x64","experimental":false}'
+          linux='{"os":"ubuntu-latest","name":"linux-x64","experimental":true}'
+          macos='{"os":"macos-latest","name":"macos-arm64","experimental":true}'
+          list=""
+          add() { list="${list:+$list,}$1"; }
+          if [ "$EVENT" = push ] || [ "$WINDOWS" = true ]; then add "$windows"; fi
+          if [ "$EVENT" = push ] || [ "$LINUX" = true ]; then add "$linux"; fi
+          if [ "$EVENT" = push ] || [ "$MACOS" = true ]; then add "$macos"; fi
+          echo "systems=[$list]" >> "$GITHUB_OUTPUT"
+      - id: probe
+        env:
+          TOKEN: ${{ secrets.FAURI_READ_TOKEN }}
+          GIT_TERMINAL_PROMPT: 0
+          # The repositories this one is built from.
+          NEEDS: fauri
+        run: |
+          host=github.com
+          if [ -n "$TOKEN" ]; then host="x-access-token:$TOKEN@github.com"; fi
+          ok=true
+          for repository in $NEEDS; do
+            if ! git ls-remote "https://$host/vmodules4/$repository.git" HEAD > /dev/null 2>&1; then
+              ok=false
+              echo "::warning::vmodules4/$repository cannot be read from here: the build is skipped. Make it public or set the FAURI_READ_TOKEN secret."
+            fi
+          done
+          echo "ok=$ok" >> "$GITHUB_OUTPUT"
+
+  hub:
+    needs: access
+    if: needs.access.outputs.ok == 'true' && needs.access.outputs.systems != '[]'
+    strategy:
+      fail-fast: false
+      matrix:
+        system: ${{ fromJSON(needs.access.outputs.systems) }}
+    name: hub (${{ matrix.system.name }})
+    runs-on: ${{ matrix.system.os }}
+    continue-on-error: ${{ matrix.system.experimental }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Read the private engine with the token, if there is one
+        shell: bash
+        env:
+          TOKEN: ${{ secrets.FAURI_READ_TOKEN }}
+        run: |
+          if [ -n "$TOKEN" ]; then
+            git config --global url."https://x-access-token:$TOKEN@github.com/vmodules4/".insteadOf "https://github.com/vmodules4/"
+          fi
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - name: Linux packages
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends pkg-config libasound2-dev libudev-dev libwayland-dev libxkbcommon-dev libx11-dev libxi-dev libxcursor-dev libxrandr-dev
+      - run: pwsh build-hub.ps1 -Out dist/FauriHub
+      # GitHub zips an artifact itself: this is what the button gives.
+      - uses: actions/upload-artifact@v4
+        with:
+          name: FauriHub-${{ matrix.system.name }}
+          path: dist/FauriHub
+          if-no-files-found: error
+      # For a release: one archive per system (tar keeps the executables executable).
+      - name: Pack
+        shell: pwsh
+        run: |
+          $name = 'FauriHub-${{ matrix.system.name }}'
+          if ($IsWindows) { Compress-Archive -Path dist/FauriHub/* -DestinationPath "$name.zip" }
+          else { tar -czf "$name.tar.gz" -C dist FauriHub }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: archive-${{ matrix.system.name }}
+          path: FauriHub-${{ matrix.system.name }}.*
+          retention-days: 1
+
+  release:
+    needs: hub
+    if: github.event_name == 'push' || inputs.release != ''
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: archive-*
+          merge-multiple: true
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ inputs.release || github.ref_name }}
+        run: |
+          sha256sum FauriHub-* > SHA256SUMS.txt
+          cat SHA256SUMS.txt
+          if gh release view "$TAG" > /dev/null 2>&1; then
+            gh release upload "$TAG" FauriHub-* SHA256SUMS.txt --clobber
+          else
+            gh release create "$TAG" FauriHub-* SHA256SUMS.txt --target "$GITHUB_SHA" --title "Fauri Hub $TAG" --generate-notes
+          fi

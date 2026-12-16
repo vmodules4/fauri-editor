@@ -9,7 +9,7 @@ param([string]$Blender, [string]$Zip)
 $ErrorActionPreference = 'Stop'
 if (-not $Zip) { $Zip = Join-Path ([IO.Path]::GetTempPath()) 'engine_export.zip' }
 New-Item -ItemType Directory -Force (Split-Path $Zip -Parent) | Out-Null
-$files = Get-ChildItem "$PSScriptRoot\engine_export" -File | Where-Object Extension -ne '.pyc'
+$files = Get-ChildItem "$PSScriptRoot/engine_export" -File | Where-Object Extension -ne '.pyc'
 Compress-Archive -Path $files.FullName -DestinationPath $Zip -Force
 Write-Host "packed $Zip"
 if ($Blender) {

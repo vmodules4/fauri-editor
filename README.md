@@ -5,28 +5,43 @@ projects, a scene viewer that draws them the way the game does, a Blender add-on
 command that ties them together. Scenes are made in Blender; the editor shows them and the
 importer turns them into game files on every save.
 
-Windows only for now.
+Made on Windows; Linux and macOS builds are experimental.
 
 ## Install
 
-Download `FauriHub-windows-x64.zip` from [Releases](https://github.com/vmodules4/fauri-editor/releases),
-unzip it anywhere and add the folder to `PATH`. Inside:
+Download the archive for your system from [Releases](https://github.com/vmodules4/fauri-editor/releases),
+unpack it anywhere and add the folder to `PATH`:
 
 ```
-fauri-hub.exe       the hub
-fauri-editor.exe    the scene viewer
-fauri.exe           the command line
-asset-import.exe    the converter Blender output goes through
-blender/            the add-on and scripts
+FauriHub-windows-x64.zip
+FauriHub-linux-x64.tar.gz      experimental
+FauriHub-macos-arm64.tar.gz    experimental
 ```
 
-Or build it yourself (Rust, about ten minutes the first time):
+Inside:
+
+```
+fauri-hub       the hub
+fauri-editor    the scene viewer
+fauri           the command line
+asset-import    the converter Blender output goes through
+blender/        the add-on and scripts
+```
+
+Only Windows is used day to day. On Linux and macOS the tools build, but the engine view inside
+the Blender window is Windows only, and nobody has worked in them yet.
+
+Or build it yourself (Rust and PowerShell 7, about ten minutes the first time):
 
 ```
 git clone https://github.com/vmodules4/fauri-editor
 cd fauri-editor
 pwsh build-hub.ps1          # -> dist/Hub
 ```
+
+In a fork you do not need a machine for that: **Actions > Build > Run workflow**, tick the
+systems, and download the folders from the finished run. Give it a tag name and it publishes a
+release as well.
 
 Blender 5.2 or newer is needed. `fauri tools` shows what was found on the machine,
 `fauri set blender <path to blender.exe>` picks one, `fauri tools install` downloads a private

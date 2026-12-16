@@ -3,6 +3,8 @@
 #
 #   pwsh editor/build-hub.ps1 [-Out editor/dist/Hub] [-Debug]
 #
+# Works on Windows, Linux and macOS (PowerShell 7); the executables have no .exe elsewhere.
+#
 # In the folder: fauri-hub.exe and fauri-editor.exe (the one editor of every project). The hub
 # lists the projects added by hand (and, with --root, the ones under that folder). Also what the hub's
 # session runs: the `fauri` command (fauri.exe, which Blender's Fauri Export add-on finds here
@@ -10,12 +12,14 @@
 # add-on packed (engine_export.zip, installed by blender/install.ps1 or Install from Disk).
 param([string]$Out, [switch]$Debug)
 $ErrorActionPreference = 'Stop'
-if (-not $Out) { $Out = "$PSScriptRoot\dist\Hub" }
+if (-not $Out) { $Out = "$PSScriptRoot/dist/Hub" }
+# Windows PowerShell 5 has no $IsWindows and runs on Windows only.
+$exe = if ($PSVersionTable.PSVersion.Major -lt 6 -or $IsWindows) { '.exe' } else { '' }
 $profile = if ($Debug) { 'debug' } else { 'release' }
 $flags = @()
 if (-not $Debug) { $flags += '--release' }
 # The workspace's target folder (a work folder's .cargo/config.toml may name a shared one).
-$target = (& cargo metadata --format-version 1 --no-deps --manifest-path "$PSScriptRoot\Cargo.toml" | ConvertFrom-Json).target_directory
+$target = (& cargo metadata --format-version 1 --no-deps --manifest-path "$PSScriptRoot/Cargo.toml" | ConvertFrom-Json).target_directory
 # An editor is built often: no whole-program pass (a game's release profile may have one). The
 # same settings as the editor's own Rebuild (F5), so the two share what is built.
 $env:CARGO_PROFILE_RELEASE_LTO = 'off'
@@ -32,7 +36,7 @@ function Place($from, $to) {
     # The first aside name no running executable holds: <name>.old.exe, <name>.old1.exe, ...
     $old = $null
     foreach ($number in '', 1, 2, 3, 4, 5, 6, 7) {
-        $name = [IO.Path]::ChangeExtension($to, "old$number.exe")
+        $name = if ($exe) { [IO.Path]::ChangeExtension($to, "old$number.exe") } else { "$to.old$number" }
         Remove-Item $name -Force -ErrorAction SilentlyContinue
         if (-not $old -and -not (Test-Path $name)) { $old = $name }
     }
@@ -45,20 +49,18 @@ function Place($from, $to) {
 }
 
 New-Item -ItemType Directory -Force $Out | Out-Null
-Build "$PSScriptRoot\Cargo.toml" 'fauri-hub'
-Build "$PSScriptRoot\Cargo.toml" 'fauri-editor-app'
-Place "$target\$profile\fauri-hub.exe" "$Out\fauri-hub.exe"
-Place "$target\$profile\fauri-editor.exe" "$Out\fauri-editor.exe"
-Build "$PSScriptRoot\Cargo.toml" 'fauri-asset-import'
-Place "$target\$profile\asset-import.exe" "$Out\asset-import.exe"
-Build "$PSScriptRoot\Cargo.toml" 'fauri-cli'
-Place "$target\$profile\fauri.exe" "$Out\fauri.exe"
+$manifest = "$PSScriptRoot/Cargo.toml"
+# (package, the executable it builds)
+foreach ($one in @(('fauri-hub', 'fauri-hub'), ('fauri-editor-app', 'fauri-editor'), ('fauri-asset-import', 'asset-import'), ('fauri-cli', 'fauri'))) {
+    Build $manifest $one[0]
+    Place "$target/$profile/$($one[1])$exe" "$Out/$($one[1])$exe"
+}
 # The scripts the session runs Blender with (export_glb.py and the add-on's modules it imports).
-Remove-Item "$Out\blender" -Recurse -Force -ErrorAction SilentlyContinue
-New-Item -ItemType Directory -Force "$Out\blender\engine_export" | Out-Null
-Copy-Item "$PSScriptRoot\blender\*.py" "$Out\blender"
-Copy-Item "$PSScriptRoot\blender\engine_export\*.py" "$Out\blender\engine_export"
-& "$PSScriptRoot\blender\install.ps1" -Zip "$Out\engine_export.zip"
+Remove-Item "$Out/blender" -Recurse -Force -ErrorAction SilentlyContinue
+New-Item -ItemType Directory -Force "$Out/blender/engine_export" | Out-Null
+Copy-Item "$PSScriptRoot/blender/*.py" "$Out/blender"
+Copy-Item "$PSScriptRoot/blender/engine_export/*.py" "$Out/blender/engine_export"
+& "$PSScriptRoot/blender/install.ps1" -Zip "$Out/engine_export.zip"
 
-Get-ChildItem $Out -Filter *.exe | Where-Object Name -notlike '*.old*.exe' | ForEach-Object { Write-Host ("{0,-28} {1,6:N0} MB" -f $_.Name, ($_.Length / 1MB)) }
-Write-Host "HUB  $Out\fauri-hub.exe"
+Get-ChildItem $Out -File | Where-Object { $_.Name -notlike '*.old*' -and ($_.Extension -eq '.exe' -or -not $_.Extension) } | ForEach-Object { Write-Host ("{0,-28} {1,6:N0} MB" -f $_.Name, ($_.Length / 1MB)) }
+Write-Host "HUB  $Out/fauri-hub$exe"
