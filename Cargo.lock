@@ -2498,7 +2498,7 @@ dependencies = [
 [[package]]
 name = "fauri-app-screens"
 version = "0.3.2"
-source = "git+https://github.com/vmodules4/fauri.git?tag=v0.3.2#4cf0ef41a33f4eca1219e88c80660bedbb92b654"
+source = "git+https://github.com/vmodules4/fauri.git?tag=v0.3.2#1b2889988e122c11e12728e19b2a6b15e534db50"
 dependencies = [
  "bevy",
 ]
@@ -2524,7 +2524,7 @@ dependencies = [
 [[package]]
 name = "fauri-assets-core"
 version = "0.3.2"
-source = "git+https://github.com/vmodules4/fauri.git?tag=v0.3.2#4cf0ef41a33f4eca1219e88c80660bedbb92b654"
+source = "git+https://github.com/vmodules4/fauri.git?tag=v0.3.2#1b2889988e122c11e12728e19b2a6b15e534db50"
 dependencies = [
  "bevy",
  "fauri-app-screens",
@@ -2545,7 +2545,7 @@ dependencies = [
 [[package]]
 name = "fauri-contract"
 version = "0.3.2"
-source = "git+https://github.com/vmodules4/fauri.git?tag=v0.3.2#4cf0ef41a33f4eca1219e88c80660bedbb92b654"
+source = "git+https://github.com/vmodules4/fauri.git?tag=v0.3.2#1b2889988e122c11e12728e19b2a6b15e534db50"
 
 [[package]]
 name = "fauri-editor"
@@ -2588,7 +2588,7 @@ dependencies = [
 [[package]]
 name = "fauri-graphics-core"
 version = "0.3.2"
-source = "git+https://github.com/vmodules4/fauri.git?tag=v0.3.2#4cf0ef41a33f4eca1219e88c80660bedbb92b654"
+source = "git+https://github.com/vmodules4/fauri.git?tag=v0.3.2#1b2889988e122c11e12728e19b2a6b15e534db50"
 dependencies = [
  "bevy",
  "fauri-assets-core",
@@ -2599,7 +2599,7 @@ dependencies = [
 [[package]]
 name = "fauri-graphics-edges"
 version = "0.3.2"
-source = "git+https://github.com/vmodules4/fauri.git?tag=v0.3.2#4cf0ef41a33f4eca1219e88c80660bedbb92b654"
+source = "git+https://github.com/vmodules4/fauri.git?tag=v0.3.2#1b2889988e122c11e12728e19b2a6b15e534db50"
 dependencies = [
  "bevy",
  "fauri-graphics-native",
@@ -2609,7 +2609,7 @@ dependencies = [
 [[package]]
 name = "fauri-graphics-native"
 version = "0.3.2"
-source = "git+https://github.com/vmodules4/fauri.git?tag=v0.3.2#4cf0ef41a33f4eca1219e88c80660bedbb92b654"
+source = "git+https://github.com/vmodules4/fauri.git?tag=v0.3.2#1b2889988e122c11e12728e19b2a6b15e534db50"
 dependencies = [
  "ash",
  "bevy",
@@ -2637,7 +2637,7 @@ dependencies = [
 [[package]]
 name = "fauri-input-core"
 version = "0.3.2"
-source = "git+https://github.com/vmodules4/fauri.git?tag=v0.3.2#4cf0ef41a33f4eca1219e88c80660bedbb92b654"
+source = "git+https://github.com/vmodules4/fauri.git?tag=v0.3.2#1b2889988e122c11e12728e19b2a6b15e534db50"
 dependencies = [
  "bevy",
 ]
@@ -2645,7 +2645,7 @@ dependencies = [
 [[package]]
 name = "fauri-input-desktop"
 version = "0.3.2"
-source = "git+https://github.com/vmodules4/fauri.git?tag=v0.3.2#4cf0ef41a33f4eca1219e88c80660bedbb92b654"
+source = "git+https://github.com/vmodules4/fauri.git?tag=v0.3.2#1b2889988e122c11e12728e19b2a6b15e534db50"
 dependencies = [
  "bevy",
  "fauri-input-core",
@@ -2654,7 +2654,7 @@ dependencies = [
 [[package]]
 name = "fauri-material"
 version = "0.3.2"
-source = "git+https://github.com/vmodules4/fauri.git?tag=v0.3.2#4cf0ef41a33f4eca1219e88c80660bedbb92b654"
+source = "git+https://github.com/vmodules4/fauri.git?tag=v0.3.2#1b2889988e122c11e12728e19b2a6b15e534db50"
 dependencies = [
  "bevy",
  "fauri-graphics-native",
@@ -2666,7 +2666,7 @@ dependencies = [
 [[package]]
 name = "fauri-scene"
 version = "0.3.2"
-source = "git+https://github.com/vmodules4/fauri.git?tag=v0.3.2#4cf0ef41a33f4eca1219e88c80660bedbb92b654"
+source = "git+https://github.com/vmodules4/fauri.git?tag=v0.3.2#1b2889988e122c11e12728e19b2a6b15e534db50"
 dependencies = [
  "bevy",
  "jackdaw_bsn",
@@ -2688,7 +2688,7 @@ dependencies = [
 [[package]]
 name = "fauri-shader-api"
 version = "0.3.2"
-source = "git+https://github.com/vmodules4/fauri.git?tag=v0.3.2#4cf0ef41a33f4eca1219e88c80660bedbb92b654"
+source = "git+https://github.com/vmodules4/fauri.git?tag=v0.3.2#1b2889988e122c11e12728e19b2a6b15e534db50"
 dependencies = [
  "bevy",
 ]
@@ -2696,7 +2696,7 @@ dependencies = [
 [[package]]
 name = "fauri-shell-desktop"
 version = "0.3.2"
-source = "git+https://github.com/vmodules4/fauri.git?tag=v0.3.2#4cf0ef41a33f4eca1219e88c80660bedbb92b654"
+source = "git+https://github.com/vmodules4/fauri.git?tag=v0.3.2#1b2889988e122c11e12728e19b2a6b15e534db50"
 dependencies = [
  "bevy",
  "fauri-app-screens",
