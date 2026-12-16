@@ -12,7 +12,7 @@ use std::sync::{Arc, Mutex};
 
 use bevy::prelude::*;
 use fauri_session::blenders::{self, Found};
-use fauri_session::{Game, toolchain, tools};
+use fauri_session::{Game, compiler, toolchain, tools};
 
 use crate::session::Session;
 use crate::{Hub, Page};
@@ -28,6 +28,9 @@ pub struct Scan {
     pub ready: bool,
     /// The hub's own Blender is installed.
     pub own: bool,
+    /// The compiler in use, as a line; why a game cannot be built with it yet.
+    pub compiler: Option<String>,
+    pub compiler_lacks: Option<&'static str>,
     /// The engine's programs, as lines for the person: name, where.
     pub programs: Vec<(&'static str, String)>,
     /// The disks are being searched for more Blenders.
@@ -73,6 +76,8 @@ fn scan(game: Option<Game>) -> Scan {
         found: blenders::find(),
         ready: used.as_ref().is_ok_and(|blender| blenders::refusal(blender).is_none() && toolchain::prepared(blender)),
         own: toolchain::managed().is_ok_and(|exe| exe.is_file()),
+        compiler: compiler::find().map(|_| compiler::line()),
+        compiler_lacks: compiler::lacks(),
         why: used.as_ref().err().cloned().unwrap_or_default(),
         used: used.ok(),
         programs: vec![("Editor", editor), ("Converter", converter), ("Command (fauri)", place(tools::fauri())), ("Blender scripts", place(tools::scripts()))],

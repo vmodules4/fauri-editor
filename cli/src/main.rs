@@ -8,11 +8,12 @@
 //! fauri new game <folder> [--name <title>]
 //! fauri new scene|prefab <name> [--game <folder>] [--open]
 //! fauri open <file.blend>
-//! fauri tools [install]
+//! fauri tools [install [compiler]]
 //! fauri run <action> [--game <folder>] [-- <further arguments>]
 //! fauri actions [--game <folder>]
 //! fauri devices
 //! fauri android build | push | bench | list [<build>] [...]   (see android.rs)
+//! fauri desktop build [--run] | run [--game <folder>] [-- <the game's arguments>]
 //! fauri check-names [--game <folder>]
 //! fauri edit <asset path> [<object id>...] [--game <folder>]
 //! fauri say <topic> <json> [--game <folder>]
@@ -20,6 +21,8 @@
 //! fauri serve <game folder>...
 //! fauri set blender <blender executable> | auto
 //! fauri set after-import on | off [--game <folder>]
+//! fauri set updates ask | auto | off
+//! fauri update [--check]
 //! ```
 //!
 //! * `import`: a `.blend` (or with none every stale source, `--force`: every source) -> the
@@ -33,8 +36,10 @@
 //!   the engine's template, imported at once; `--open`: then opened in Blender.
 //! * `open`: the file in Blender, and its scene in the project's open editor.
 //! * `tools`: where the programs are and which Blenders the machine has; `install`: download
-//!   the hub's own Blender. `set blender`: use that Blender (new enough): only the add-ons go
-//!   into it.
+//!   the hub's own Blender; `install compiler`: its own Rust, for a machine without one.
+//!   `set blender`: use that Blender (new enough): only the add-ons go into it.
+//! * `desktop`: the game built for this machine as a folder in `dist/` that runs without
+//!   Cargo (`project.ron`, `desktop`); `--run` and `run` start it.
 //! * `run`: one of the project's own actions (`project.ron`: play, build, send to a headset),
 //!   `actions` lists them; `devices`: the Android devices connected (adb).
 //! * `edit`: the asset's source in Blender with those objects selected (a Blender that has it
@@ -50,6 +55,7 @@
 
 mod act;
 mod android;
+mod desktop;
 mod commands;
 mod make;
 mod names;
@@ -110,7 +116,7 @@ impl Args {
 fn main() -> ExitCode {
     let mut args = std::env::args().skip(1);
     let command = args.next().unwrap_or_default();
-    let parsed = match Args::parse(args, &["--game", "--link", "--editor", "--abi", "--since", "--device", "--flags", "--seconds"]) {
+    let parsed = match Args::parse(args, &["--game", "--name", "--link", "--editor", "--abi", "--since", "--device", "--flags", "--seconds"]) {
         Ok(parsed) => parsed,
         Err(error) => return fail(&error),
     };
@@ -128,11 +134,13 @@ fn main() -> ExitCode {
         "actions" => act::actions(&parsed),
         "devices" => act::devices(&parsed),
         "android" => android::android(&parsed),
+        "desktop" => desktop::desktop(&parsed),
+        "update" => desktop::update(&parsed),
         "check-names" => names::check_names(&parsed),
         "edit" => make::edit(&parsed),
         "serve" => serve::serve(&parsed),
         "set" => commands::set(&parsed),
-        _ => Err("usage: fauri import | check | status | sources | new | open | run | actions | devices | android | check-names | edit | say | tools | report | serve | set  (see editor/README.md)".to_owned()),
+        _ => Err("usage: fauri import | check | status | sources | new | open | run | actions | devices | android | desktop | update | check-names | edit | say | tools | report | serve | set  (see editor/README.md)".to_owned()),
     };
     match done {
         Ok(true) => ExitCode::SUCCESS,

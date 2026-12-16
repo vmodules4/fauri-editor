@@ -6,7 +6,7 @@
 
 use bevy::prelude::*;
 use fauri_session::game::same;
-use fauri_session::{blenders, toolchain};
+use fauri_session::{blenders, compiler, toolchain};
 
 use crate::Does;
 use crate::page::Shown;
@@ -75,6 +75,23 @@ pub fn fill(list: &mut ChildSpawnerCommands, shown: &Shown) {
         card(list, "The hub's own Blender", line, |row| quiet(row, "Download and install", Does::Install));
     }
     note(list, "The add-ons: Fauri Export (the engine's own, from this hub) and Skein (the components panel, 33 KB download when missing).");
+
+    heading(list, "Compiler");
+    let installing = shown.session.service.view().jobs.into_iter().find(|job| !job.over() && job.title.starts_with("Install the compiler"));
+    match (&scan.compiler, installing) {
+        (_, Some(job)) => working(list, job.title.clone(), if job.text.is_empty() { "Waiting for the jobs before it.".to_owned() } else { job.text.clone() }),
+        (Some(line), None) => card(list, "Rust", line.clone(), |row| match scan.compiler_lacks {
+            None => chip(row, "ready", GOOD),
+            Some(_) => chip(row, "not complete", WARN),
+        }),
+        (None, None) => {
+            let line = format!("Rust {} ({}), kept in the hub's own folder: nothing is put into the system. Needed to play and build a game from its code.", compiler::RUST_VERSION, compiler::DOWNLOAD);
+            card(list, "No Rust on this machine", line, |row| quiet(row, "Download and install", Does::InstallCompiler));
+        }
+    }
+    if let Some(lacks) = scan.compiler_lacks.filter(|_| scan.compiler.is_some()) {
+        note(list, format!("Before a game can be built: {lacks}."));
+    }
 
     heading(list, "The engine's programs");
     for (name, place) in &scan.programs {

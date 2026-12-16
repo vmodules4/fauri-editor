@@ -140,6 +140,19 @@ impl Service {
         self.queue(dir, format!("Install Blender {}", crate::toolchain::BLENDER_VERSION), Work::Install)
     }
 
+    /// Queues the install of the hub's own compiler (a job of the project that asked).
+    pub fn install_compiler(&self, dir: &Path) -> Result<u64, String> {
+        self.queue(dir, format!("Install the compiler (Rust {})", crate::compiler::RUST_VERSION), Work::Compiler)
+    }
+
+    /// Queues the project's desktop build; `run`: the game is started when it is built, with
+    /// these arguments.
+    pub fn desktop(&self, dir: &Path, run: Option<Vec<String>>) -> Result<u64, String> {
+        let game = self.game(dir).ok_or("the session does not have that project open")?;
+        crate::desktop::folder(&game)?;
+        self.queue(dir, if run.is_some() { "Build and run".to_owned() } else { "Build for this computer".to_owned() }, Work::Desktop { run })
+    }
+
     /// Queues making a Blender already on the machine the one in use (refused at once when it
     /// is too old or no Blender).
     pub fn choose(&self, dir: &Path, blender: &Path) -> Result<u64, String> {

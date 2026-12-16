@@ -55,39 +55,69 @@ pub fn managed() -> Result<PathBuf, String> {
 
 /// Windows' own program of that name (its `tar` unpacks zip archives; another `tar` earlier on
 /// the PATH may not).
-fn system(name: &str) -> PathBuf {
+pub(crate) fn system(name: &str) -> PathBuf {
     let own = std::env::var_os("SystemRoot").map(|root| PathBuf::from(root).join("System32").join(format!("{name}.exe"))).filter(|file| file.is_file());
     own.unwrap_or_else(|| PathBuf::from(name))
 }
 
+/// Downloads `url` into `to` (through a `.part` file beside it).
+pub(crate) fn download(url: &str, to: &Path) -> Result<(), String> {
+    std::fs::create_dir_all(to.parent().unwrap_or(Path::new("."))).map_err(|error| error.to_string())?;
+    let part = to.with_extension("part");
+    let done = run(Command::new(system("curl")).args(["--location", "--fail", "--silent", "--show-error", "--output"]).arg(&part).arg(url))?;
+    if !done.ok {
+        let _ = std::fs::remove_file(&part);
+        return Err(format!("downloading {url} failed:\n{}", done.tail(3)));
+    }
+    std::fs::rename(&part, to).map_err(|error| error.to_string())
+}
+
 /// The archive on this machine, downloaded when it is nowhere yet.
-fn fetch(archive: &Archive, say: &mut dyn FnMut(String)) -> Result<PathBuf, String> {
+pub(crate) fn fetch(archive: &Archive, say: &mut dyn FnMut(String)) -> Result<PathBuf, String> {
     let given = std::env::var_os("FAURI_TOOLS_DOWNLOADS").map(|folder| PathBuf::from(folder).join(archive.file)).filter(|file| file.is_file());
     let kept = folder()?.join("download").join(archive.file);
     if let Some(file) = given.or_else(|| kept.is_file().then(|| kept.clone())) {
         return verified(archive, file);
     }
-    std::fs::create_dir_all(kept.parent().unwrap_or(Path::new("."))).map_err(|error| error.to_string())?;
     say(format!("downloading {} ({})...", archive.file, archive.size));
-    let part = kept.with_extension("part");
-    let done = run(Command::new(system("curl")).args(["--location", "--fail", "--silent", "--show-error", "--output"]).arg(&part).arg(archive.url))?;
-    if !done.ok {
-        let _ = std::fs::remove_file(&part);
-        return Err(format!("downloading {} failed:\n{}", archive.url, done.tail(3)));
-    }
-    std::fs::rename(&part, &kept).map_err(|error| error.to_string())?;
+    download(archive.url, &kept)?;
     verified(archive, kept)
+}
+
+/// The file's SHA-256, taken by the system's own program.
+pub(crate) fn sha256(file: &Path) -> Result<String, String> {
+    let mut command = if cfg!(windows) {
+        let mut command = Command::new(system("certutil"));
+        command.arg("-hashfile").arg(file).arg("SHA256");
+        command
+    } else if cfg!(target_os = "macos") {
+        let mut command = Command::new("shasum");
+        command.args(["-a", "256"]).arg(file);
+        command
+    } else {
+        let mut command = Command::new("sha256sum");
+        command.arg(file);
+        command
+    };
+    let done = run(&mut command)?;
+    done.text.lines().find_map(hash_in).ok_or_else(|| format!("cannot take the SHA-256 of {}:\n{}", file.display(), done.tail(3)))
 }
 
 /// The file, when its SHA-256 is the archive's.
 fn verified(archive: &Archive, file: PathBuf) -> Result<PathBuf, String> {
-    let done = run(Command::new(system("certutil")).arg("-hashfile").arg(&file).arg("SHA256"))?;
-    let hash = done.text.lines().map(|line| line.trim().replace(' ', "").to_lowercase()).find(|line| line.len() == 64 && line.chars().all(|c| c.is_ascii_hexdigit()));
-    match hash {
-        Some(hash) if hash == archive.sha256 => Ok(file),
-        Some(hash) => Err(format!("{} is not the file expected (SHA-256 {hash}): delete it and try again", file.display())),
-        None => Err(format!("cannot take the SHA-256 of {}:\n{}", file.display(), done.tail(3))),
+    match sha256(&file)? {
+        hash if hash == archive.sha256 => Ok(file),
+        hash => Err(format!("{} is not the file expected (SHA-256 {hash}): delete it and try again", file.display())),
     }
+}
+
+/// The SHA-256 a line of such a program's output carries: the whole line (certutil, which may
+/// space the bytes apart) or its first word (sha256sum, shasum).
+fn hash_in(line: &str) -> Option<String> {
+    let is_hash = |text: &str| text.len() == 64 && text.chars().all(|c| c.is_ascii_hexdigit());
+    let whole = line.trim().replace(' ', "").to_lowercase();
+    let first = line.split_whitespace().next().unwrap_or_default().to_lowercase();
+    [whole, first].into_iter().find(|text| is_hash(text))
 }
 
 /// Makes `blender` (one already on the machine) the Blender in use: it must be new enough,
@@ -166,4 +196,16 @@ pub fn prepare(blender: &Path, say: &mut dyn FnMut(String)) -> Result<(), String
     }
     settings.prepared = Some(mark);
     settings.save()
+}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn a_hash_is_read_from_each_program() {
+        let hash = "1fad54a676c3bb08fdcb5a2ae1eaaf02f8c492af02bd5ca292bcdbb28b6bb29a";
+        assert_eq!(super::hash_in(hash).as_deref(), Some(hash));
+        assert_eq!(super::hash_in(&format!("{hash}  blender.zip")).as_deref(), Some(hash));
+        assert_eq!(super::hash_in(&hash.to_uppercase().chars().flat_map(|c| [c, ' ']).collect::<String>()).as_deref(), Some(hash));
+        assert_eq!(super::hash_in("SHA256 hash of blender.zip:"), None);
+    }
 }
