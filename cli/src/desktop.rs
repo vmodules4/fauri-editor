@@ -14,7 +14,7 @@ pub fn desktop(args: &Args) -> Result<bool, String> {
     let game = Game::above(Path::new(args.value("--game").unwrap_or(".")))?;
     match args.plain.first().map(String::as_str) {
         Some("build") => {
-            let exe = desktop::build(&game, &mut |line| println!("{line}"))?;
+            let exe = desktop::build(&game, &mut fauri_session::step::print())?;
             println!("built {}", exe.display());
             if args.flag("--run") {
                 desktop::start(&game, &args.rest)?;
@@ -44,17 +44,7 @@ pub fn update(args: &Args) -> Result<bool, String> {
     let pieces: Vec<&str> = found.changed.iter().map(|piece| piece.name.as_str()).collect();
     println!("{} -> {}: {} MB to download ({})", now.version, found.list.version, found.megabytes(), pieces.join(", "));
     if !args.flag("--check") {
-        let mut last = String::new();
-        update::apply(&found, &mut |step| {
-            let line = match step {
-                update::Step::Downloading { piece, .. } => format!("downloading {piece}..."),
-                update::Step::Placing => "putting the new files in place...".to_owned(),
-            };
-            if line != last {
-                println!("{line}");
-                last = line;
-            }
-        })?;
+        update::apply(&found, &mut fauri_session::step::print())?;
         println!("{} is in place: it starts with the next launch", found.list.version);
     }
     Ok(true)

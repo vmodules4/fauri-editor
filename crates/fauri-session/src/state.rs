@@ -11,6 +11,7 @@ use crate::game::{Game, same};
 use crate::import::From;
 use crate::proto::{Envelope, Event, Job, JobState, Problem};
 use crate::sources::Source;
+use crate::step::Step;
 
 /// How many finished jobs are remembered.
 const KEPT: usize = 40;
@@ -100,7 +101,7 @@ impl State {
 
     pub fn enqueue(&mut self, game: &Game, title: String, work: Work) -> u64 {
         self.next += 1;
-        let job = Job { id: self.next, project: game.dir.clone(), title, state: JobState::Queued, text: String::new() };
+        let job = Job { id: self.next, project: game.dir.clone(), title, state: JobState::Queued, text: String::new(), part: None };
         self.jobs.push(job.clone());
         let over = self.jobs.iter().filter(|job| job.over()).count();
         if over > KEPT {
@@ -120,7 +121,7 @@ impl State {
     /// A job that runs on a thread of its own, beside the queue: listed as running at once.
     pub fn begin(&mut self, game: &Game, title: String) -> u64 {
         self.next += 1;
-        let job = Job { id: self.next, project: game.dir.clone(), title, state: JobState::Running, text: String::new() };
+        let job = Job { id: self.next, project: game.dir.clone(), title, state: JobState::Running, text: String::new(), part: None };
         self.jobs.push(job.clone());
         self.emit(&game.dir, 0, Event::Job(job));
         self.next
@@ -129,9 +130,19 @@ impl State {
     /// The job's new state, told to the listeners.
     pub fn update(&mut self, id: u64, state: JobState, text: String) {
         let Some(job) = self.jobs.iter_mut().find(|job| job.id == id) else { return };
-        (job.state, job.text) = (state, text);
+        (job.state, job.text, job.part) = (state, text, None);
         let job = job.clone();
         self.emit(&job.project.clone(), 0, Event::Job(job));
+    }
+
+    /// How far the running job is. Nothing a window is built of changes: [`State::version`]
+    /// stays, the listeners hear it.
+    pub fn step(&mut self, id: u64, step: Step) {
+        let Some(job) = self.jobs.iter_mut().find(|job| job.id == id) else { return };
+        (job.text, job.part) = (step.text, step.part);
+        let (version, job) = (self.version, job.clone());
+        self.emit(&job.project.clone(), 0, Event::Job(job));
+        self.version = version;
     }
 }
 

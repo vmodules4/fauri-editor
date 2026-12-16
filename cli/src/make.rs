@@ -107,12 +107,12 @@ pub fn say(args: &Args) -> Result<bool, String> {
 pub fn tools(args: &Args) -> Result<bool, String> {
     match args.plain.first().map(String::as_str) {
         Some("install") if args.plain.get(1).is_some_and(|what| what == "compiler") => {
-            fauri_session::compiler::install(&mut |line| println!("{line}"))?;
+            fauri_session::compiler::install(&mut fauri_session::step::print())?;
             println!("{}", fauri_session::compiler::line());
             Ok(true)
         }
         Some("install") => {
-            let blender = toolchain::install(&mut |line| println!("{line}"))?;
+            let blender = toolchain::install(&mut fauri_session::step::print())?;
             println!("Blender is ready: {}", blender.display());
             Ok(true)
         }

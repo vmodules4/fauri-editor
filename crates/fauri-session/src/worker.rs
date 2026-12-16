@@ -11,7 +11,8 @@ use std::time::{Duration, Instant};
 use crate::game::{Game, same};
 use crate::import::{Failure, From, import};
 use crate::proto::{Event, JobState};
-use crate::run::run;
+use crate::follow;
+use crate::step::Step;
 use crate::service::{Service, Task, Work};
 use crate::watch::Seen;
 
@@ -89,7 +90,7 @@ fn problem(game: &Game, source: &crate::sources::Source, failure: Failure) -> (S
 
 fn run_task(service: &Service, task: &Task) -> End {
     let game = &task.game;
-    let mut say = |text: String| service.state().update(task.id, JobState::Running, text);
+    let mut say = |step: Step| service.state().step(task.id, step);
     match &task.work {
         Work::Import { source, from, push } => {
             // What the project does after an import (send the assets to a headset), when the
@@ -106,7 +107,7 @@ fn run_task(service: &Service, task: &Task) -> End {
         Work::Command { key, program, args } => {
             let title = service.state().jobs.iter().find(|job| job.id == task.id).map(|job| job.title.clone()).unwrap_or_default();
             // Without a compiler `cargo` would only fail to start: say what to do instead.
-            let done = if program == "cargo" && crate::compiler::find().is_none() { Err(crate::compiler::MISSING.to_owned()) } else { run(&mut crate::tools::action(program, args, &game.dir)) };
+            let done = if program == "cargo" && crate::compiler::find().is_none() { Err(crate::compiler::MISSING.to_owned()) } else { follow::any(program, &mut crate::tools::action(program, args, &game.dir), &mut say) };
             let result = match done {
                 Ok(done) if done.ok => Ok(done.tail(1)),
                 Ok(done) => Err((key.clone(), title, done.tail(10))),

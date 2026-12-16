@@ -4,11 +4,17 @@
 
 use bevy::prelude::*;
 
-use super::{ACCENT, Row, Slot, fill};
+use fauri_editor_ui::{Progress, Tasks, Tone};
+
+use super::{Row, Slot, fill};
+use crate::session::Jobs;
 use crate::{Act, EditorToggles, Native, Viewpoint, fly, open::Opened, rebuild::Rebuild};
 
+/// The task of the toolbar's bar.
+pub(super) const GOING: &str = "going";
+
 pub(super) fn plugin(app: &mut App) {
-    app.add_systems(Update, (build, status));
+    app.add_systems(Update, (build, status, going));
 }
 
 /// A key as the toolbar names it: `KeyL` as `L`, `Digit1` as `1`.
@@ -30,7 +36,7 @@ fn build(
         .0
         .iter()
         .enumerate()
-        .map(|(index, toggle)| Row { color: if toggle.on { ACCENT } else { super::DIM }, ..Row::new(format!("{} [{}]", toggle.label, key_name(toggle.key)), Act::Toggle(index)) })
+        .map(|(index, toggle)| Row { tone: if toggle.on { Tone::Accent } else { Tone::Dim }, ..Row::new(format!("{} [{}]", toggle.label, key_name(toggle.key)), Act::Toggle(index)) })
         .collect();
     switches.push(Row::new(format!("Renderer: {} [F9]", if native.0 { "native" } else { "Bevy" }), Act::Renderer));
     switches.push(Row::new("Rebuild [F5]", Act::Rebuild));
@@ -43,7 +49,8 @@ fn build(
     }
 }
 
-fn status(opened: Res<Opened>, rebuild: Res<Rebuild>, fly: Res<fly::Fly>, mut shown: Local<String>, mut lines: Query<(&Slot, &mut Text)>) {
+#[allow(clippy::too_many_arguments)]
+fn status(opened: Res<Opened>, rebuild: Res<Rebuild>, jobs: Res<Jobs>, fly: Res<fly::Fly>, mut shown: Local<String>, mut lines: Query<(&Slot, &mut Text, &mut TextColor)>) {
     let what = match (&opened.path, &opened.error, opened.spawns) {
         (None, _, _) => "Nothing open: pick a file in Project".to_owned(),
         (Some(path), Some(error), _) => format!("{path}: NOT LOADED: {error}"),
@@ -51,14 +58,28 @@ fn status(opened: Res<Opened>, rebuild: Res<Rebuild>, fly: Res<fly::Fly>, mut sh
         (Some(path), None, 1) => path.clone(),
         (Some(path), None, spawns) => format!("{path}: reloaded {} time(s)", spawns - 1),
     };
-    let build = rebuild.status.as_ref().map(|status| format!("{status}   |   ")).unwrap_or_default();
-    let line = format!("{build}{what}   |   speed {:.2} m/s", fly.speed);
-    if *shown != line {
-        shown.clone_from(&line);
-        for (slot, mut text) in &mut lines {
-            if *slot == Slot::Status {
-                text.0.clone_from(&line);
-            }
-        }
+    let going = rebuild.status.clone().or_else(|| jobs.running().map(|job| job.title.clone()));
+    let line = format!("{}{what}   |   speed {:.2} m/s", going.map(|going| format!("{going}   |   ")).unwrap_or_default(), fly.speed);
+    if *shown == line {
+        return;
+    }
+    shown.clone_from(&line);
+    let tone = if opened.error.is_some() || rebuild.failed { Tone::Bad } else { Tone::Dim };
+    for (_, mut text, mut color) in lines.iter_mut().filter(|(slot, ..)| **slot == Slot::Status) {
+        (text.0, color.0) = (line.clone(), tone.color());
+    }
+}
+
+/// The bar of the rebuild, else of the session's running job (an import, a build asked for in
+/// the hub).
+fn going(rebuild: Res<Rebuild>, jobs: Res<Jobs>, mut tasks: ResMut<Tasks>, mut slots: Query<(&Slot, &mut Node)>) {
+    let now = rebuild.busy().then(|| rebuild.part).or_else(|| jobs.running().map(|job| job.part));
+    match now {
+        Some(part) => tasks.set(GOING, Progress::new("", part)),
+        None => tasks.end(GOING),
+    }
+    let display = if now.is_some() { Display::Flex } else { Display::None };
+    for (_, mut node) in slots.iter_mut().filter(|(slot, node)| **slot == Slot::Going && node.display != display) {
+        node.display = display;
     }
 }

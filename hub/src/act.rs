@@ -3,15 +3,15 @@
 
 use std::path::Path;
 
-use bevy::input::ButtonState;
-use bevy::input::keyboard::{Key, KeyboardInput};
 use bevy::prelude::*;
 use bevy::window::{Monitor, PrimaryMonitor};
+use fauri_editor_ui::{Fields, Pressed, Typed};
 use fauri_session::create::Kind;
 use fauri_session::launch;
 
 use crate::machine::Machine;
 use crate::session::Session;
+use crate::sources::NAME;
 use crate::start::{ask, editor, source, view};
 use crate::{Does, Hub, Page, Pick, Section, projects};
 
@@ -20,11 +20,9 @@ pub fn refresh(hub: &mut Hub) {
     hub.dirty = true;
 }
 
-pub fn press(buttons: Query<(&Interaction, &Does), Changed<Interaction>>, mut hub: ResMut<Hub>, mut machine: ResMut<Machine>, session: Res<Session>, monitors: Query<&Monitor, With<PrimaryMonitor>>) {
-    for (interaction, does) in &buttons {
-        if *interaction != Interaction::Pressed {
-            continue;
-        }
+#[allow(clippy::too_many_arguments)]
+pub fn press(mut pressed: MessageReader<Pressed<Does>>, mut hub: ResMut<Hub>, mut fields: ResMut<Fields>, mut machine: ResMut<Machine>, session: Res<Session>, monitors: Query<&Monitor, With<PrimaryMonitor>>) {
+    for Pressed(does) in pressed.read() {
         let project = match hub.page {
             Page::Project(index) => hub.entries.get(index).map(|entry| (index, entry.dir.clone())),
             Page::Projects => None,
@@ -37,7 +35,7 @@ pub fn press(buttons: Query<(&Interaction, &Does), Changed<Interaction>>, mut hu
                     Ok(()) => (hub.page, hub.section, hub.status) = (Page::Project(index), Section::default(), format!("{}: its sources are watched and imported when they change", dir.display())),
                     Err(error) => hub.status = error,
                 }
-                hub.name.clear();
+                fields.clear(NAME);
                 hub.dirty = true;
             }
             (Does::Back, _) => (hub.page, hub.dirty, hub.status) = (Page::Projects, true, projects::count(&hub.entries, hub.root.as_deref())),
@@ -65,7 +63,7 @@ pub fn press(buttons: Query<(&Interaction, &Does), Changed<Interaction>>, mut hu
                     source(&mut hub, &session, &monitors, index, &found.blend, &found.target);
                 }
             }
-            (Does::New(kind), Some((_, dir))) => create(&mut hub, &session, &dir, kind),
+            (Does::New(kind), Some((_, dir))) => create(&mut hub, &mut fields, &session, &dir, kind),
             (Does::Install, Some((_, dir))) => {
                 hub.status = match session.service.install(&dir) {
                     Ok(_) => "installing Blender...".to_owned(),
@@ -124,55 +122,36 @@ pub fn press(buttons: Query<(&Interaction, &Does), Changed<Interaction>>, mut hu
 }
 
 /// What a game started by the hub gets in an unattended run: no window on the screen, no sound.
+/// `FAURI_UNATTENDED_ARGS` says what else (a level, its moves), instead of quitting in a while.
 fn unattended_args() -> Vec<String> {
-    if launch::unattended() { ["--background", "--mute", "--exit-after", "20"].map(str::to_owned).to_vec() } else { Vec::new() }
+    if !launch::unattended() {
+        return Vec::new();
+    }
+    let more = std::env::var("FAURI_UNATTENDED_ARGS").unwrap_or_else(|_| "--exit-after 20".to_owned());
+    ["--background", "--mute"].into_iter().chain(more.split_whitespace()).map(str::to_owned).collect()
 }
 
 /// Makes the scene or prefab of the typed name.
-fn create(hub: &mut Hub, session: &Session, dir: &Path, kind: Kind) {
-    let name = hub.name.trim().to_owned();
+fn create(hub: &mut Hub, fields: &mut Fields, session: &Session, dir: &Path, kind: Kind) {
+    let name = fields.text(NAME).trim().to_owned();
     match session.service.create(dir, kind, &name) {
-        Ok(_) => (hub.status, hub.name) = (format!("making the {} {name}...", kind.word()), String::new()),
+        Ok(_) => {
+            hub.status = format!("making the {} {name}...", kind.word());
+            fields.clear(NAME);
+        }
         Err(error) => hub.status = if name.is_empty() { format!("type the new {}'s name first", kind.word()) } else { error },
     }
     hub.dirty = true;
 }
 
-/// In the Scenes and the Prefabs sections the keyboard types the new file's name; Enter makes
-/// it, Escape clears the name.
-pub fn type_name(mut keys: MessageReader<KeyboardInput>, mut hub: ResMut<Hub>, session: Res<Session>) {
-    for key in keys.read() {
-        let (Page::Project(index), ButtonState::Pressed) = (hub.page, key.state) else { continue };
-        let kind = match hub.section {
-            Section::Scenes => Kind::Scene,
-            Section::Prefabs => Kind::Prefab,
-            _ => continue,
-        };
-        match &key.logical_key {
-            Key::Enter if !hub.name.is_empty() => {
-                if let Some(dir) = hub.entries.get(index).map(|entry| entry.dir.clone()) {
-                    create(&mut hub, &session, &dir, kind);
-                }
-                continue;
-            }
-            Key::Escape => hub.name.clear(),
-            Key::Backspace => {
-                hub.name.pop();
-            }
-            Key::Space => hub.name.push('_'),
-            Key::Character(text) => {
-                let typed = text.chars().filter_map(|c| match c {
-                    'a'..='z' | '0'..='9' | '_' => Some(c),
-                    'A'..='Z' => Some(c.to_ascii_lowercase()),
-                    '-' => Some('_'),
-                    _ => None,
-                });
-                hub.name.extend(typed);
-            }
-            _ => continue,
-        }
-        hub.name.truncate(48);
+/// In the Scenes and the Prefabs sections the keyboard types the new file's name (the page
+/// says where it would go); Enter makes it.
+pub fn typed(mut typed: MessageReader<Typed>, mut hub: ResMut<Hub>, mut fields: ResMut<Fields>, session: Res<Session>) {
+    for typed in typed.read().filter(|typed| typed.field == NAME) {
         hub.dirty = true;
+        let (Page::Project(index), kind) = (hub.page, if hub.section == Section::Prefabs { Kind::Prefab } else { Kind::Scene }) else { continue };
+        if let Some(dir) = hub.entries.get(index).map(|entry| entry.dir.clone()).filter(|_| typed.entered) {
+            create(&mut hub, &mut fields, &session, &dir, kind);
+        }
     }
 }
-

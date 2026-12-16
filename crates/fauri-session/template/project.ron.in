@@ -3,7 +3,7 @@
     engine: Some("{{engine_version}}"),
     folders: ["scenes", "prefabs", "materials", "shaders"],
     actions: [
-        (name: "Play", program: "cargo", args: ["run"], detached: true),
+        (name: "Play", program: "cargo", args: ["run", "--"], detached: true),
         (name: "Build for Quest", program: "fauri", args: ["android", "build", "--fast"]),
         (name: "Install on Quest", program: "fauri", args: ["android", "build", "--fast", "--install"]),
     ],

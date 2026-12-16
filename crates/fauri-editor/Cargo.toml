@@ -13,6 +13,8 @@ bevy = { workspace = true, features = ["bevy_ui", "bevy_ui_render", "bevy_text",
 fauri-editor-api = { workspace = true }
 # The project's session (the hub's): the editor is one of its clients.
 fauri-session = { workspace = true }
+# What the panels are made of: the hub's elements.
+fauri-editor-ui = { workspace = true }
 fauri-contract = { workspace = true }
 fauri-scene = { workspace = true }
 fauri-input-core = { workspace = true }

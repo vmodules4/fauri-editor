@@ -10,8 +10,10 @@ use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 use bevy::prelude::*;
+use fauri_editor_ui::{Heard, Pressed, Progress, Tasks};
+use fauri_session::Step;
 use fauri_session::tools::Updates as Mode;
-use fauri_session::update::{self, Step, Update};
+use fauri_session::update::{self, Update};
 
 use crate::session::Session;
 use crate::{Does, Hub, Page, Section};
@@ -33,9 +35,8 @@ pub enum State {
     Found(Update),
     /// Found, and put off: only the sidebar says so.
     Later(Update),
-    /// Being downloaded: the piece, the bytes there, of how many.
-    Working { version: String, piece: String, done: u64, of: u64 },
-    Placing(String),
+    /// Being downloaded and put in place; how far it is, is the task [`TASK`].
+    Working(String),
     /// In place: that version starts with the next launch.
     Ready(String),
     /// In place, and the hub is about to start itself again.
@@ -43,27 +44,14 @@ pub enum State {
     Failed(String),
 }
 
-impl State {
-    /// What kind of thing is shown: a change of it builds the page again, numbers do not.
-    pub fn kind(&self) -> u8 {
-        match self {
-            State::Quiet => 0,
-            State::Checking => 1,
-            State::Newest => 2,
-            State::Found(_) => 3,
-            State::Later(_) => 4,
-            State::Working { .. } => 5,
-            State::Placing(_) => 6,
-            State::Ready(_) => 7,
-            State::Restarting(_) => 8,
-            State::Failed(_) => 9,
-        }
-    }
-}
+/// The update's bar.
+pub const TASK: &str = "update";
 
 #[derive(Default)]
 struct Shared {
     state: State,
+    /// How far the update is.
+    step: Option<Step>,
     /// The person asked to look now.
     asked: bool,
 }
@@ -87,12 +75,11 @@ fn set(shared: &Mutex<Shared>, state: State) {
 /// Downloads `found` and puts it in place; `restart`: the hub then starts itself again.
 fn install(shared: &Arc<Mutex<Shared>>, found: &Update, restart: bool) {
     let version = found.list.version.clone();
-    set(shared, State::Working { version: version.clone(), piece: String::new(), done: 0, of: found.bytes() });
+    set(shared, State::Working(version.clone()));
     let result = update::apply(found, &mut |step| {
-        set(shared, match step {
-            Step::Downloading { piece, done, of } => State::Working { version: version.clone(), piece, done, of },
-            Step::Placing => State::Placing(version.clone()),
-        });
+        if let Ok(mut shared) = shared.lock() {
+            shared.step = Some(step);
+        }
     });
     set(shared, match result {
         Ok(()) if restart => State::Restarting(version),
@@ -102,7 +89,7 @@ fn install(shared: &Arc<Mutex<Shared>>, found: &Update, restart: bool) {
 }
 
 pub fn plugin(app: &mut App) {
-    app.init_resource::<Updates>().add_systems(Startup, watch).add_systems(Update, (show, press, restart, crate::update_view::animate));
+    app.init_resource::<Updates>().add_systems(Startup, watch).add_systems(Update, (show, press, restart).after(Heard));
 }
 
 /// The thread that looks: at the start and every few hours by itself, at once when asked.
@@ -137,25 +124,28 @@ fn watch(updates: Res<Updates>) {
     });
 }
 
-fn show(mut updates: ResMut<Updates>, mut hub: ResMut<Hub>) {
-    let now = updates.shared.lock().map(|shared| shared.state.clone()).unwrap_or_default();
+fn show(mut updates: ResMut<Updates>, mut hub: ResMut<Hub>, mut tasks: ResMut<Tasks>) {
+    let (now, step) = updates.shared.lock().map(|mut shared| (shared.state.clone(), shared.step.take())).unwrap_or_default();
     if let (true, State::Found(found)) = (updates.at_once, &now) {
         let (shared, found) = (updates.shared.clone(), found.clone());
-        set(&shared, State::Working { version: found.list.version.clone(), piece: String::new(), done: 0, of: found.bytes() });
+        set(&shared, State::Working(found.list.version.clone()));
         std::thread::spawn(move || install(&shared, &found, true));
         return;
     }
+    if let Some(step) = step {
+        tasks.set(TASK, Progress::new(step.text, step.part));
+    }
     if now != updates.shown {
-        hub.dirty |= now.kind() != updates.shown.kind();
+        if !matches!(now, State::Working(_)) {
+            tasks.end(TASK);
+        }
+        hub.dirty = true;
         updates.shown = now;
     }
 }
 
-fn press(buttons: Query<(&Interaction, &Does), Changed<Interaction>>, updates: Res<Updates>) {
-    for (interaction, does) in &buttons {
-        if *interaction != Interaction::Pressed {
-            continue;
-        }
+fn press(mut pressed: MessageReader<Pressed<Does>>, updates: Res<Updates>) {
+    for Pressed(does) in pressed.read() {
         let shared = &updates.shared;
         match (does, &updates.shown) {
             (Does::Update, State::Found(found) | State::Later(found)) => {

@@ -101,6 +101,7 @@ pub fn ask(hub: &mut Hub, pick: Pick) {
         let dialog = rfd::FileDialog::new();
         send.send(match pick {
             Pick::Project => dialog.set_title("A project folder (with a project.ron)").pick_folder(),
+            Pick::Place => dialog.set_title("The folder to put the project in").pick_folder(),
             Pick::Blender => dialog.set_title("Blender's program (blender.exe)").add_filter("Blender", &["exe", ""]).pick_file(),
         })
     });

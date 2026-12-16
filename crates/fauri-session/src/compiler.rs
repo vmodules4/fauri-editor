@@ -13,35 +13,36 @@
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
-use crate::run::run;
-use crate::toolchain::{Archive, fetch, folder, system};
+use crate::follow::unpack;
+use crate::step::{Say, within};
+use crate::toolchain::{Archive, fetch, folder};
 
 pub const RUST_VERSION: &str = "1.99.1";
 
 macro_rules! part {
-    ($name:literal, $host:literal, $sha256:literal, $size:literal) => {
-        Archive { file: concat!($name, "-1.99.1-", $host, ".tar.xz"), url: concat!("https://static.rust-lang.org/dist/", $name, "-1.99.1-", $host, ".tar.xz"), sha256: $sha256, size: $size }
+    ($name:literal, $words:literal, $host:literal, $sha256:literal, $bytes:literal, $files:literal) => {
+        Archive { file: concat!($name, "-1.99.1-", $host, ".tar.xz"), url: concat!("https://static.rust-lang.org/dist/", $name, "-1.99.1-", $host, ".tar.xz"), sha256: $sha256, name: $words, bytes: $bytes, files: $files }
     };
 }
 
 /// This system's Rust: its name there and its parts (the compiler, Cargo, the standard library).
 #[cfg(all(windows, target_arch = "x86_64"))]
 static RUST: Option<(&str, [Archive; 3])> = Some(("x86_64-pc-windows-gnullvm", [
-    part!("rustc", "x86_64-pc-windows-gnullvm", "00eb55f0c1fd330a0f7b82d288b32648b867bd523e55039d69c5914804dd7ad5", "85 MB"),
-    part!("cargo", "x86_64-pc-windows-gnullvm", "44753601667a1b201c9e2e4233d8311e2e7d3321273d6041a07e3d4e7966025b", "9 MB"),
-    part!("rust-std", "x86_64-pc-windows-gnullvm", "8ddc26705e13c46530c898524b0d2657b7d416a25e8d9ffe369a97b23a619bf6", "28 MB"),
+    part!("rustc", "the Rust compiler", "x86_64-pc-windows-gnullvm", "00eb55f0c1fd330a0f7b82d288b32648b867bd523e55039d69c5914804dd7ad5", 89_015_764, 74),
+    part!("cargo", "Cargo", "x86_64-pc-windows-gnullvm", "44753601667a1b201c9e2e4233d8311e2e7d3321273d6041a07e3d4e7966025b", 9_810_636, 68),
+    part!("rust-std", "Rust's library", "x86_64-pc-windows-gnullvm", "8ddc26705e13c46530c898524b0d2657b7d416a25e8d9ffe369a97b23a619bf6", 28_986_460, 79),
 ]));
 #[cfg(all(target_os = "linux", target_arch = "x86_64"))]
 static RUST: Option<(&str, [Archive; 3])> = Some(("x86_64-unknown-linux-gnu", [
-    part!("rustc", "x86_64-unknown-linux-gnu", "2ff05ff9c08a90861e7f6e4065b40a8b87463b4576186fd613871c3e37f2091f", "80 MB"),
-    part!("cargo", "x86_64-unknown-linux-gnu", "53f3521949404d595efb06a55c12c5658d4ed1c75566f33d3d514eaebe70bd8a", "10 MB"),
-    part!("rust-std", "x86_64-unknown-linux-gnu", "109b074225bf5b9ea3820890876bfdf4ed161adbfaf94b2b4b5984c85ee5d958", "30 MB"),
+    part!("rustc", "the Rust compiler", "x86_64-unknown-linux-gnu", "2ff05ff9c08a90861e7f6e4065b40a8b87463b4576186fd613871c3e37f2091f", 84_098_960, 69),
+    part!("cargo", "Cargo", "x86_64-unknown-linux-gnu", "53f3521949404d595efb06a55c12c5658d4ed1c75566f33d3d514eaebe70bd8a", 10_954_816, 68),
+    part!("rust-std", "Rust's library", "x86_64-unknown-linux-gnu", "109b074225bf5b9ea3820890876bfdf4ed161adbfaf94b2b4b5984c85ee5d958", 31_563_228, 82),
 ]));
 #[cfg(all(target_os = "macos", target_arch = "aarch64"))]
 static RUST: Option<(&str, [Archive; 3])> = Some(("aarch64-apple-darwin", [
-    part!("rustc", "aarch64-apple-darwin", "23948a0a9c162fd2952defb3fb0462c44e8fcfd1a4ab8a274a1e1bdb2cf810a3", "48 MB"),
-    part!("cargo", "aarch64-apple-darwin", "685e563d94db1f003ffa5f5831439eec02569b9950b69867953c8213269c1eaf", "9 MB"),
-    part!("rust-std", "aarch64-apple-darwin", "fe79d6ab5a0321de26463999d8c112b8ad3eafbcbcf822d66a2300b45dde1031", "29 MB"),
+    part!("rustc", "the Rust compiler", "aarch64-apple-darwin", "23948a0a9c162fd2952defb3fb0462c44e8fcfd1a4ab8a274a1e1bdb2cf810a3", 50_728_492, 72),
+    part!("cargo", "Cargo", "aarch64-apple-darwin", "685e563d94db1f003ffa5f5831439eec02569b9950b69867953c8213269c1eaf", 8_950_664, 68),
+    part!("rust-std", "Rust's library", "aarch64-apple-darwin", "fe79d6ab5a0321de26463999d8c112b8ad3eafbcbcf822d66a2300b45dde1031", 30_709_240, 78),
 ]));
 #[cfg(not(any(all(windows, target_arch = "x86_64"), all(target_os = "linux", target_arch = "x86_64"), all(target_os = "macos", target_arch = "aarch64"))))]
 static RUST: Option<(&str, [Archive; 3])> = None;
@@ -51,7 +52,9 @@ const MINGW: Archive = Archive {
     file: "llvm-mingw-20261202-ucrt-x86_64.zip",
     url: "https://github.com/mstorsjo/llvm-mingw/releases/download/20261202/llvm-mingw-20261202-ucrt-x86_64.zip",
     sha256: "89853ceeae5863c9e69b13576d0da910b586aff5b250a3a4c2951cd71b497158",
-    size: "182 MB",
+    name: "the linker and the C compiler",
+    bytes: 190_692_164,
+    files: 9315,
 };
 
 /// What [`install`] downloads, for the person who is asked to wait.
@@ -143,40 +146,30 @@ pub fn line() -> String {
     }
 }
 
-/// Unpacks `archive` into `to`, without the first `strip` folders of its paths.
-fn unpack(archive: &Path, to: &Path, strip: usize) -> Result<(), String> {
-    std::fs::create_dir_all(to).map_err(|error| error.to_string())?;
-    let done = run(Command::new(system("tar")).arg("-xf").arg(archive).arg("-C").arg(to).arg(format!("--strip-components={strip}")))?;
-    if !done.ok {
-        return Err(format!("unpacking {} failed:\n{}", archive.display(), done.tail(4)));
-    }
-    // The download is not needed again.
-    let _ = std::fs::remove_file(archive);
-    Ok(())
-}
-
 /// Installs the hub's own compiler, unless it is there already.
-pub fn install(say: &mut dyn FnMut(String)) -> Result<(), String> {
+pub fn install(say: Say) -> Result<(), String> {
     let (_, parts) = RUST.as_ref().ok_or("the hub has no Rust for this system: install Rust (rustup.rs)")?;
-    let mark = |home: &Path| std::fs::write(home.join(READY), RUST_VERSION).map_err(|error| error.to_string());
-    let rust = rust_home()?;
-    if !rust.join(READY).is_file() {
-        let _ = std::fs::remove_dir_all(&rust);
-        for part in parts {
-            let archive = fetch(part, say)?;
-            say(format!("unpacking {}...", part.file));
-            // <archive's name>/<part>/{bin, lib}: the parts make one folder.
-            unpack(&archive, &rust, 2)?;
-        }
-        mark(&rust)?;
+    let (rust, mingw) = (rust_home()?, mingw_home()?);
+    // <archive's name>/<part>/{bin, lib}: Rust's parts make one folder.
+    let mut homes: Vec<(&Path, Vec<&Archive>, usize)> = vec![(&rust, parts.iter().collect(), 2)];
+    if cfg!(windows) {
+        homes.push((&mingw, vec![&MINGW], 1));
     }
-    let mingw = mingw_home()?;
-    if cfg!(windows) && !mingw.join(READY).is_file() {
-        let _ = std::fs::remove_dir_all(&mingw);
-        let archive = fetch(&MINGW, say)?;
-        say(format!("unpacking {}...", MINGW.file));
-        unpack(&archive, &mingw, 1)?;
-        mark(&mingw)?;
+    homes.retain(|(home, ..)| !home.join(READY).is_file());
+    // Each archive has its share of the bar by its size: most of it to download, the rest to unpack.
+    let all: u64 = homes.iter().flat_map(|(_, archives, _)| archives).map(|archive| archive.bytes).sum();
+    let mut before = 0;
+    for (home, archives, strip) in homes {
+        let _ = std::fs::remove_dir_all(home);
+        for archive in archives {
+            let at = |part: f32| (before as f32 + archive.bytes as f32 * part) / all as f32;
+            let file = fetch(archive, &mut within(say, at(0.0), at(0.6)))?;
+            unpack(&file, home, strip, archive.files, archive.name, &mut within(say, at(0.6), at(1.0)))?;
+            // The download is not needed again.
+            let _ = std::fs::remove_file(file);
+            before += archive.bytes;
+        }
+        std::fs::write(home.join(READY), RUST_VERSION).map_err(|error| error.to_string())?;
     }
     own().map(|_| ()).ok_or_else(|| "the compiler was unpacked, but its cargo is not where it should be".to_owned())
 }

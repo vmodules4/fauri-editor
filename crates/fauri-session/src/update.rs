@@ -14,6 +14,7 @@ use std::path::{Path, PathBuf};
 
 use serde::{Deserialize, Serialize};
 
+use crate::step::{Say, Step, megabytes};
 use crate::toolchain::{download, download_with, sha256};
 use crate::tools::{Settings, Updates, beside};
 
@@ -58,15 +59,6 @@ impl Update {
     pub fn megabytes(&self) -> u64 {
         self.bytes().div_ceil(1024 * 1024)
     }
-}
-
-/// How far an update is.
-#[derive(Debug, Clone, PartialEq)]
-pub enum Step {
-    /// That piece is being downloaded: the bytes there of all there are to download.
-    Downloading { piece: String, done: u64, of: u64 },
-    /// Everything is downloaded and checked: the files are being put in place.
-    Placing,
 }
 
 /// The hub's folder, when it is a released hub's.
@@ -157,8 +149,11 @@ fn unpack(archive: &Path, to: &Path) -> Result<(), String> {
     Ok(())
 }
 
+/// The share of an update's bar the download has.
+const DOWNLOAD: f32 = 0.95;
+
 /// Downloads the changed pieces and puts them into the hub's folder, saying how far it is.
-pub fn apply(update: &Update, say: &mut dyn FnMut(Step)) -> Result<(), String> {
+pub fn apply(update: &Update, say: Say) -> Result<(), String> {
     let home = home().ok_or("this hub was built from the sources: build it again instead")?;
     let stage = home.join("update");
     let unpacked = stage.join("new");
@@ -166,9 +161,13 @@ pub fn apply(update: &Update, say: &mut dyn FnMut(Step)) -> Result<(), String> {
     let (mut before, of) = (0, update.bytes());
     for piece in &update.changed {
         let archive = below(&stage, &piece.asset)?;
-        download_with(&place(&piece.asset, &update.list.version), &archive, &mut |bytes| say(Step::Downloading { piece: piece.name.clone(), done: (before + bytes.min(piece.size)).min(of), of }))?;
+        let downloading = |bytes: u64| {
+            let done = (before + bytes.min(piece.size)).min(of);
+            Step::new(format!("Downloading the {}: {}", piece.name, megabytes(done, of)), DOWNLOAD * done as f32 / of.max(1) as f32)
+        };
+        download_with(&place(&piece.asset, &update.list.version), &archive, &mut |bytes| say(downloading(bytes)))?;
+        say(downloading(piece.size));
         before += piece.size;
-        say(Step::Downloading { piece: piece.name.clone(), done: before, of });
         if sha256(&archive)? != piece.sha256 {
             let _ = std::fs::remove_file(&archive);
             return Err(format!("{} is not the file the list names: try again", piece.asset));
@@ -177,7 +176,7 @@ pub fn apply(update: &Update, say: &mut dyn FnMut(Step)) -> Result<(), String> {
         let _ = std::fs::remove_file(&archive);
     }
     // Everything is here and checked: only now is the folder changed.
-    say(Step::Placing);
+    say(Step::new("Putting the new files in place", DOWNLOAD));
     for file in update.changed.iter().flat_map(|piece| &piece.files) {
         put(&below(&unpacked, file)?, &below(&home, file)?)?;
     }

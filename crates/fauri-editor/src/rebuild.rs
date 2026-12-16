@@ -10,14 +10,13 @@
 //! hub's folder. A failed build puts the old one back and leaves the editor running; all of
 //! Cargo's output is in `fauri-editor-rebuild.log` of the temp folder.
 
-use std::io::{BufRead, BufReader, Write};
 use std::path::{Path, PathBuf};
-use std::process::{Command, Stdio};
 use std::sync::Mutex;
 use std::sync::mpsc::{Receiver, Sender, channel};
 
 use bevy::prelude::*;
 use fauri_editor_api::project;
+use fauri_session::Step;
 
 use crate::Act;
 
@@ -37,10 +36,14 @@ pub(crate) struct Rebuild {
     running: Option<Mutex<Receiver<News>>>,
     /// The toolbar's line about the build.
     pub status: Option<String>,
+    /// How far the build is, 0 to 1, when it is known.
+    pub part: Option<f32>,
+    /// The last build failed: `status` says why.
+    pub failed: bool,
 }
 
 enum News {
-    Line(String),
+    Step(Step),
     Done(Result<(), String>),
 }
 
@@ -101,7 +104,7 @@ fn start(mut acts: MessageReader<Act>, plan: Res<Plan>, mut rebuild: ResMut<Rebu
         let _ = send.send(News::Done(done));
     });
     rebuild.running = Some(Mutex::new(news));
-    rebuild.status = Some(format!("building {}...", plan.package));
+    (rebuild.status, rebuild.part, rebuild.failed) = (Some(format!("building {}...", plan.package)), None, false);
 }
 
 fn follow(mut rebuild: ResMut<Rebuild>, mut acts: MessageWriter<Act>) {
@@ -109,12 +112,12 @@ fn follow(mut rebuild: ResMut<Rebuild>, mut acts: MessageWriter<Act>) {
     let got: Vec<News> = news.lock().map(|news| news.try_iter().collect()).unwrap_or_default();
     for item in got {
         match item {
-            News::Line(line) => rebuild.status = Some(format!("building: {line}")),
+            News::Step(step) => (rebuild.status, rebuild.part) = (Some(step.text), step.part),
             News::Done(Ok(())) => {
                 (rebuild.running, rebuild.status) = (None, Some("built, starting again".into()));
                 acts.write(Act::Restart);
             }
-            News::Done(Err(error)) => (rebuild.running, rebuild.status) = (None, Some(format!("BUILD FAILED: {error}"))),
+            News::Done(Err(error)) => (rebuild.running, rebuild.status, rebuild.failed) = (None, Some(format!("BUILD FAILED: {error}")), true),
         }
     }
 }
@@ -147,44 +150,20 @@ fn same(a: &Path, b: &Path) -> bool {
     a.canonicalize().ok().zip(b.canonicalize().ok()).is_some_and(|(a, b)| a == b) || a == b
 }
 
-/// `cargo build` of the package; the executable it made.
+/// `cargo build` of the package, by the compiler in use; the executable it made.
 fn cargo(plan: &Plan, workspace: &Path, send: &Sender<News>) -> Result<PathBuf, String> {
-    let mut command = Command::new("cargo");
-    command.args(["build", "--message-format=json-render-diagnostics", "-p", &plan.package]).current_dir(workspace).stdout(Stdio::piped()).stderr(Stdio::piped());
+    let mut command = fauri_session::compiler::cargo(workspace)?;
+    command.args(["build", "--message-format=json-render-diagnostics", "-p", &plan.package]).current_dir(workspace);
     if !cfg!(debug_assertions) {
         // An editor is built often: no whole-program pass (the game's release profile has one).
         command.arg("--release").env("CARGO_PROFILE_RELEASE_LTO", "off").env("CARGO_PROFILE_RELEASE_CODEGEN_UNITS", "16");
     }
-    #[cfg(windows)]
-    std::os::windows::process::CommandExt::creation_flags(&mut command, 0x0800_0000); // no console window
-    let mut child = command.spawn().map_err(|error| format!("cannot run cargo: {error}"))?;
-    let (stdout, stderr) = (child.stdout.take(), child.stderr.take());
-    let lines = send.clone();
-    let log_file = std::env::temp_dir().join("fauri-editor-rebuild.log");
-    let errors = std::thread::spawn(move || {
-        let mut log = std::fs::File::create(log_file).ok();
-        let mut first_error = None;
-        for line in stderr.into_iter().flat_map(|stderr| BufReader::new(stderr).lines().map_while(Result::ok)) {
-            if let Some(log) = &mut log {
-                let _ = writeln!(log, "{line}");
-            }
-            let line = line.trim().to_owned();
-            if first_error.is_none() && line.starts_with("error") {
-                first_error = Some(line.clone());
-            }
-            if !line.is_empty() {
-                let _ = lines.send(News::Line(line));
-            }
-        }
-        first_error
-    });
-    let built = stdout.into_iter().flat_map(|stdout| BufReader::new(stdout).lines().map_while(Result::ok)).filter_map(|line| executable(&line)).last();
-    let first_error = errors.join().ok().flatten();
-    let status = child.wait().map_err(|error| error.to_string())?;
-    if !status.success() {
-        return Err(first_error.unwrap_or_else(|| status.to_string()));
+    let done = fauri_session::follow::cargo(&mut command, &mut |step| drop(send.send(News::Step(step))))?;
+    let _ = std::fs::write(std::env::temp_dir().join("fauri-editor-rebuild.log"), &done.text);
+    if !done.ok {
+        return Err(done.text.lines().map(str::trim).find(|line| line.starts_with("error")).map_or_else(|| done.tail(1), str::to_owned));
     }
-    built.ok_or_else(|| format!("{} made no executable", plan.package))
+    done.text.lines().filter_map(executable).last().ok_or_else(|| format!("{} made no executable", plan.package))
 }
 
 /// The executable a Cargo JSON message names.

@@ -90,12 +90,16 @@ It builds for the system you are on. The hub's Run page has the same as **Build*
 fauri-hub
 ```
 
-Add your game's folder with **Add project folder**. A project page has Scenes and Prefabs (create,
+Add your game's folder with **Add project folder**, or download one with **Get from Git** (it uses
+the Git on your machine and its sign-in). A project page has Scenes and Prefabs (create,
 open in Blender, open in the editor), Run (the actions from `project.ron`, the build for this
 computer and the connected headsets), Setup (Blender, the compiler) and Problems (what failed and for which file).
 
 Opening a scene puts the engine's view inside the Blender window, next to Blender's own. Selection
 and camera are shared. Alt+F7 switches between Blender only, split, and engine view only.
+
+Everything that takes time - a download, an import, a build, an update - shows the same progress
+bar: what it is doing, how far it is and for how long.
 
 ## The command line
 

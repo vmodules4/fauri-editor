@@ -16,15 +16,27 @@ use std::process::{Command, Stdio};
 
 use sha2::{Digest, Sha256};
 
+use crate::follow::unpack;
 use crate::run::run;
+use crate::step::{Say, Step, megabytes, within};
 use crate::tools::{self, Settings};
 
 pub struct Archive {
     pub file: &'static str,
     pub url: &'static str,
     pub sha256: &'static str,
-    /// For the person who is asked to wait.
-    pub size: &'static str,
+    /// What it is, for the person who is asked to wait.
+    pub name: &'static str,
+    pub bytes: u64,
+    /// How many files and folders are in it.
+    pub files: u32,
+}
+
+impl Archive {
+    /// Its size, for the person.
+    pub fn size(&self) -> String {
+        if self.bytes < 1024 * 1024 { format!("{} KB", self.bytes.div_ceil(1024)) } else { format!("{} MB", self.bytes.div_ceil(1024 * 1024)) }
+    }
 }
 
 pub const BLENDER_VERSION: &str = "5.2.5";
@@ -32,13 +44,17 @@ pub const BLENDER: Archive = Archive {
     file: "blender-5.2.5-windows-x64.zip",
     url: "https://download.blender.org/release/Blender5.2/blender-5.2.5-windows-x64.zip",
     sha256: "1fad54a676c3bb08fdcb5a2ae1eaaf02f8c492af02bd5ca292bcdbb28b6bb29a",
-    size: "390 MB",
+    name: "Blender",
+    bytes: 405_726_688,
+    files: 7504,
 };
 pub const SKEIN: Archive = Archive {
     file: "bevy_skein-0.1.16.zip",
     url: "https://bevyskein.dev/releases/bevy_skein-0.1.16.zip",
     sha256: "64fd7669927432a06119dd3082e868840ccdb840f4cd114c8f9ae6b24e06e8f1",
-    size: "33 KB",
+    name: "Skein",
+    bytes: 32_839,
+    files: 17,
 };
 
 /// The hub's folder for the programs it installs: `FAURI_TOOLS_DIR`, else `fauri-hub/tools` in the
@@ -100,14 +116,15 @@ pub(crate) fn download(url: &str, to: &Path) -> Result<(), String> {
 }
 
 /// The archive on this machine, downloaded when it is nowhere yet.
-pub(crate) fn fetch(archive: &Archive, say: &mut dyn FnMut(String)) -> Result<PathBuf, String> {
+pub(crate) fn fetch(archive: &Archive, say: Say) -> Result<PathBuf, String> {
     let given = std::env::var_os("FAURI_TOOLS_DOWNLOADS").map(|folder| PathBuf::from(folder).join(archive.file)).filter(|file| file.is_file());
     let kept = folder()?.join("download").join(archive.file);
     if let Some(file) = given.or_else(|| kept.is_file().then(|| kept.clone())) {
         return verified(archive, file);
     }
-    say(format!("downloading {} ({})...", archive.file, archive.size));
-    download(archive.url, &kept)?;
+    let downloading = |bytes: u64| Step::new(format!("Downloading {}: {}", archive.name, megabytes(bytes, archive.bytes)), bytes as f32 / archive.bytes as f32);
+    download_with(archive.url, &kept, &mut |bytes| say(downloading(bytes)))?;
+    say(downloading(archive.bytes));
     verified(archive, kept)
 }
 
@@ -129,11 +146,11 @@ fn verified(archive: &Archive, file: PathBuf) -> Result<PathBuf, String> {
 
 /// Makes `blender` (one already on the machine) the Blender in use: it must be new enough,
 /// and only the add-ons are put into it.
-pub fn choose(blender: &Path, say: &mut dyn FnMut(String)) -> Result<(), String> {
+pub fn choose(blender: &Path, say: Say) -> Result<(), String> {
     if let Some(why) = crate::blenders::refusal(blender) {
         return Err(why);
     }
-    say("setting up the add-ons...".to_owned());
+    say(Step::unknown("Putting the add-ons in"));
     prepare(blender, say)?;
     let mut settings = Settings::load();
     settings.blender = Some(crate::game::clean(blender));
@@ -142,23 +159,21 @@ pub fn choose(blender: &Path, say: &mut dyn FnMut(String)) -> Result<(), String>
 
 /// Installs the hub's Blender (when it is not there yet), prepares it and makes it the one
 /// in use; its executable.
-pub fn install(say: &mut dyn FnMut(String)) -> Result<PathBuf, String> {
+pub fn install(say: Say) -> Result<PathBuf, String> {
     if !cfg!(windows) {
         return Err(format!("the hub installs Blender on Windows only: install Blender {} and choose it (`fauri set blender <file>`)", crate::blenders::wanted()));
     }
     let blender = managed()?;
     if !blender.is_file() {
-        let archive = fetch(&BLENDER, say)?;
-        say(format!("unpacking Blender {BLENDER_VERSION}..."));
-        std::fs::create_dir_all(folder()?).map_err(|error| error.to_string())?;
-        let done = run(Command::new(system("tar")).arg("-xf").arg(&archive).arg("-C").arg(folder()?))?;
-        if !done.ok || !blender.is_file() {
-            return Err(format!("unpacking {} failed:\n{}", archive.display(), done.tail(4)));
+        let archive = fetch(&BLENDER, &mut within(say, 0.0, 0.6))?;
+        unpack(&archive, &folder()?, 0, BLENDER.files, BLENDER.name, &mut within(say, 0.6, 0.9))?;
+        if !blender.is_file() {
+            return Err(format!("{} was unpacked, but Blender is not where it should be", archive.display()));
         }
         // Its settings and add-ons stay in its own folder.
         std::fs::create_dir_all(blender.with_file_name("portable")).map_err(|error| error.to_string())?;
     }
-    choose(&blender, say)?;
+    choose(&blender, &mut within(say, 0.9, 1.0))?;
     Ok(blender)
 }
 
@@ -179,7 +194,7 @@ pub fn prepared(blender: &Path) -> bool {
 
 /// Puts Skein and this build's Fauri Export into `blender` and turns them on, unless that was
 /// done already with these very files. Skein (33 KB) is downloaded when that Blender has none.
-pub fn prepare(blender: &Path, say: &mut dyn FnMut(String)) -> Result<(), String> {
+pub fn prepare(blender: &Path, say: Say) -> Result<(), String> {
     let mark = mark(blender)?;
     let mut settings = Settings::load();
     if settings.prepared.as_deref() == Some(mark.as_str()) {

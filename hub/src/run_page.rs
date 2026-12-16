@@ -1,63 +1,50 @@
 //! The Run section: the project's own actions (`project.ron`), each a card with what it runs
 //! and its button; the game built for this computer (`desktop`); the action run after each
-//! import, with its switch; the devices connected.
+//! import, with its switch; the devices connected. What takes time shows its bar on its card.
 
 use bevy::prelude::*;
+use fauri_editor_ui::{Add, Button, Card, Chip, Heading, Note, Switch, Tone};
+use fauri_session::JobState;
 
 use crate::Does;
 use crate::page::Shown;
-use crate::ui::{DIM, GOOD, busy_chip, button, card, chip, heading, note, quiet};
+use crate::session::task;
 
 pub fn fill(list: &mut ChildSpawnerCommands, shown: &Shown) {
     let project = shown.project;
-    let jobs = shown.session.service.view().jobs;
-    heading(list, "Actions");
+    list.add(Heading::new("Actions"));
     for (index, action) in project.actions.iter().enumerate() {
-        let busy = jobs.iter().any(|job| !job.over() && job.title == action.name && fauri_session::game::same(&job.project, shown.dir));
+        let job = shown.job(|job| job.title == action.name);
         let line = format!("{} {}", action.program, action.args.join(" "));
-        card(list, action.name.clone(), line.trim(), |row| {
-            if busy {
-                busy_chip(row, "running", GOOD);
-            }
-            if action.detached {
-                chip(row, "own window", DIM);
-            }
-            button(row, "Run", Does::Run(index));
-        });
+        let card = Card::new(action.name.clone()).line(line.trim());
+        let card = match &job {
+            // Its build says how far it is; then it runs.
+            Some(job) if job.part.is_some() => card.task(task(job)),
+            Some(job) if job.state == JobState::Queued => card.end(Chip::new("waiting", Tone::Dim)),
+            Some(_) => card.end(Chip::busy("running")),
+            None => card,
+        };
+        list.add(card.end(action.detached.then(|| Chip::new("own window", Tone::Dim))).end(Button::main("Run", Does::Run(index))));
     }
     if project.actions.is_empty() {
-        note(list, "This project names no actions: add `actions` to its project.ron (play, build, send to a device).");
+        list.add(Note::new("This project names no actions: add `actions` to its project.ron (play, build, send to a device)."));
     }
     if let Some(desktop) = &project.desktop {
-        heading(list, "This computer");
-        let building = jobs.iter().any(|job| !job.over() && (job.title == "Build and run" || job.title == "Build for this computer") && fauri_session::game::same(&job.project, shown.dir));
-        let built = shown.session.service.game(shown.dir).and_then(|game| fauri_session::desktop::executable(&game).ok()).filter(|exe| exe.is_file());
+        list.add(Heading::new("This computer"));
         let line = format!("{} as it ships (cargo build --release -p {}), in dist/ with its assets: a folder that runs without Cargo.", project.name, desktop.package);
-        card(list, "Build", line, |row| {
-            if building {
-                busy_chip(row, "building", GOOD);
-            } else {
-                quiet(row, "Build", Does::Desktop(false));
-                button(row, "Build and run", Does::Desktop(true));
-            }
-        });
-        if let Some(exe) = built {
-            card(list, "Built game", exe.display().to_string(), |row| {
-                quiet(row, "Open folder", Does::Folder);
-                button(row, "Run", Does::Play);
-            });
-        }
+        match shown.job(|job| job.title == "Build and run" || job.title == "Build for this computer") {
+            Some(job) => list.add(Card::new("Building the game").line(line).task(task(&job))),
+            None => list.add(Card::new("Build").line(line).end(Button::quiet("Build", Does::Desktop(false))).end(Button::main("Build and run", Does::Desktop(true)))),
+        };
+        let built = shown.session.service.game(shown.dir).and_then(|game| fauri_session::desktop::executable(&game).ok()).filter(|exe| exe.is_file());
+        list.add(built.map(|exe| Card::new("Built game").line(exe.display().to_string()).end(Button::quiet("Open folder", Does::Folder)).end(Button::main("Play", Does::Play))));
     }
     if let Some(after) = &project.after_import {
-        heading(list, "After each import");
+        list.add(Heading::new("After each import"));
         let on = shown.session.service.after_import(shown.dir);
-        card(list, after.clone(), "While this is on, the action runs every time a saved .blend is imported.", |row| {
-            chip(row, if on { "on" } else { "off" }, if on { GOOD } else { DIM });
-            quiet(row, if on { "Turn off" } else { "Turn on" }, Does::AfterImport);
-        });
+        list.add(Card::new(after.clone()).line("While this is on, the action runs every time a saved .blend is imported.").end(Switch::new(on, Does::AfterImport)));
     }
     if project.devices {
-        heading(list, "Devices");
-        note(list, shown.devices.line());
+        list.add(Heading::new("Devices")).add(Note::new(shown.devices.line()));
     }
 }

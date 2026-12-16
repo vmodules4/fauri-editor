@@ -14,6 +14,7 @@ editor/
   crates/fauri-editor       сам редактор: Hierarchy, Project, Inspector, выбор с обводкой, камера, перезагрузка файлов
   app/                    fauri-editor-app (бинарник fauri-editor): редактор на любой проект без кода игры
   crates/fauri-session      сервис проекта: импорт источников, задачи, проблемы, шина (без окна)
+  crates/fauri-editor-ui    внешний вид хаба и редактора: тема и готовые элементы (кнопки, карточки, чипы, прогресс, поля)
   crates/fauri-android      сборки Android проекта: APK, ассеты на шлем, замер (fauri android)
   cli/                    fauri-cli (бинарник fauri): сервис из командной строки
   hub/                    fauri-hub: список проектов, страница проекта по разделам, сервис проектов
@@ -27,13 +28,14 @@ editor/
 | Пакет | Зависит от |
 |---|---|
 | `fauri-editor-api` | Bevy, serde, ron — без окна и панелей |
-| `fauri-editor` | движок, `fauri-editor-api` |
+| `fauri-editor` | движок, `fauri-editor-api`, `fauri-editor-ui` |
 | `fauri-editor-app` | `fauri-editor` |
 | `fauri-session` | `fauri-editor-api` (только `project.ron`), serde — без окна |
+| `fauri-editor-ui` | Bevy UI — ничего не знает о том, что показывает |
 | `fauri-android` | `fauri-editor-api` (только `project.ron`), zip — без окна |
 | `fauri-cli` | `fauri-session`, `fauri-android` |
 | `fauri-asset-import` | движок (`fauri-scene`, `fauri-contract`), Jackdaw, glTF, ufbx |
-| `fauri-hub` | `fauri-editor-api`, `fauri-session` (редактор не линкует) |
+| `fauri-hub` | `fauri-editor-api`, `fauri-session`, `fauri-editor-ui` (редактор не линкует) |
 | крейты игры | движок и, если нужно, `fauri-editor-api` |
 | пакет типов игры (`types` в `project.ron`) | игра, `fauri-editor-api`, `fauri-editor` (вызывает `fauri_editor::run`) |
 

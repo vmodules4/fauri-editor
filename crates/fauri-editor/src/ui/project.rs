@@ -3,7 +3,9 @@
 
 use bevy::prelude::*;
 
-use super::{DIM, Row, Slot, fill};
+use fauri_editor_ui::Tone;
+
+use super::{Row, Slot, fill};
 use crate::{Act, files::{self, ViewerFiles}, open::Opened, source::Source};
 
 pub(super) fn plugin(app: &mut App) {
@@ -17,7 +19,7 @@ fn build(mut commands: Commands, files: Res<ViewerFiles>, opened: Res<Opened>, s
         .map(|row| match row {
             files::Row::Folder { folder, open: unfolded, files } => Row {
                 fold: Some((unfolded, Act::Fold(folder.clone()))),
-                color: DIM,
+                tone: Tone::Dim,
                 ..Row::new(format!("{folder}  ({files})"), Act::Fold(folder))
             },
             files::Row::File { path, name } => Row { indent: 14.0, selected: Some(path.as_str()) == open || Some(path.as_str()) == read, ..Row::new(name, Act::Open(path)) },

@@ -3,14 +3,14 @@
 //! beside it - in the project's `dist/<name>-<system>`. Built by the compiler in use
 //! (`compiler`) with the project's release profile, as the game is shipped.
 
-use std::io::{BufRead, BufReader, Read};
 use std::path::{Path, PathBuf};
 use std::process::Stdio;
 
 use fauri_editor_api::desktop::DesktopBuild;
 
 use crate::game::Game;
-use crate::{compiler, run};
+use crate::step::{Say, Step};
+use crate::{compiler, follow};
 
 const EXE: &str = std::env::consts::EXE_SUFFIX;
 
@@ -60,46 +60,28 @@ fn sync(from: &Path, to: &Path) -> Result<usize, String> {
 }
 
 /// Builds the project's desktop build; the game's executable in its folder.
-pub fn build(game: &Game, say: &mut dyn FnMut(String)) -> Result<PathBuf, String> {
+pub fn build(game: &Game, say: Say) -> Result<PathBuf, String> {
     let desktop = build_of(game)?;
     if let Some(lacks) = compiler::lacks() {
         return Err(format!("the game cannot be built yet: {lacks}"));
     }
     let mut cargo = compiler::cargo(&game.dir)?;
-    cargo.args(["build", "--release", "--message-format=json-render-diagnostics", "-p", &desktop.package]).current_dir(&game.dir).env("CARGO_TERM_COLOR", "never");
+    cargo.args(["build", "--release", "--message-format=json-render-diagnostics", "-p", &desktop.package]).current_dir(&game.dir);
     if let Some(workspace) = &desktop.workspace {
         cargo.arg("--manifest-path").arg(game.dir.join(workspace));
     }
-    run::quiet(&mut cargo);
-    let mut child = cargo.stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::piped()).spawn().map_err(|error| format!("cannot start cargo: {error}"))?;
-    let mut out = child.stdout.take().ok_or("cargo has no output")?;
-    let messages = std::thread::spawn(move || {
-        let mut text = String::new();
-        let _ = out.read_to_string(&mut text);
-        text
-    });
-    // What Cargo says as it goes is the job's line; the last of it explains a failure.
-    let mut last: Vec<String> = Vec::new();
-    for line in BufReader::new(child.stderr.take().ok_or("cargo has no output")?).lines().map_while(Result::ok) {
-        let line = run::plain(line.trim());
-        if !line.is_empty() {
-            say(line.clone());
-            last.push(line);
-            last.drain(..last.len().saturating_sub(30));
-        }
+    let done = follow::cargo(&mut cargo, say)?;
+    if !done.ok {
+        return Err(format!("the build failed:\n{}", done.tail(30)));
     }
-    let ok = child.wait().map_err(|error| error.to_string())?.success();
-    let messages = messages.join().unwrap_or_default();
-    if !ok {
-        return Err(format!("the build failed:\n{}", last.join("\n")));
-    }
-    let found = built(&messages);
+    let found = built(&done.text);
     let (_, made) = found.iter().find(|(name, _)| name == &desktop.package).or(found.first()).ok_or_else(|| format!("{} builds no executable", desktop.package))?;
     let (folder, exe) = (folder(game)?, executable(game)?);
     std::fs::create_dir_all(&folder).map_err(|error| error.to_string())?;
     std::fs::copy(made, &exe).map_err(|error| format!("{}: {error} (is the game still running?)", exe.display()))?;
-    say("copying the assets...".to_owned());
-    let copied = sync(&game.assets, &folder.join("assets"))?;
+    say(Step::new("Copying the assets", 0.97));
+    // Git keeps no empty folder: a new game from a repository has no assets yet.
+    let copied = if game.assets.is_dir() { sync(&game.assets, &folder.join("assets"))? } else { 0 };
     let beside = compiler::runtime().into_iter().chain(desktop.include.iter().map(|file| game.dir.join(file)));
     for file in beside {
         let name = file.file_name().ok_or_else(|| format!("{} is no file", file.display()))?;
@@ -109,7 +91,7 @@ pub fn build(game: &Game, say: &mut dyn FnMut(String)) -> Result<PathBuf, String
             std::fs::copy(&file, folder.join(name)).map_err(|error| format!("{}: {error}", file.display()))?;
         }
     }
-    say(format!("{copied} asset files copied"));
+    say(Step::new(format!("{copied} asset files copied"), 1.0));
     Ok(exe)
 }
 

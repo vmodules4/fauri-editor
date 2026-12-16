@@ -7,6 +7,7 @@ members = [
     "crates/fauri-editor-api",
     "crates/fauri-editor",
     "crates/fauri-session",
+    "crates/fauri-editor-ui",
     "crates/fauri-android",
     "cli",
     "app",
@@ -27,6 +28,7 @@ repository = "https://github.com/vmodules4/fauri-editor"
 fauri-editor-api = { path = "crates/fauri-editor-api" }
 fauri-editor = { path = "crates/fauri-editor" }
 fauri-session = { path = "crates/fauri-session" }
+fauri-editor-ui = { path = "crates/fauri-editor-ui" }
 fauri-android = { path = "crates/fauri-android" }
 fauri-scene = { git = "https://github.com/vmodules4/fauri.git", tag = "v0.3.2" }
 fauri-input-core = { git = "https://github.com/vmodules4/fauri.git", tag = "v0.3.2" }

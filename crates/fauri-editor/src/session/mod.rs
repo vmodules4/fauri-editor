@@ -27,6 +27,7 @@
 mod say;
 
 use std::path::PathBuf;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{Receiver, channel};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
@@ -34,7 +35,7 @@ use std::time::Duration;
 use bevy::prelude::*;
 use fauri_scene::{IsA, SourceId};
 use fauri_session::bus::{Client, Sender};
-use fauri_session::{Event, Request, Topic};
+use fauri_session::{Event, Job, JobState, Request, Topic};
 
 use crate::dock::{Dock, Place, Wanted};
 use crate::{Act, EditorToggleApp, EditorToggles, open::Opened};
@@ -80,22 +81,59 @@ impl Link {
     }
 }
 
+/// The session's jobs of this project that go on, for the toolbar's bar; none with no session.
+#[derive(Resource, Default)]
+pub(crate) struct Jobs {
+    heard: Arc<Mutex<Vec<Job>>>,
+    gone: Arc<AtomicBool>,
+    going: Vec<Job>,
+}
+
+impl Jobs {
+    pub fn running(&self) -> Option<&Job> {
+        self.going.iter().find(|job| job.state == JobState::Running)
+    }
+}
+
+pub(crate) fn jobs_plugin(app: &mut App) {
+    app.init_resource::<Jobs>().add_systems(PreUpdate, |mut jobs: ResMut<Jobs>| {
+        if jobs.gone.swap(false, Ordering::Relaxed) {
+            jobs.going.clear();
+        }
+        let heard = jobs.heard.lock().map(|mut heard| std::mem::take(&mut *heard)).unwrap_or_default();
+        for job in heard {
+            jobs.going.retain(|known| known.id != job.id);
+            if !job.over() {
+                jobs.going.push(job);
+            }
+        }
+    });
+}
+
 pub(crate) fn plugin(app: &mut App, dir: PathBuf) {
     let (send, heard) = channel();
     let out = Arc::new(Mutex::new(None));
     let sender = out.clone();
+    let jobs = app.world().resource::<Jobs>();
+    let (known, gone) = (jobs.heard.clone(), jobs.gone.clone());
     std::thread::spawn(move || {
         loop {
             if let Some(mut client) = Client::connect("editor", &dir) {
                 *sender.lock().unwrap_or_else(|poisoned| poisoned.into_inner()) = client.sender().ok();
                 while let Some(event) = client.event() {
-                    if let Event::Said { said, .. } = event
-                        && send.send(said).is_err()
-                    {
-                        return;
+                    match event {
+                        Event::Said { said, .. } => {
+                            if send.send(said).is_err() {
+                                return;
+                            }
+                        }
+                        Event::Job(job) => known.lock().unwrap_or_else(|poisoned| poisoned.into_inner()).push(job),
+                        _ => {}
                     }
                 }
                 *sender.lock().unwrap_or_else(|poisoned| poisoned.into_inner()) = None;
+                // No session, no word of how its jobs end.
+                gone.store(true, Ordering::Relaxed);
             }
             std::thread::sleep(Duration::from_secs(2));
         }

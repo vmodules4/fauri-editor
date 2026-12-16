@@ -198,7 +198,7 @@ pub fn set(args: &Args) -> Result<bool, String> {
     }
     // A Blender already on the machine: it must be new enough, and gets the add-ons only.
     let file = clean(Path::new(file));
-    fauri_session::toolchain::choose(&file, &mut |line| println!("{line}"))?;
+    fauri_session::toolchain::choose(&file, &mut fauri_session::step::print())?;
     println!("Blender: {}", file.display());
     Ok(true)
 }

@@ -81,6 +81,7 @@ impl Plugin for EditorPlugin {
             .insert_resource(Native(self.native))
             .insert_resource(StartArgs(self.args.clone()));
         files::plugin(app, self.asset_dir.clone(), self.project.folders.clone());
+        session::jobs_plugin(app);
         ui::plugin(app, &self.project.name);
         keys::plugin(app);
         fly::plugin(app);

@@ -6,12 +6,13 @@ use std::sync::Mutex;
 use std::sync::mpsc::Receiver;
 
 use bevy::prelude::*;
+use fauri_editor_ui::{Add, Card, Note, Progress, Tasks, Tone};
+use fauri_session::game::same;
 use fauri_session::proto::Envelope;
-use fauri_session::{JobState, Service, bus};
+use fauri_session::{Job, JobState, Service, bus};
 
 use crate::Hub;
 use crate::page::Shown;
-use crate::ui::{BAD, CARD, DIM, GOOD, TEXT, label, note};
 
 /// A problem's text is cut to this many lines; the whole is in `fauri status`.
 const LINES: usize = 14;
@@ -25,7 +26,7 @@ pub struct Session {
 impl Session {
     /// The problems of the project in `dir`.
     pub fn problems(&self, dir: &std::path::Path) -> Vec<fauri_session::Problem> {
-        self.service.view().problems.into_iter().filter(|(project, _)| fauri_session::game::same(project, dir)).map(|(_, problem)| problem).collect()
+        self.service.view().problems.into_iter().filter(|(project, _)| same(project, dir)).map(|(_, problem)| problem).collect()
     }
 
     /// What the session said since the last call.
@@ -43,17 +44,40 @@ pub fn plugin(app: &mut App) {
     app.insert_resource(Session { service, heard }).add_systems(Update, show);
 }
 
-fn show(session: Res<Session>, mut hub: ResMut<Hub>, mut seen: Local<Option<u64>>) {
-    let version = session.service.version();
-    if *seen == Some(version) {
+/// The task of a job's bar.
+pub fn task(job: &Job) -> String {
+    format!("job:{}", job.id)
+}
+
+/// The bar of the status line: of the job that runs, whichever page is open.
+pub const NOW: &str = "now";
+
+/// The jobs' steps go to their bars; what else changed in the session builds the page again.
+fn show(session: Res<Session>, mut hub: ResMut<Hub>, mut tasks: ResMut<Tasks>, mut seen: Local<Option<(u64, Vec<u64>)>>) {
+    let view = session.service.view();
+    // The last one begun: a game that runs in its own window says nothing more.
+    let running = view.jobs.iter().rev().find(|job| job.state == JobState::Running);
+    for job in view.jobs.iter().filter(|job| !job.over()) {
+        let line = match job.state {
+            JobState::Queued => "Waiting for the jobs before it",
+            _ if job.text.is_empty() => "Starting...",
+            _ => &job.text,
+        };
+        tasks.set(&task(job), Progress::new(line, job.part));
+    }
+    tasks.keep(|key| !key.starts_with("job:") || view.jobs.iter().any(|job| !job.over() && task(job) == key));
+    tasks.mirror(running.filter(|job| job.part.is_some()).map(task).as_deref(), NOW);
+    // A job that begins or ends to say how far it is gets or loses its bar.
+    let measured: Vec<u64> = view.jobs.iter().filter(|job| job.part.is_some()).map(|job| job.id).collect();
+    let now = Some((view.version, measured));
+    let name = |dir: &std::path::Path| hub.entries.iter().find(|entry| same(&entry.dir, dir)).and_then(|entry| entry.project.as_ref().ok()).map_or_else(|| dir.display().to_string(), |project| project.name.clone());
+    if *seen == now {
+        if let Some(job) = running.filter(|job| job.part.is_some()) {
+            hub.status = format!("{}: {}: {}", name(&job.project), job.title, job.text);
+        }
         return;
     }
-    *seen = Some(version);
-    // The page shows the sources' states and the problems.
-    hub.dirty = true;
-    let view = session.service.view();
-    let name = |dir: &std::path::Path| hub.entries.iter().find(|entry| fauri_session::game::same(&entry.dir, dir)).and_then(|entry| entry.project.as_ref().ok()).map_or_else(|| dir.display().to_string(), |project| project.name.clone());
-    let running = view.jobs.iter().find(|job| job.state == JobState::Running);
+    *seen = now;
     let waiting = view.jobs.iter().filter(|job| job.state == JobState::Queued).count();
     let status = match (running, view.jobs.iter().rev().find(|job| job.over())) {
         (Some(job), _) => Some(format!("{}: {}{}{}", name(&job.project), job.title, if job.text.is_empty() { "...".to_owned() } else { format!(": {}", job.text) }, if waiting > 0 { format!(" ({waiting} more waiting)") } else { String::new() })),
@@ -64,23 +88,20 @@ fn show(session: Res<Session>, mut hub: ResMut<Hub>, mut seen: Local<Option<u64>
     if let Some(status) = status {
         hub.status = status;
     }
+    hub.dirty = true;
 }
 
 /// The Problems section: a card a problem, the newest last.
 pub fn problems(list: &mut ChildSpawnerCommands, shown: &Shown) {
     let problems = shown.session.problems(shown.dir);
     if problems.is_empty() {
-        list.spawn((Node { flex_shrink: 0.0, ..default() }, label("No problems: every source is imported and every action ran.", 14.0, GOOD)));
+        list.add(Note::new("No problems: every source is imported and every action ran.").tone(Tone::Good));
         return;
     }
     for problem in problems {
-        let card = Node { padding: UiRect::axes(Val::Px(12.0), Val::Px(8.0)), flex_direction: FlexDirection::Column, row_gap: Val::Px(3.0), flex_shrink: 0.0, border: UiRect::left(Val::Px(3.0)), border_radius: BorderRadius::all(Val::Px(4.0)), ..default() };
-        list.spawn((card, BackgroundColor(CARD), BorderColor::all(BAD))).with_children(|card| {
-            card.spawn(label(problem.title, 15.0, TEXT));
-            card.spawn(label(cut(&problem.text), 12.0, DIM));
-        });
+        list.add(Card::new(problem.title).line(cut(&problem.text)).edge(Tone::Bad));
     }
-    note(list, "The whole text of each: `fauri status` in the project folder.");
+    list.add(Note::new("The whole text of each: `fauri status` in the project folder."));
 }
 
 fn cut(text: &str) -> String {

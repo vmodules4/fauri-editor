@@ -11,11 +11,15 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 
 use bevy::prelude::*;
+use fauri_editor_ui::{Progress, Tasks};
 use fauri_session::blenders::{self, Found};
 use fauri_session::{Game, compiler, toolchain, tools};
 
 use crate::session::Session;
 use crate::{Hub, Page};
+
+/// The bar of the search.
+pub const SEARCH: &str = "search";
 
 #[derive(Clone, Default, PartialEq)]
 pub struct Scan {
@@ -89,7 +93,12 @@ pub fn plugin(app: &mut App) {
     app.init_resource::<Machine>().add_systems(Update, watch);
 }
 
-fn watch(mut machine: ResMut<Machine>, mut hub: ResMut<Hub>, session: Res<Session>) {
+fn watch(mut machine: ResMut<Machine>, mut hub: ResMut<Hub>, session: Res<Session>, mut tasks: ResMut<Tasks>) {
+    if machine.shown.as_ref().is_some_and(|scan| scan.searching) {
+        tasks.set(SEARCH, Progress::new("Copies unpacked by hand, a few folders deep on every fixed disk", None));
+    } else {
+        tasks.end(SEARCH);
+    }
     let Page::Project(index) = hub.page else { return };
     let ended = session.service.view().jobs.iter().filter(|job| job.over()).count();
     if machine.seen != Some((index, ended)) && !machine.looking.swap(true, Ordering::Relaxed) {

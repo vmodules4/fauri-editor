@@ -15,7 +15,7 @@ use crate::start::source;
 use crate::{Hub, Page, Pick};
 
 /// The folder dialog's answer, the editors' news and the session's.
-pub fn poll(mut hub: ResMut<Hub>, session: Res<Session>, monitors: Query<&Monitor, With<PrimaryMonitor>>) {
+pub fn poll(mut hub: ResMut<Hub>, mut get: ResMut<crate::get::Get>, session: Res<Session>, monitors: Query<&Monitor, With<PrimaryMonitor>>) {
     let picked = hub.dialog.as_ref().and_then(|(pick, dialog)| Some((*pick, dialog.lock().ok()?.try_recv().ok()?)));
     if let Some((pick, picked)) = picked {
         hub.dialog = None;
@@ -30,6 +30,7 @@ pub fn poll(mut hub: ResMut<Hub>, session: Res<Session>, monitors: Query<&Monito
                     Err(error) => error,
                 };
             }
+            Some(place) if pick == Pick::Place => get.parent = Some(place),
             Some(dir) if dir.join(fauri_editor_api::project::PROJECT_FILE).is_file() => {
                 if !hub.added.contains(&dir) {
                     hub.added.push(dir);

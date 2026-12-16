@@ -18,10 +18,12 @@
 
 pub mod bus;
 pub mod check;
+pub mod clone;
 pub mod compiler;
 pub mod create;
 pub mod desktop;
 pub mod devices;
+pub mod follow;
 pub mod blenders;
 pub mod game;
 pub mod import;
@@ -33,6 +35,7 @@ pub mod service;
 pub mod sources;
 pub mod template;
 mod state;
+pub mod step;
 pub mod toolchain;
 pub mod tools;
 pub mod topic;
@@ -46,3 +49,4 @@ pub use game::Game;
 pub use proto::{Event, Job, JobState, Problem, Request};
 pub use topic::{Layout, Topic};
 pub use service::Service;
+pub use step::Step;

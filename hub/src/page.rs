@@ -13,12 +13,14 @@ use std::path::Path;
 
 use bevy::prelude::*;
 use fauri_editor_api::Project;
+use fauri_editor_ui::{Add, Button, Fields, Item, Label, Spacer, Title, Tone, theme};
+use fauri_session::Job;
 use fauri_session::create::Kind;
+use fauri_session::game::same;
 
 use crate::frame::Part;
 use crate::machine::Machine;
 use crate::session::Session;
-use crate::ui::{BAD, CHOSEN, DIM, Look, SIDE, TEXT, WARN, button, label, quiet, spacer, spinner};
 use crate::{Does, Hub, Section};
 
 /// What a project's page is filled from.
@@ -29,9 +31,15 @@ pub struct Shown<'a> {
     pub session: &'a Session,
     pub devices: &'a crate::devices::Devices,
     pub machine: &'a Machine,
+    pub fields: &'a Fields,
 }
 
 impl Shown<'_> {
+    /// The project's job that is not over and is the one `wanted`.
+    pub fn job(&self, wanted: impl Fn(&Job) -> bool) -> Option<Job> {
+        self.session.service.view().jobs.into_iter().find(|job| !job.over() && same(&job.project, self.dir) && wanted(job))
+    }
+
     /// How many of the project's sources become that kind of file.
     fn count(&self, kind: Kind) -> usize {
         self.session.service.sources(self.dir).iter().filter(|source| crate::sources::kind_of(source) == kind).count()
@@ -43,10 +51,7 @@ pub fn fill(node: &mut ChildSpawnerCommands, part: Part, shown: &Shown) {
         Part::Side => side(node, shown),
         Part::Head => {
             let (title, line) = head(shown);
-            node.spawn(Node { flex_direction: FlexDirection::Column, row_gap: Val::Px(2.0), ..default() }).with_children(|text| {
-                text.spawn(label(title, 22.0, TEXT));
-                text.spawn(label(line, 12.0, DIM));
-            });
+            node.add(Title::new(title, line));
         }
         Part::Body => match shown.hub.section {
             Section::Scenes => crate::sources::fill(node, shown, Kind::Scene),
@@ -69,43 +74,23 @@ fn head(shown: &Shown) -> (&'static str, String) {
 }
 
 fn side(node: &mut ChildSpawnerCommands, shown: &Shown) {
-    quiet(node, "< All projects", Does::Back);
-    node.spawn((Node { margin: UiRect::top(Val::Px(10.0)), ..default() }, label(shown.project.name.clone(), 18.0, TEXT)));
-    node.spawn((Node { margin: UiRect::bottom(Val::Px(8.0)), ..default() }, label(shown.dir.file_name().unwrap_or_default().to_string_lossy().into_owned(), 12.0, DIM)));
+    node.add(Button::quiet("< All projects", Does::Back));
+    node.add(Label::new(shown.project.name.clone()).size(theme::size::NAME).margin(UiRect::top(Val::Px(10.0))));
+    node.add(Label::new(shown.dir.file_name().unwrap_or_default().to_string_lossy()).dim().margin(UiRect::bottom(Val::Px(8.0))));
     let problems = shown.session.problems(shown.dir).len();
     let blender_ready = shown.machine.shown.as_ref().is_none_or(|scan| scan.ready);
-    let items = [
-        (Section::Scenes, "Scenes", shown.count(Kind::Scene).to_string(), DIM),
-        (Section::Prefabs, "Prefabs", shown.count(Kind::Prefab).to_string(), DIM),
-        (Section::Run, "Run", String::new(), DIM),
-        (Section::Setup, "Setup", if blender_ready { String::new() } else { "!".to_owned() }, WARN),
-        (Section::Problems, "Problems", if problems > 0 { problems.to_string() } else { String::new() }, BAD),
-    ];
     // Something goes on in a section: its item turns a spinner, whichever section is open.
-    let jobs = shown.session.service.view().jobs;
-    let importing = |kind: Kind| shown.session.service.sources(shown.dir).iter().any(|source| crate::sources::kind_of(source) == kind && jobs.iter().any(|job| !job.over() && job.title.ends_with(&shown.session.service.game(shown.dir).map(|game| game.relative(&source.blend)).unwrap_or_default())));
-    let acting = jobs.iter().any(|job| !job.over() && fauri_session::game::same(&job.project, shown.dir) && shown.project.actions.iter().any(|action| action.name == job.title));
-    let turning = |section: Section| match section {
-        Section::Scenes => importing(Kind::Scene),
-        Section::Prefabs => importing(Kind::Prefab),
-        Section::Run => acting,
-        Section::Setup => crate::setup::blender_job(shown).is_some() || shown.machine.shown.as_ref().is_none_or(|scan| scan.searching),
-        Section::Problems => false,
-    };
-    for (section, name, mark, color) in items {
-        let chosen = shown.hub.section == section;
-        let base = if chosen { CHOSEN } else { SIDE };
-        let item = Node { padding: UiRect::axes(Val::Px(10.0), Val::Px(6.0)), align_items: AlignItems::Center, border_radius: BorderRadius::all(Val::Px(3.0)), ..default() };
-        node.spawn((Button, item, BackgroundColor(base), Look(base), Does::Go(section))).with_children(|item| {
-            item.spawn(label(name, 15.0, if chosen { TEXT } else { DIM }));
-            spacer(item);
-            if turning(section) {
-                spinner(item, 13.0, TEXT);
-            }
-            item.spawn((Node { margin: UiRect::left(Val::Px(8.0)), ..default() }, label(mark, 13.0, color)));
-        });
+    let importing = |kind: Kind| shown.session.service.sources(shown.dir).iter().any(|source| crate::sources::kind_of(source) == kind && shown.job(|job| shown.session.service.game(shown.dir).is_some_and(|game| job.title.ends_with(&game.relative(&source.blend)))).is_some());
+    let acting = shown.job(|job| job.title.starts_with("Build ") || shown.project.actions.iter().any(|action| action.name == job.title)).is_some();
+    let items = [
+        (Section::Scenes, "Scenes", shown.count(Kind::Scene).to_string(), Tone::Dim, importing(Kind::Scene)),
+        (Section::Prefabs, "Prefabs", shown.count(Kind::Prefab).to_string(), Tone::Dim, importing(Kind::Prefab)),
+        (Section::Run, "Run", String::new(), Tone::Dim, acting),
+        (Section::Setup, "Setup", if blender_ready { String::new() } else { "!".to_owned() }, Tone::Warn, crate::setup::busy(shown)),
+        (Section::Problems, "Problems", if problems > 0 { problems.to_string() } else { String::new() }, Tone::Bad, false),
+    ];
+    for (section, name, mark, tone, busy) in items {
+        node.add(Item::new(name, Does::Go(section)).chosen(shown.hub.section == section).busy(busy).mark(mark, tone));
     }
-    spacer(node);
-    node.spawn(label("The editor alone, with no file open in Blender:", 12.0, DIM));
-    button(node, "Open editor", Does::Editor);
+    node.add(Spacer).add(Label::new("The editor alone, with no file open in Blender:").dim()).add(Button::main("Open editor", Does::Editor));
 }

@@ -1,0 +1,9 @@
+[package]
+name = "fauri-editor-ui"
+description = "The look of the hub and the editor: one theme and the ready elements their windows are made of - buttons, chips, cards, progress bars, fields, rows. Knows nothing of what they show."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+bevy = { workspace = true, features = ["bevy_ui", "bevy_ui_render", "bevy_text", "default_font", "system_clipboard"] }

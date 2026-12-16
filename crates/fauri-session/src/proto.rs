@@ -32,8 +32,11 @@ pub struct Job {
     pub project: PathBuf,
     pub title: String,
     pub state: JobState,
-    /// What it made, or why it failed.
+    /// While it runs, what it does now; then what it made, or why it failed.
     pub text: String,
+    /// While it runs, the part done (0 to 1), when it is known.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub part: Option<f32>,
 }
 
 impl Job {
