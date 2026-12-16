@@ -49,7 +49,7 @@ mod tests {
     #[test]
     fn the_name_is_the_projects_without_spaces() {
         let build = super::DesktopBuild { package: "g".into(), workspace: None, name: None, include: Vec::new() };
-        assert_eq!(build.title("Async Coop"), "AsyncCoop");
-        assert_eq!(super::DesktopBuild { name: Some("Duel".into()), ..build }.title("M3 Duel"), "Duel");
+        assert_eq!(build.title("My Game"), "MyGame");
+        assert_eq!(super::DesktopBuild { name: Some("Duel".into()), ..build }.title("Other Game"), "Duel");
     }
 }
