@@ -49,7 +49,7 @@ my-game/
    * **Add project folder...**, если он уже есть на диске;
    * **Get from Git...**, чтобы скачать. Вставьте адрес репозитория и нажмите **Download**.
      Нужен установленный Git;
-   * чтобы начать новую игру, смотрите [ниже](#новая-игра).
+   * **New game...**, чтобы начать новую игру. Наберите имя и нажмите **Create**.
 3. Нажмите **Open** у проекта и зайдите в **Setup**. Оранжевый `!` рядом значит, что Blender ещё
    не готов.
 
@@ -67,15 +67,8 @@ my-game/
 написано, что Rust на этой машине нет, нажмите **Download and install**. Если вы делаете только
 сцены, пропустите этот шаг.
 
-### Новая игра
-
-Кнопки для этого пока нет. Откройте терминал в папке хаба:
-
-```
-fauri new game D:\Games\my-game
-```
-
-Потом добавьте эту папку в хабе.
+**Новая игра** — это маленькая игра, которая уже запускается: и на этом компьютере, и на Quest. То
+же из терминала в папке хаба: `fauri new game D:\Games\my-game`.
 
 ## Хаб
 
@@ -412,17 +405,24 @@ fauri-editor --project D:\Games\my-game --open materials/stripes.bsn 2> editor.l
 
 ### Показать сцену в игре
 
-Новая игра из шаблона рисует куб, сделанный в коде. Чтобы она загружала вашу сцену, программист
-один раз делает следующее.
+Новая игра рисует куб, сделанный в коде. Чтобы она показывала вашу сцену, откройте в папке игры
+`src/lib.rs` любым текстовым редактором, найдите в начале строку
 
-В `Cargo.toml`, рядом с `fauri-scene`, с тем же тегом:
-
-```toml
-fauri-material = { git = "https://github.com/vmodules4/fauri.git", tag = "v0.3.2" }
-fauri-graphics-core = { git = "https://github.com/vmodules4/fauri.git", tag = "v0.3.2" }
+```rust
+const SCENE: Option<&str> = None;
 ```
 
-В `src/lib.rs` вместо `ScenePlugin` в `app.add_plugins(ScenePlugin)`:
+и впишите в неё свою сцену:
+
+```rust
+const SCENE: Option<&str> = Some("scenes/room.bsn");
+```
+
+Сохраните и нажмите **Play > Run**.
+
+**В игре, созданной до версии 0.3.9,** этой строки нет. Программист добавляет в её `Cargo.toml` два
+крейта с теми же `git` и `tag`, что у `fauri-scene`: `fauri-material` и `fauri-graphics-core`. Потом
+в `src/lib.rs`:
 
 ```rust
 app.add_plugins((
@@ -432,15 +432,9 @@ app.add_plugins((
 ))
 ```
 
-И загрузить сцену в `setup`:
-
-```rust
-fn setup(mut commands: Commands, assets: Res<AssetServer>) {
-    commands.spawn(fauri_scene::SceneInstance(assets.load("scenes/room.bsn")));
-}
-```
-
-Без этих двух плагинов объекты со своими шейдерами не рисуются, а свет отличается от редактора.
+и загружает сцену в стартовой системе:
+`commands.spawn(fauri_scene::SceneInstance(assets.load("scenes/room.bsn")))`. Без этих двух плагинов
+объекты со своими шейдерами не рисуются, а свет отличается от редактора.
 
 ## Если что-то не так
 

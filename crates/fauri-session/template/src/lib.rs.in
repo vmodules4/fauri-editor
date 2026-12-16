@@ -1,14 +1,20 @@
 //! {{title}}: everything that is the same on a monitor and in a headset.
 
 use bevy::prelude::*;
+use fauri_graphics_core::SceneLightPlugin;
 use fauri_input_core::{InteractPlugin, Interactable, Interaction3d};
-use fauri_scene::ScenePlugin;
+use fauri_material::ShaderMaterialPlugin;
+use fauri_scene::{SceneInstance, ScenePlugin};
 
 #[derive(States, Debug, Clone, Copy, Default, PartialEq, Eq, Hash)]
 pub enum Screen {
     #[default]
     Play,
 }
+
+/// The scene the game shows: one made in Blender, `Some("scenes/room.bsn")`, or with `None` the
+/// cube below.
+const SCENE: Option<&str> = None;
 
 /// Where the player looks from.
 pub const EYES: Vec3 = Vec3::new(0.0, 1.5, 2.5);
@@ -20,7 +26,8 @@ impl Plugin for GamePlugin {
         if !app.is_plugin_added::<InteractPlugin>() {
             app.add_plugins(InteractPlugin);
         }
-        app.add_plugins(ScenePlugin)
+        // Scenes as the editor shows them: shader materials, the scene's ambient light and sky.
+        app.add_plugins((ScenePlugin, ShaderMaterialPlugin, SceneLightPlugin::default()))
             .init_state::<Screen>()
             .insert_resource(ClearColor(Color::srgb(0.08, 0.09, 0.12)))
             .add_systems(Startup, setup)
@@ -31,9 +38,11 @@ impl Plugin for GamePlugin {
 #[derive(Component)]
 struct Spin(f32);
 
-fn setup(mut commands: Commands, mut meshes: ResMut<Assets<Mesh>>, mut materials: ResMut<Assets<StandardMaterial>>) {
-    // A scene made in Blender (`fauri new scene room`) is loaded like this:
-    // commands.spawn(fauri_scene::SceneInstance(assets.load("scenes/room.bsn")));   // assets: Res<AssetServer>
+fn setup(mut commands: Commands, assets: Res<AssetServer>, mut meshes: ResMut<Assets<Mesh>>, mut materials: ResMut<Assets<StandardMaterial>>) {
+    if let Some(scene) = SCENE {
+        commands.spawn(SceneInstance(assets.load(scene)));
+        return;
+    }
     commands.spawn((DirectionalLight { illuminance: 6_000.0, ..default() }, Transform::from_xyz(2.0, 4.0, 3.0).looking_at(Vec3::ZERO, Vec3::Y)));
     commands.spawn((
         Mesh3d(meshes.add(Plane3d::default().mesh().size(4.0, 4.0))),

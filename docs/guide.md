@@ -49,7 +49,7 @@ Do not edit a file the import made: the next save in Blender overwrites it.
    * **Add project folder...** for one that is already on your disk;
    * **Get from Git...** to download one. Paste the repository's address and press **Download**.
      Git must be installed;
-   * to start a new game, see [below](#a-new-game).
+   * **New game...** to start one. Type its name and press **Create**.
 3. Press **Open** on the project and go to **Setup**. An orange `!` beside it means Blender is
    not ready yet.
 
@@ -65,15 +65,8 @@ Do not edit a file the import made: the next save in Blender overwrites it.
 **Compiler.** Needed only to play and build the game. If the page says there is no Rust on this
 machine, press **Download and install**. If you only make scenes, skip it.
 
-### A new game
-
-There is no button for this yet. Open a terminal in the hub's folder:
-
-```
-fauri new game D:\Games\my-game
-```
-
-Then add that folder in the hub.
+**A new game** is a small game that already runs: on this computer and on a Quest. The same from a
+terminal in the hub's folder: `fauri new game D:\Games\my-game`.
 
 ## The hub
 
@@ -408,17 +401,24 @@ Files in `assets/shaders/nodes` are made from Blender nodes. Do not edit them.
 
 ### Show a scene in the game
 
-A new game from the template draws a cube made in code. To load your scene instead, a programmer
-does this once.
+A new game draws a cube made in code. To show your scene instead, open `src/lib.rs` in the game's
+folder in any text editor, find this line near the top
 
-In `Cargo.toml`, next to `fauri-scene`, with the same tag:
-
-```toml
-fauri-material = { git = "https://github.com/vmodules4/fauri.git", tag = "v0.3.2" }
-fauri-graphics-core = { git = "https://github.com/vmodules4/fauri.git", tag = "v0.3.2" }
+```rust
+const SCENE: Option<&str> = None;
 ```
 
-In `src/lib.rs` replace `ScenePlugin` in `app.add_plugins(ScenePlugin)`:
+and name your scene in it:
+
+```rust
+const SCENE: Option<&str> = Some("scenes/room.bsn");
+```
+
+Save and press **Play > Run**.
+
+**A game made before version 0.3.9** does not have this line. A programmer adds two crates to its
+`Cargo.toml`, with the same `git` and `tag` as `fauri-scene` has: `fauri-material` and
+`fauri-graphics-core`. Then in `src/lib.rs`:
 
 ```rust
 app.add_plugins((
@@ -428,16 +428,9 @@ app.add_plugins((
 ))
 ```
 
-And load the scene in `setup`:
-
-```rust
-fn setup(mut commands: Commands, assets: Res<AssetServer>) {
-    commands.spawn(fauri_scene::SceneInstance(assets.load("scenes/room.bsn")));
-}
-```
-
-Without the two plugins, objects with your own shaders are not drawn and the light differs from
-the editor's.
+and loads the scene in a startup system with
+`commands.spawn(fauri_scene::SceneInstance(assets.load("scenes/room.bsn")))`. Without the two
+plugins, objects with your own shaders are not drawn and the light differs from the editor's.
 
 ## When something is wrong
 

@@ -8,5 +8,5 @@ fauri android build --install     # on a connected Quest
 fauri new scene room --open       # a new scene in Blender
 ```
 
-The game is `src/lib.rs`. `src/main.rs` opens the window, `quest/` is the headset app.
+The game is `src/lib.rs`: name your scene in `SCENE` there to see it in the game. `src/main.rs` opens the window, `quest/` is the headset app.
 Change `com.example.{{lib}}` in `project.ron` and `quest/AndroidManifest.xml` before you publish.

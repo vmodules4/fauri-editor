@@ -20,6 +20,8 @@ desktop = ["dep:fauri-shell-desktop", "dep:fauri-input-desktop"]
 bevy = { version = "0.19.1", default-features = false }
 fauri-input-core = { git = "{{engine}}", tag = "v{{version}}" }
 fauri-scene = { git = "{{engine}}", tag = "v{{version}}" }
+fauri-material = { git = "{{engine}}", tag = "v{{version}}" }
+fauri-graphics-core = { git = "{{engine}}", tag = "v{{version}}" }
 fauri-shell-desktop = { git = "{{engine}}", tag = "v{{version}}", optional = true }
 fauri-input-desktop = { git = "{{engine}}", tag = "v{{version}}", optional = true }
 

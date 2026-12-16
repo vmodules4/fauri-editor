@@ -1,5 +1,5 @@
 //! The first page: the projects - the folders with a `project.ron` found under the hub's
-//! root, the ones added by hand and the ones taken from Git (`get`). Open takes one into the
+//! root, the ones added by hand, the new ones and the ones taken from Git (`get`). Open takes one into the
 //! session and shows its page.
 
 use bevy::prelude::*;
@@ -17,8 +17,8 @@ pub fn fill(node: &mut ChildSpawnerCommands, part: Part, hub: &Hub, session: &Se
             node.add(Label::new("Pick a project to work on. Its scenes, the game and the tools are on its page.").dim());
         }
         Part::Head => {
-            node.add(Title::new("Projects", "Folders with a project.ron: the ones found and the ones you added")).add(Spacer);
-            node.add(Button::quiet("Refresh", Does::Refresh)).add(Button::quiet("Get from Git...", Does::Get)).add(Button::main("Add project folder...", Does::Add));
+            node.add(Title::new("Projects", "The games on this machine")).add(Spacer);
+            node.add(Button::quiet("Refresh", Does::Refresh)).add(Button::quiet("Get from Git...", Does::Get)).add(Button::quiet("New game...", Does::NewGame)).add(Button::main("Add project folder...", Does::Add));
         }
         Part::Body => {
             crate::get::fill(node, get);
@@ -37,7 +37,7 @@ pub fn fill(node: &mut ChildSpawnerCommands, part: Part, hub: &Hub, session: &Se
                 );
             }
             if hub.entries.is_empty() {
-                node.add(Note::new("No projects yet: add a folder that has a project.ron, or get one from Git."));
+                node.add(Note::new("No projects yet: make a new game, get one from Git, or add a folder that has a project.ron."));
             }
         }
     }

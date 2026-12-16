@@ -76,7 +76,8 @@ fauri new scene room --open
 ```
 
 Blender opens `art/scenes/room.blend`. Save with Ctrl+S and `assets/scenes/room.bsn` is written.
-Load it in the game with `fauri_scene::SceneInstance(assets.load("scenes/room.bsn"))`.
+To see it in the game, name it in `SCENE` at the top of `src/lib.rs`:
+`const SCENE: Option<&str> = Some("scenes/room.bsn");`
 
 To get the game as a folder you can run or hand to someone:
 
@@ -93,8 +94,8 @@ It builds for the system you are on. The hub's Run page has the same as **Build*
 fauri-hub
 ```
 
-Add your game's folder with **Add project folder**, or download one with **Get from Git** (it uses
-the Git on your machine and its sign-in). A project page has Scenes and Prefabs (create,
+Start a game with **New game**, add one that is on the disk with **Add project folder**, or download
+one with **Get from Git** (it uses the Git on your machine and its sign-in). A project page has Scenes and Prefabs (create,
 open in Blender, open in the editor), Run (the actions from `project.ron`, the build for this
 computer and the connected headsets), Setup (Blender, the compiler) and Problems (what failed and for which file).
 

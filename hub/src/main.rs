@@ -101,11 +101,13 @@ enum Does {
     Remove(usize),
     Add,
     Refresh,
+    /// The card that makes a new game: shown, or put away.
+    NewGame,
     /// The card that gets a project from Git: shown, or put away.
     Get,
     /// The folder it goes into, picked.
     GetPlace,
-    /// The repository at the typed address, downloaded.
+    /// The repository at the typed address downloaded, or the game of the typed name made.
     GetNow,
     /// Back to the projects.
     Back,
