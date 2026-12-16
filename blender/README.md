@@ -27,5 +27,5 @@ Enter shows the selected object in Blender. **Alt+F7** cycles Blender only, spli
 The hub's **Problems** page lists what failed, for which file, and what the tool said. Fix the
 file and save again; the problem goes away by itself.
 
-More detail, in Russian for now: `../docs/blender-ru.md` (what survives the import and what does
-not, materials from nodes, notes for programmers).
+More detail: the [guide](../docs/guide.md) ([по-русски](../docs/guide-ru.md)). Notes for
+programmers, in Russian: `../docs/blender-ru.md`.

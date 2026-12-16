@@ -5,6 +5,9 @@ projects, a scene viewer that draws them the way the game does, a Blender add-on
 command that ties them together. Scenes are made in Blender; the editor shows them and the
 importer turns them into game files on every save.
 
+**New here? Read the [guide](docs/guide.md) ([по-русски](docs/guide-ru.md)):** scenes, prefabs,
+materials and shaders, step by step.
+
 Made on Windows; Linux and macOS builds are experimental.
 
 ## Install
@@ -178,7 +181,7 @@ A release is the `VERSION` file and a tag of the same name (`0.3.7` and `v0.3.7`
 the three systems and publishes them. The crates carry no release version, so a program whose
 code did not change comes out the same and a hub does not download it again.
 
-Longer notes, in Russian for now: `docs/notes-ru.md`, and `docs/blender-ru.md` for artists.
+Longer notes, in Russian for now: `docs/notes-ru.md`.
 
 ## Licence
 
