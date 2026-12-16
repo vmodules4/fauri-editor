@@ -2487,7 +2487,7 @@ checksum = "da7c62ceae207dd37ea5b845da6a0696c799f85e97da1ab5b7910be3c1c80223"
 
 [[package]]
 name = "fauri-android"
-version = "0.3.2"
+version = "0.3.3"
 dependencies = [
  "blake3",
  "fauri-editor-api",
@@ -2498,15 +2498,15 @@ dependencies = [
 
 [[package]]
 name = "fauri-app-screens"
-version = "0.3.0"
-source = "git+https://github.com/vmodules4/fauri.git?tag=v0.3.0#17147fcf5277e49d3d059c0ce3770a8cf2fb49a7"
+version = "0.3.1"
+source = "git+https://github.com/vmodules4/fauri.git?tag=v0.3.1#cbd00b8125dc96f9dd3233610304302c7f5fca63"
 dependencies = [
  "bevy",
 ]
 
 [[package]]
 name = "fauri-asset-import"
-version = "0.3.2"
+version = "0.3.3"
 dependencies = [
  "bevy",
  "fauri-contract",
@@ -2524,8 +2524,8 @@ dependencies = [
 
 [[package]]
 name = "fauri-assets-core"
-version = "0.3.0"
-source = "git+https://github.com/vmodules4/fauri.git?tag=v0.3.0#17147fcf5277e49d3d059c0ce3770a8cf2fb49a7"
+version = "0.3.1"
+source = "git+https://github.com/vmodules4/fauri.git?tag=v0.3.1#cbd00b8125dc96f9dd3233610304302c7f5fca63"
 dependencies = [
  "bevy",
  "fauri-app-screens",
@@ -2535,7 +2535,7 @@ dependencies = [
 
 [[package]]
 name = "fauri-cli"
-version = "0.3.2"
+version = "0.3.3"
 dependencies = [
  "fauri-android",
  "fauri-editor-api",
@@ -2545,12 +2545,12 @@ dependencies = [
 
 [[package]]
 name = "fauri-contract"
-version = "0.3.0"
-source = "git+https://github.com/vmodules4/fauri.git?tag=v0.3.0#17147fcf5277e49d3d059c0ce3770a8cf2fb49a7"
+version = "0.3.1"
+source = "git+https://github.com/vmodules4/fauri.git?tag=v0.3.1#cbd00b8125dc96f9dd3233610304302c7f5fca63"
 
 [[package]]
 name = "fauri-editor"
-version = "0.3.2"
+version = "0.3.3"
 dependencies = [
  "bevy",
  "fauri-contract",
@@ -2572,7 +2572,7 @@ dependencies = [
 
 [[package]]
 name = "fauri-editor-api"
-version = "0.3.2"
+version = "0.3.3"
 dependencies = [
  "bevy",
  "ron",
@@ -2581,15 +2581,15 @@ dependencies = [
 
 [[package]]
 name = "fauri-editor-app"
-version = "0.3.2"
+version = "0.3.3"
 dependencies = [
  "fauri-editor",
 ]
 
 [[package]]
 name = "fauri-graphics-core"
-version = "0.3.0"
-source = "git+https://github.com/vmodules4/fauri.git?tag=v0.3.0#17147fcf5277e49d3d059c0ce3770a8cf2fb49a7"
+version = "0.3.1"
+source = "git+https://github.com/vmodules4/fauri.git?tag=v0.3.1#cbd00b8125dc96f9dd3233610304302c7f5fca63"
 dependencies = [
  "bevy",
  "fauri-assets-core",
@@ -2599,8 +2599,8 @@ dependencies = [
 
 [[package]]
 name = "fauri-graphics-edges"
-version = "0.3.0"
-source = "git+https://github.com/vmodules4/fauri.git?tag=v0.3.0#17147fcf5277e49d3d059c0ce3770a8cf2fb49a7"
+version = "0.3.1"
+source = "git+https://github.com/vmodules4/fauri.git?tag=v0.3.1#cbd00b8125dc96f9dd3233610304302c7f5fca63"
 dependencies = [
  "bevy",
  "fauri-graphics-native",
@@ -2609,8 +2609,8 @@ dependencies = [
 
 [[package]]
 name = "fauri-graphics-native"
-version = "0.3.0"
-source = "git+https://github.com/vmodules4/fauri.git?tag=v0.3.0#17147fcf5277e49d3d059c0ce3770a8cf2fb49a7"
+version = "0.3.1"
+source = "git+https://github.com/vmodules4/fauri.git?tag=v0.3.1#cbd00b8125dc96f9dd3233610304302c7f5fca63"
 dependencies = [
  "ash",
  "bevy",
@@ -2624,7 +2624,7 @@ dependencies = [
 
 [[package]]
 name = "fauri-hub"
-version = "0.3.2"
+version = "0.3.3"
 dependencies = [
  "bevy",
  "fauri-editor-api",
@@ -2637,16 +2637,16 @@ dependencies = [
 
 [[package]]
 name = "fauri-input-core"
-version = "0.3.0"
-source = "git+https://github.com/vmodules4/fauri.git?tag=v0.3.0#17147fcf5277e49d3d059c0ce3770a8cf2fb49a7"
+version = "0.3.1"
+source = "git+https://github.com/vmodules4/fauri.git?tag=v0.3.1#cbd00b8125dc96f9dd3233610304302c7f5fca63"
 dependencies = [
  "bevy",
 ]
 
 [[package]]
 name = "fauri-input-desktop"
-version = "0.3.0"
-source = "git+https://github.com/vmodules4/fauri.git?tag=v0.3.0#17147fcf5277e49d3d059c0ce3770a8cf2fb49a7"
+version = "0.3.1"
+source = "git+https://github.com/vmodules4/fauri.git?tag=v0.3.1#cbd00b8125dc96f9dd3233610304302c7f5fca63"
 dependencies = [
  "bevy",
  "fauri-input-core",
@@ -2654,8 +2654,8 @@ dependencies = [
 
 [[package]]
 name = "fauri-material"
-version = "0.3.0"
-source = "git+https://github.com/vmodules4/fauri.git?tag=v0.3.0#17147fcf5277e49d3d059c0ce3770a8cf2fb49a7"
+version = "0.3.1"
+source = "git+https://github.com/vmodules4/fauri.git?tag=v0.3.1#cbd00b8125dc96f9dd3233610304302c7f5fca63"
 dependencies = [
  "bevy",
  "fauri-graphics-native",
@@ -2666,8 +2666,8 @@ dependencies = [
 
 [[package]]
 name = "fauri-scene"
-version = "0.3.0"
-source = "git+https://github.com/vmodules4/fauri.git?tag=v0.3.0#17147fcf5277e49d3d059c0ce3770a8cf2fb49a7"
+version = "0.3.1"
+source = "git+https://github.com/vmodules4/fauri.git?tag=v0.3.1#cbd00b8125dc96f9dd3233610304302c7f5fca63"
 dependencies = [
  "bevy",
  "jackdaw_bsn",
@@ -2677,7 +2677,7 @@ dependencies = [
 
 [[package]]
 name = "fauri-session"
-version = "0.3.2"
+version = "0.3.3"
 dependencies = [
  "fauri-contract",
  "fauri-editor-api",
@@ -2688,16 +2688,16 @@ dependencies = [
 
 [[package]]
 name = "fauri-shader-api"
-version = "0.3.0"
-source = "git+https://github.com/vmodules4/fauri.git?tag=v0.3.0#17147fcf5277e49d3d059c0ce3770a8cf2fb49a7"
+version = "0.3.1"
+source = "git+https://github.com/vmodules4/fauri.git?tag=v0.3.1#cbd00b8125dc96f9dd3233610304302c7f5fca63"
 dependencies = [
  "bevy",
 ]
 
 [[package]]
 name = "fauri-shell-desktop"
-version = "0.3.0"
-source = "git+https://github.com/vmodules4/fauri.git?tag=v0.3.0#17147fcf5277e49d3d059c0ce3770a8cf2fb49a7"
+version = "0.3.1"
+source = "git+https://github.com/vmodules4/fauri.git?tag=v0.3.1#cbd00b8125dc96f9dd3233610304302c7f5fca63"
 dependencies = [
  "bevy",
  "fauri-app-screens",
