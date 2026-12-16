@@ -39,3 +39,9 @@ pub fn blender(blend: &Path, at: Option<(Rect, u32)>) -> Result<(), String> {
     command.arg(blend).stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null());
     command.spawn().map(|_| ()).map_err(|error| format!("cannot start {}: {error}", blender.display()))
 }
+
+/// Shows `folder` in the system's file manager.
+pub fn folder(folder: &Path) -> Result<(), String> {
+    let program = if cfg!(windows) { "explorer" } else if cfg!(target_os = "macos") { "open" } else { "xdg-open" };
+    std::process::Command::new(program).arg(folder).stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null()).spawn().map(|_| ()).map_err(|error| format!("cannot start {program}: {error}"))
+}

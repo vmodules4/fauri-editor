@@ -106,6 +106,11 @@ pub fn say(args: &Args) -> Result<bool, String> {
 /// Blender, with the add-ons.
 pub fn tools(args: &Args) -> Result<bool, String> {
     match args.plain.first().map(String::as_str) {
+        Some("install") if args.plain.get(1).is_some_and(|what| what == "compiler") => {
+            fauri_session::compiler::install(&mut |line| println!("{line}"))?;
+            println!("{}", fauri_session::compiler::line());
+            Ok(true)
+        }
         Some("install") => {
             let blender = toolchain::install(&mut |line| println!("{line}"))?;
             println!("Blender is ready: {}", blender.display());
@@ -129,6 +134,7 @@ pub fn tools(args: &Args) -> Result<bool, String> {
                 };
                 println!("           {} ({}) {}  - {note}", found.name(), found.from, found.exe.display());
             }
+            println!("compiler   {}", fauri_session::compiler::line());
             show("fauri", tools::fauri());
             show("scripts", tools::scripts());
             match &game {

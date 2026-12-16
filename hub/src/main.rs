@@ -108,6 +108,14 @@ enum Does {
     New(Kind),
     /// The hub's own Blender, downloaded.
     Install,
+    /// The hub's own compiler, downloaded.
+    InstallCompiler,
+    /// The project's desktop build; `true`: and the game started.
+    Desktop(bool),
+    /// The game built before, started.
+    Play,
+    /// The built game's folder, shown in the system's file manager.
+    Folder,
     /// That Blender of the ones found (`machine`): only the add-ons go into it.
     Use(usize),
     /// A Blender picked as a file.

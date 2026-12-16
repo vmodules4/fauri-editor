@@ -8,6 +8,7 @@
 //! * [`Selected`]: the entity selected in the editor.
 
 pub mod android;
+pub mod desktop;
 pub mod project;
 
 use bevy::prelude::*;

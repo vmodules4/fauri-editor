@@ -110,12 +110,14 @@ pub fn fauri() -> Result<PathBuf, String> {
 }
 
 /// The command of a project's action (`project.ron`) in its folder: the program `fauri` is the
-/// one found as above, and every action gets that one in `FAURI_CLI` (a project's script calls
+/// one found as above, `cargo` the one of the compiler in use (`compiler`), and every action gets that one in `FAURI_CLI` (a project's script calls
 /// it so).
 pub fn action(program: &str, args: &[String], dir: &Path) -> Command {
     let fauri = fauri().ok();
     let mut command = match (program, &fauri) {
         ("fauri", Some(file)) => Command::new(file),
+        // By the compiler in use (the hub's own on a machine without Rust).
+        ("cargo", _) => crate::compiler::cargo(dir).unwrap_or_else(|_| Command::new(program)),
         _ => Command::new(program),
     };
     command.args(args).current_dir(dir);
@@ -152,7 +154,7 @@ pub fn built_editor() -> Option<PathBuf> {
 }
 
 fn cargo_run(package: &str, workspace: PathBuf) -> Command {
-    let mut cargo = Command::new("cargo");
+    let mut cargo = crate::compiler::cargo(&workspace).unwrap_or_else(|_| Command::new("cargo"));
     cargo.args(["run", "-p", package, "--"]).current_dir(workspace);
     cargo
 }

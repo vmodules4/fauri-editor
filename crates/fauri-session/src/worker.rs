@@ -105,7 +105,8 @@ fn run_task(service: &Service, task: &Task) -> End {
         }
         Work::Command { key, program, args } => {
             let title = service.state().jobs.iter().find(|job| job.id == task.id).map(|job| job.title.clone()).unwrap_or_default();
-            let done = run(&mut crate::tools::action(program, args, &game.dir));
+            // Without a compiler `cargo` would only fail to start: say what to do instead.
+            let done = if program == "cargo" && crate::compiler::find().is_none() { Err(crate::compiler::MISSING.to_owned()) } else { run(&mut crate::tools::action(program, args, &game.dir)) };
             let result = match done {
                 Ok(done) if done.ok => Ok(done.tail(1)),
                 Ok(done) => Err((key.clone(), title, done.tail(10))),
@@ -116,6 +117,17 @@ fn run_task(service: &Service, task: &Task) -> End {
         Work::Install => {
             let result = crate::toolchain::install(&mut say).map(|blender| format!("Blender is ready: {}", blender.display()));
             End { result: result.map_err(|text| ("tools:install".to_owned(), "Installing Blender".to_owned(), text)), solved: vec!["tools:install".into(), "tools:blender".into()], then: Vec::new() }
+        }
+        Work::Compiler => {
+            let result = crate::compiler::install(&mut say).map(|()| crate::compiler::line());
+            End { result: result.map_err(|text| ("tools:compiler".to_owned(), "Installing the compiler".to_owned(), text)), solved: vec!["tools:compiler".into()], then: Vec::new() }
+        }
+        Work::Desktop { run } => {
+            let built = crate::desktop::build(game, &mut say).and_then(|exe| match run {
+                Some(args) => crate::desktop::start(game, args).map(|exe| format!("started {}", exe.display())),
+                None => Ok(format!("built {}", exe.display())),
+            });
+            End { result: built.map_err(|text| ("desktop".to_owned(), "Build for this computer".to_owned(), text)), solved: vec!["desktop".into()], then: Vec::new() }
         }
         Work::Choose(blender) => {
             let result = crate::toolchain::choose(blender, &mut say).map(|()| format!("Blender is ready: {}", blender.display()));

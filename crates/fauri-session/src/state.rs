@@ -22,6 +22,10 @@ pub(crate) enum Work {
     Command { key: String, program: String, args: Vec<String> },
     /// The hub's own Blender, installed and prepared.
     Install,
+    /// The hub's own compiler, downloaded.
+    Compiler,
+    /// The project's desktop build; `run`: started when it is built, with these arguments.
+    Desktop { run: Option<Vec<String>> },
     /// A Blender already on the machine made the one in use: only the add-ons go into it.
     Choose(PathBuf),
     /// A new scene or prefab from the template, imported at once.

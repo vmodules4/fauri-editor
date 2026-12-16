@@ -75,11 +75,30 @@ pub fn press(buttons: Query<(&Interaction, &Does), Changed<Interaction>>, mut hu
             (Does::Run(at), Some((index, dir))) => {
                 let Some(action) = hub.entries.get(index).and_then(|entry| entry.project.as_ref().ok()).and_then(|project| project.actions.get(at)).map(|action| action.name.clone()) else { continue };
                 // An unattended run must not put a window on the screen.
-                let more: Vec<String> = if launch::unattended() { ["--background", "--mute", "--exit-after", "20"].map(str::to_owned).to_vec() } else { Vec::new() };
-                hub.status = match session.service.run(&dir, &action, &more) {
+                hub.status = match session.service.run(&dir, &action, &unattended_args()) {
                     Ok(_) => format!("{action}..."),
                     Err(error) => error,
                 };
+            }
+            (Does::InstallCompiler, Some((_, dir))) => {
+                hub.status = match session.service.install_compiler(&dir) {
+                    Ok(_) => "installing the compiler...".to_owned(),
+                    Err(error) => error,
+                };
+            }
+            (Does::Desktop(run), Some((_, dir))) => {
+                hub.status = match session.service.desktop(&dir, run.then(unattended_args)) {
+                    Ok(_) => "building the game for this computer...".to_owned(),
+                    Err(error) => error,
+                };
+            }
+            (Does::Play | Does::Folder, Some((_, dir))) => {
+                let Some(game) = session.service.game(&dir) else { continue };
+                hub.status = match *does {
+                    Does::Play => fauri_session::desktop::start(&game, &unattended_args()).map(|exe| format!("started {}", exe.display())),
+                    _ => fauri_session::desktop::folder(&game).and_then(|folder| launch::folder(&folder).map(|()| folder.display().to_string())),
+                }
+                .unwrap_or_else(|error| error);
             }
             (Does::AfterImport, Some((_, dir))) => {
                 let on = !session.service.after_import(&dir);
@@ -102,6 +121,11 @@ pub fn press(buttons: Query<(&Interaction, &Does), Changed<Interaction>>, mut hu
             _ => {}
         }
     }
+}
+
+/// What a game started by the hub gets in an unattended run: no window on the screen, no sound.
+fn unattended_args() -> Vec<String> {
+    if launch::unattended() { ["--background", "--mute", "--exit-after", "20"].map(str::to_owned).to_vec() } else { Vec::new() }
 }
 
 /// Makes the scene or prefab of the typed name.

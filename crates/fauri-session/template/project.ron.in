@@ -8,6 +8,8 @@
         (name: "Install on Quest", program: "fauri", args: ["android", "build", "--fast", "--install"]),
     ],
     devices: true,
+    // The game built for the machine it is built on (`fauri desktop build`, the hub's Run page).
+    desktop: Some((package: "{{package}}")),
     android: [
         (
             name: "quest",

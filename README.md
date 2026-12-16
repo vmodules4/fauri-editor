@@ -48,6 +48,11 @@ Blender 5.2 or newer is needed. `fauri tools` shows what was found on the machin
 copy (390 MB) that does not touch your own Blender. The hub's Setup page does the same with
 buttons.
 
+A game is built from its Rust code. If `cargo` is on your `PATH` the tools use it. If not,
+`fauri tools install compiler` (or the Setup page) downloads a private Rust into the hub's own
+folder: about 305 MB on Windows, where it also brings llvm-mingw so no Visual Studio is needed.
+On Linux and macOS you still need the system's C compiler (`xcode-select --install` on a Mac).
+
 ## A new game
 
 ```
@@ -65,6 +70,15 @@ fauri new scene room --open
 Blender opens `art/scenes/room.blend`. Save with Ctrl+S and `assets/scenes/room.bsn` is written.
 Load it in the game with `fauri_scene::SceneInstance(assets.load("scenes/room.bsn"))`.
 
+To get the game as a folder you can run or hand to someone:
+
+```
+fauri desktop build --run       # -> dist/MyGame-windows-x64
+```
+
+It builds for the system you are on. The hub's Run page has the same as **Build** and
+**Build and run**.
+
 ## The hub
 
 ```
@@ -72,8 +86,8 @@ fauri-hub
 ```
 
 Add your game's folder with **Add project folder**. A project page has Scenes and Prefabs (create,
-open in Blender, open in the editor), Run (the actions from `project.ron` and the connected
-headsets), Setup (Blender) and Problems (what failed and for which file).
+open in Blender, open in the editor), Run (the actions from `project.ron`, the build for this
+computer and the connected headsets), Setup (Blender, the compiler) and Problems (what failed and for which file).
 
 Opening a scene puts the engine's view inside the Blender window, next to Blender's own. Selection
 and camera are shared. Alt+F7 switches between Blender only, split, and engine view only.
@@ -91,7 +105,8 @@ fauri status                         # running jobs and problems
 fauri check                          # are the committed assets what the sources produce? for CI
 fauri run <action>                   # an action from project.ron
 fauri actions
-fauri tools [install]
+fauri desktop build [--run] | run     # the game for this computer, in dist/
+fauri tools [install [compiler]]
 fauri set blender <blender.exe> | auto
 ```
 
@@ -120,6 +135,7 @@ One file in the game's root tells the tools what the project is. The template wr
         (name: "Play", program: "cargo", args: ["run"], detached: true),
     ],
     devices: true,
+    desktop: Some((package: "my-game")),
     android: [ ( name: "quest", workspace: "quest/Cargo.toml", package: "my-game-quest", ... ) ],
 )
 ```

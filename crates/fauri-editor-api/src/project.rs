@@ -36,6 +36,8 @@
 //!     engine: Some("0.1"),
 //!     // The Android builds (`fauri android`, see `android.rs`).
 //!     android: [],
+//!     // The build for a PC (`fauri desktop`, the hub's Run page; see `desktop.rs`).
+//!     desktop: Some((package: "my-game")),
 //!     // Words that name the game: `fauri check-names` fails when the engine's or the editor's
 //!     // crates have one, except on lines with one of `names_except`.
 //!     names: ["my-game", "my_game"],
@@ -47,6 +49,7 @@ use std::path::{Path, PathBuf};
 use serde::Deserialize;
 
 use crate::android::AndroidBuild;
+use crate::desktop::DesktopBuild;
 
 /// The project file's name in a project folder.
 pub const PROJECT_FILE: &str = "project.ron";
@@ -75,6 +78,8 @@ pub struct Project {
     pub engine: Option<String>,
     #[serde(default)]
     pub android: Vec<AndroidBuild>,
+    #[serde(default)]
+    pub desktop: Option<DesktopBuild>,
     #[serde(default)]
     pub names: Vec<String>,
     #[serde(default)]
@@ -190,7 +195,7 @@ mod tests {
         let project = Project::parse(r#"(name: "Game", types: Some("game-editor"), viewpoints: [(component: "game::Seat", label: "{} seat", eye: (0.0, 1.5, 0.0)), (component: "game::Focus")], actions: [(name: "Play", program: "cargo", args: ["run"], detached: true), (name: "Pack", program: "pack")], after_import: Some("Pack"))"#).unwrap();
         let views = vec![ViewRule { component: "game::Seat".into(), label: "{} seat".into(), eye: [0.0, 1.5, 0.0] }, ViewRule { component: "game::Focus".into(), label: "{}".into(), eye: [0.0; 3] }];
         let actions = vec![Action { name: "Play".into(), program: "cargo".into(), args: vec!["run".into()], detached: true }, Action { name: "Pack".into(), program: "pack".into(), args: Vec::new(), detached: false }];
-        assert_eq!(project, Project { name: "Game".into(), assets: "assets".into(), folders: vec!["scenes".into(), "prefabs".into(), "materials".into()], types: Some("game-editor".into()), viewpoints: views.clone(), scene_depth: true, actions, after_import: Some("Pack".into()), devices: false, engine: None, android: Vec::new(), names: Vec::new(), names_except: Vec::new() });
+        assert_eq!(project, Project { name: "Game".into(), assets: "assets".into(), folders: vec!["scenes".into(), "prefabs".into(), "materials".into()], types: Some("game-editor".into()), viewpoints: views.clone(), scene_depth: true, actions, after_import: Some("Pack".into()), devices: false, engine: None, android: Vec::new(), desktop: None, names: Vec::new(), names_except: Vec::new() });
         assert_eq!((views[0].label_of("Role::Deaf"), views[1].label_of("")), ("Deaf seat".to_owned(), String::new()));
         assert!(Project::parse(r#"(name: "Game")"#).unwrap().actions.is_empty());
         assert!(Project::parse("(assets: \"x\")").is_err());
