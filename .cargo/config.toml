@@ -6,3 +6,7 @@ linker = "rust-lld.exe"
 # The engine's repositories are private: git itself fetches them, with the sign-in it has.
 [net]
 git-fetch-with-cli = true
+
+# The repository's own build steps (tools/build): `cargo hub` builds the hub's folder.
+[alias]
+hub = "run -q -p fauri-build --"

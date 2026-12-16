@@ -6,7 +6,7 @@ name: Build
 #   run's artifacts, which GitHub hands out as zip files. Name a tag to publish them as a
 #   release too.
 # * A tag v*: all three systems, published as the release of that tag. A release also carries
-#   the pieces a hub updates itself by (tools/make-update.ps1).
+#   the pieces a hub updates itself by (`cargo hub pieces`, tools/build).
 # * A new Cargo.lock on main: all three systems, nothing published. This run fills the cache.
 #
 # The cache holds the built dependencies (the engine, Bevy and the rest), keyed by Cargo.lock.
@@ -113,15 +113,21 @@ jobs:
       - name: Linux packages
         if: runner.os == 'Linux'
         run: sudo apt-get update && sudo apt-get install -y --no-install-recommends pkg-config libasound2-dev libudev-dev libwayland-dev libxkbcommon-dev libx11-dev libxi-dev libxcursor-dev libxrandr-dev
-      - run: pwsh build-hub.ps1 -Out dist/FauriHub -Together
-      # The pieces the hub updates itself by, and their list (also put into the folder).
+      - run: cargo hub --out dist/FauriHub --together
+      # The pieces the hub updates itself by, and their list (also put into the folder). A
+      # release's tag must be the VERSION file's; any other build is marked with its commit.
       - name: Update pieces
-        shell: pwsh
+        shell: bash
         env:
           TAG: ${{ inputs.release || (startsWith(github.ref, 'refs/tags/') && github.ref_name) || '' }}
+          SYSTEM: ${{ matrix.system.name }}
         run: |
-          $version = if ($env:TAG) { $env:TAG } else { "dev-$($env:GITHUB_SHA.Substring(0, 7))" }
-          pwsh tools/make-update.ps1 -Folder dist/FauriHub -System '${{ matrix.system.name }}' -Version $version -Out update
+          if [ -n "$TAG" ]; then
+            cargo hub version --tag "$TAG"
+            cargo hub pieces --folder dist/FauriHub --system "$SYSTEM" --out update
+          else
+            cargo hub pieces --folder dist/FauriHub --system "$SYSTEM" --out update --dev "${GITHUB_SHA:0:7}"
+          fi
       # GitHub zips an artifact itself: this is what the button gives.
       - uses: actions/upload-artifact@v4
         with:
@@ -130,11 +136,12 @@ jobs:
           if-no-files-found: error
       # For a release: one archive per system (tar keeps the executables executable).
       - name: Pack
-        shell: pwsh
+        shell: bash
+        env:
+          NAME: FauriHub-${{ matrix.system.name }}
         run: |
-          $name = 'FauriHub-${{ matrix.system.name }}'
-          if ($IsWindows) { Compress-Archive -Path dist/FauriHub/* -DestinationPath "$name.zip" }
-          else { tar -czf "$name.tar.gz" -C dist FauriHub }
+          if [ "$RUNNER_OS" = Windows ]; then (cd dist/FauriHub && 7z a -tzip -bso0 "../../$NAME.zip" .)
+          else tar -czf "$NAME.tar.gz" -C dist FauriHub; fi
       - uses: actions/upload-artifact@v4
         with:
           name: archive-${{ matrix.system.name }}

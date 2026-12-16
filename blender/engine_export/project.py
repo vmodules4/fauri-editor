@@ -58,7 +58,7 @@ def find(blend, configured="", fresh=False):
         return None
     exe = fauri(game, configured)
     if exe is None:
-        return "The engine's command (fauri) is not found: build the hub (editor/build-hub.ps1), or set it in the add-on's preferences."
+        return "The engine's command (fauri) is not found: build the hub (`cargo hub` in the editor), or set it in the add-on's preferences."
     at, listed = _cache.get(game, (0.0, None))
     if fresh or listed is None:
         listed = ask(exe, game)

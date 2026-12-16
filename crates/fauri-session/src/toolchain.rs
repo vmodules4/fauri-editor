@@ -7,11 +7,14 @@
 //! `portable` folder: nothing of another Blender on the machine is touched).
 //!
 //! Archives are looked for in `FAURI_TOOLS_DOWNLOADS` (a folder with the files, for machines
-//! without the network), then in the hub's own download folder, and only then downloaded;
-//! a downloaded file must have the SHA-256 written here.
+//! without the network), then in the hub's own download folder, and only then downloaded
+//! (by the system's `curl`); a downloaded file must have the SHA-256 written here.
 
+use std::io::Read;
 use std::path::{Path, PathBuf};
-use std::process::Command;
+use std::process::{Command, Stdio};
+
+use sha2::{Digest, Sha256};
 
 use crate::run::run;
 use crate::tools::{self, Settings};
@@ -60,16 +63,40 @@ pub(crate) fn system(name: &str) -> PathBuf {
     own.unwrap_or_else(|| PathBuf::from(name))
 }
 
-/// Downloads `url` into `to` (through a `.part` file beside it).
-pub(crate) fn download(url: &str, to: &Path) -> Result<(), String> {
+/// Downloads `url` into `to` (through a `.part` file beside it); `seen` hears how many bytes
+/// are there, a few times a second.
+pub(crate) fn download_with(url: &str, to: &Path, seen: &mut dyn FnMut(u64)) -> Result<(), String> {
     std::fs::create_dir_all(to.parent().unwrap_or(Path::new("."))).map_err(|error| error.to_string())?;
     let part = to.with_extension("part");
-    let done = run(Command::new(system("curl")).args(["--location", "--fail", "--silent", "--show-error", "--output"]).arg(&part).arg(url))?;
-    if !done.ok {
+    let _ = std::fs::remove_file(&part);
+    let mut curl = Command::new(system("curl"));
+    // `FAURI_DOWNLOAD_RATE` (testing: `200k`) slows the download down, to see it go.
+    if let Ok(rate) = std::env::var("FAURI_DOWNLOAD_RATE") {
+        curl.arg("--limit-rate").arg(rate);
+    }
+    curl.args(["--location", "--fail", "--silent", "--show-error", "--output"]).arg(&part).arg(url).stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::piped());
+    crate::run::quiet(&mut curl);
+    let mut child = curl.spawn().map_err(|error| format!("cannot start curl: {error}"))?;
+    let status = loop {
+        match child.try_wait().map_err(|error| error.to_string())? {
+            Some(status) => break status,
+            None => {
+                seen(std::fs::metadata(&part).map_or(0, |meta| meta.len()));
+                std::thread::sleep(std::time::Duration::from_millis(120));
+            }
+        }
+    };
+    if !status.success() {
+        let mut why = String::new();
+        let _ = child.stderr.take().map(|mut errors| errors.read_to_string(&mut why));
         let _ = std::fs::remove_file(&part);
-        return Err(format!("downloading {url} failed:\n{}", done.tail(3)));
+        return Err(format!("downloading {url} failed: {}", why.trim()));
     }
     std::fs::rename(&part, to).map_err(|error| error.to_string())
+}
+
+pub(crate) fn download(url: &str, to: &Path) -> Result<(), String> {
+    download_with(url, to, &mut |_| {})
 }
 
 /// The archive on this machine, downloaded when it is nowhere yet.
@@ -84,23 +111,12 @@ pub(crate) fn fetch(archive: &Archive, say: &mut dyn FnMut(String)) -> Result<Pa
     verified(archive, kept)
 }
 
-/// The file's SHA-256, taken by the system's own program.
+/// The file's SHA-256, in small letters.
 pub(crate) fn sha256(file: &Path) -> Result<String, String> {
-    let mut command = if cfg!(windows) {
-        let mut command = Command::new(system("certutil"));
-        command.arg("-hashfile").arg(file).arg("SHA256");
-        command
-    } else if cfg!(target_os = "macos") {
-        let mut command = Command::new("shasum");
-        command.args(["-a", "256"]).arg(file);
-        command
-    } else {
-        let mut command = Command::new("sha256sum");
-        command.arg(file);
-        command
-    };
-    let done = run(&mut command)?;
-    done.text.lines().find_map(hash_in).ok_or_else(|| format!("cannot take the SHA-256 of {}:\n{}", file.display(), done.tail(3)))
+    let mut hash = Sha256::new();
+    let mut read = std::fs::File::open(file).map_err(|error| format!("{}: {error}", file.display()))?;
+    std::io::copy(&mut read, &mut hash).map_err(|error| format!("{}: {error}", file.display()))?;
+    Ok(hash.finalize().iter().map(|byte| format!("{byte:02x}")).collect())
 }
 
 /// The file, when its SHA-256 is the archive's.
@@ -109,15 +125,6 @@ fn verified(archive: &Archive, file: PathBuf) -> Result<PathBuf, String> {
         hash if hash == archive.sha256 => Ok(file),
         hash => Err(format!("{} is not the file expected (SHA-256 {hash}): delete it and try again", file.display())),
     }
-}
-
-/// The SHA-256 a line of such a program's output carries: the whole line (certutil, which may
-/// space the bytes apart) or its first word (sha256sum, shasum).
-fn hash_in(line: &str) -> Option<String> {
-    let is_hash = |text: &str| text.len() == 64 && text.chars().all(|c| c.is_ascii_hexdigit());
-    let whole = line.trim().replace(' ', "").to_lowercase();
-    let first = line.split_whitespace().next().unwrap_or_default().to_lowercase();
-    [whole, first].into_iter().find(|text| is_hash(text))
 }
 
 /// Makes `blender` (one already on the machine) the Blender in use: it must be new enough,
@@ -201,11 +208,10 @@ pub fn prepare(blender: &Path, say: &mut dyn FnMut(String)) -> Result<(), String
 #[cfg(test)]
 mod tests {
     #[test]
-    fn a_hash_is_read_from_each_program() {
-        let hash = "1fad54a676c3bb08fdcb5a2ae1eaaf02f8c492af02bd5ca292bcdbb28b6bb29a";
-        assert_eq!(super::hash_in(hash).as_deref(), Some(hash));
-        assert_eq!(super::hash_in(&format!("{hash}  blender.zip")).as_deref(), Some(hash));
-        assert_eq!(super::hash_in(&hash.to_uppercase().chars().flat_map(|c| [c, ' ']).collect::<String>()).as_deref(), Some(hash));
-        assert_eq!(super::hash_in("SHA256 hash of blender.zip:"), None);
+    fn a_file_is_hashed() {
+        let file = std::env::temp_dir().join(format!("fauri-sha256-{}", std::process::id()));
+        std::fs::write(&file, "abc").unwrap();
+        assert_eq!(super::sha256(&file).unwrap(), "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad");
+        std::fs::remove_file(&file).unwrap();
     }
 }

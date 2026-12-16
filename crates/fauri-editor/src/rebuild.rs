@@ -44,6 +44,13 @@ enum News {
     Done(Result<(), String>),
 }
 
+impl Rebuild {
+    /// A build goes on.
+    pub(crate) fn busy(&self) -> bool {
+        self.running.is_some()
+    }
+}
+
 /// `own`: the game's package this program is (it links the game's code), if it is one.
 pub(crate) fn plugin(app: &mut App, own: Option<&String>, dir: &Path, at_once: bool) {
     let (package, workspace) = match own {

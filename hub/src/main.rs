@@ -9,14 +9,15 @@
 //! `frame`, its pieces look as `ui` makes them; the buttons act in `act`, which starts programs
 //! through `start` and hears of them in `news`. The session is served to the editor, Blender
 //! and the `fauri` command (`fauri_session::bus`). A newer hub is looked for and installed in
-//! `updates`.
+//! `updates`, shown by `update_view`.
 //!
 //!   cargo run --manifest-path editor/Cargo.toml -p fauri-hub [-- --root <folder to look for projects in>]
 //!
 //! `--session <project folder>` opens that project's page at once (repeatable: the others are
 //! only taken into the session), `--section scenes|prefabs|run|setup|problems` at that
 //! section. `--shot <seconds>:<file.png>` (testing, repeatable): the window off the screen, a
-//! screenshot at each of those times, then the hub quits.
+//! screenshot at each of those times, then the hub quits. `--update`: a newer hub is installed
+//! as soon as it is found and the hub starts again, as its button does.
 
 // A built editor is started by a double click: no console window beside it.
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
@@ -35,6 +36,7 @@ mod setup;
 mod sources;
 mod start;
 mod ui;
+mod update_view;
 mod updates;
 
 use std::path::PathBuf;
@@ -110,10 +112,16 @@ enum Does {
     New(Kind),
     /// The hub's own Blender, downloaded.
     Install,
-    /// The newer hub that was found, downloaded and put in place.
+    /// The newer hub that was found: downloaded, put in place, and the hub started again.
     Update,
     /// The hub started again, to run the version just put in place.
     Restart,
+    /// Not now: the banner goes, the sidebar keeps saying it.
+    Later,
+    /// Look for a newer hub now.
+    Check,
+    /// The newer version's page, in the browser.
+    Notes,
     /// The hub's own compiler, downloaded.
     InstallCompiler,
     /// The project's desktop build; `true`: and the game started.
@@ -140,11 +148,13 @@ fn main() -> AppExit {
     let mut shots: Vec<(f32, String)> = Vec::new();
     let mut watched: Vec<PathBuf> = Vec::new();
     let mut section: Option<Section> = None;
+    let mut update_at_once = false;
     while let Some(arg) = args.next() {
         match arg.as_str() {
             "--root" => root = args.next().map(PathBuf::from).or(root),
             "--session" => watched.extend(args.next().map(PathBuf::from)),
             "--section" => section = args.next().and_then(|name| [("scenes", Section::Scenes), ("prefabs", Section::Prefabs), ("run", Section::Run), ("setup", Section::Setup), ("problems", Section::Problems)].into_iter().find(|(word, _)| *word == name).map(|(_, section)| section)),
+            "--update" => update_at_once = true,
             "--shot" => shots.extend(args.next().and_then(|text| text.split_once(':').and_then(|(at, file)| Some((at.parse::<f32>().ok()?, file.to_owned()))))),
             _ => eprintln!("unknown argument {arg}"),
         }
@@ -171,6 +181,7 @@ fn main() -> AppExit {
         .insert_resource(ClearColor(ui::BACKGROUND))
         .insert_resource(Hub { root, added, entries, status, running: Vec::new(), dialog: None, dirty: true, page: Page::Projects, section: section.unwrap_or_default(), name: String::new(), waits: Vec::new() })
         .add_plugins((session::plugin, devices::plugin, machine::plugin, updates::plugin))
+        .add_systems(PreStartup, move |mut updates: ResMut<updates::Updates>| updates.at_once = update_at_once)
         .add_systems(Startup, (frame::spawn, move |session: Res<session::Session>, mut hub: ResMut<Hub>| {
             for (index, dir) in watched.iter().enumerate() {
                 match session.service.open(dir) {

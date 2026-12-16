@@ -42,6 +42,7 @@ mod open;
 mod quest;
 mod rebuild;
 mod remote;
+mod replaced;
 mod restart;
 mod run;
 mod select;
@@ -90,6 +91,7 @@ impl Plugin for EditorPlugin {
         source::plugin(app, self.args.source.clone());
         restart::plugin(app);
         rebuild::plugin(app, self.project.types.as_ref().filter(|_| self.with_game), &self.dir, self.args.rebuild);
+        replaced::plugin(app);
         remote::plugin(app, remote::Project { dir: self.dir.clone(), assets: self.asset_dir.clone(), writes: self.with_game || self.project.types.is_none(), types: self.project.types.clone() }, self.args.registry);
         let linked = (!self.background || self.args.session) && !self.args.registry;
         dock::plugin(app, self.args.dock && linked);

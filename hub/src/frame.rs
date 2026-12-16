@@ -107,9 +107,21 @@ pub fn build(
         }
         let mut node = commands.entity(entity);
         node.despawn_related::<Children>();
-        node.with_children(|node| match &project {
-            Some((dir, project)) => crate::page::fill(node, *part, &crate::page::Shown { dir, project, hub: &hub, session: &session, devices: &devices, machine: &machine }),
-            None => crate::home::fill(node, *part, &hub, &session, &updates),
+        node.with_children(|node| {
+            if *part == Part::Body {
+                crate::update_view::fill(node, &updates);
+            }
+            match &project {
+                Some((dir, project)) => crate::page::fill(node, *part, &crate::page::Shown { dir, project, hub: &hub, session: &session, devices: &devices, machine: &machine }),
+                None => crate::home::fill(node, *part, &hub, &session),
+            }
+            if *part == Part::Side {
+                // The projects' side is short: its foot goes to the bottom. A project's has its own spacer.
+                if project.is_none() {
+                    crate::ui::spacer_down(node);
+                }
+                crate::update_view::foot(node, &updates);
+            }
         });
     }
 }

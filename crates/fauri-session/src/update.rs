@@ -3,19 +3,18 @@
 //! the files beside them - with what is in each (`content`, a hash of its files). The hub's
 //! folder keeps the list it was made from (`update.json`); a piece is downloaded only when its
 //! content differs, checked against the list's SHA-256 and unpacked over the old one. A
-//! program that is running is moved aside (`<name>.old`) and the new one starts with its next
-//! launch.
+//! program that is running is moved aside (`<name>.old.exe`) and the new one starts with its
+//! next launch: the hub starts itself again, an open editor does when it sees its program
+//! replaced.
 //!
 //! A hub built from the sources has no `update.json` and is not updated. `FAURI_UPDATE_URL`
 //! names another place with the list and the pieces (a folder, a mirror).
 
 use std::path::{Path, PathBuf};
-use std::process::Command;
 
 use serde::{Deserialize, Serialize};
 
-use crate::run::run;
-use crate::toolchain::{download, sha256, system};
+use crate::toolchain::{download, download_with, sha256};
 use crate::tools::{Settings, Updates, beside};
 
 const RELEASES: &str = "https://github.com/vmodules4/fauri-editor/releases";
@@ -51,9 +50,23 @@ pub struct Update {
 }
 
 impl Update {
-    pub fn megabytes(&self) -> u64 {
-        self.changed.iter().map(|piece| piece.size).sum::<u64>().div_ceil(1024 * 1024)
+    /// What is to be downloaded, in bytes.
+    pub fn bytes(&self) -> u64 {
+        self.changed.iter().map(|piece| piece.size).sum()
     }
+
+    pub fn megabytes(&self) -> u64 {
+        self.bytes().div_ceil(1024 * 1024)
+    }
+}
+
+/// How far an update is.
+#[derive(Debug, Clone, PartialEq)]
+pub enum Step {
+    /// That piece is being downloaded: the bytes there of all there are to download.
+    Downloading { piece: String, done: u64, of: u64 },
+    /// Everything is downloaded and checked: the files are being put in place.
+    Placing,
 }
 
 /// The hub's folder, when it is a released hub's.
@@ -102,45 +115,71 @@ fn below(folder: &Path, file: &str) -> Result<PathBuf, String> {
     inside.then(|| folder.join(file)).ok_or_else(|| format!("the update names a file outside the hub's folder: {file}"))
 }
 
+/// `<name>.old.exe`, `<name>.old1.exe`, ...: where a program in use is moved to (the editor's
+/// own Rebuild names them so too).
+fn aside(file: &Path, number: usize) -> PathBuf {
+    let number = if number == 0 { String::new() } else { number.to_string() };
+    let extension = file.extension().map_or_else(String::new, |extension| format!(".{}", extension.to_string_lossy()));
+    file.with_extension(format!("old{number}{extension}"))
+}
+
 /// Puts `new` where `old` is; a file in use is moved aside first.
 fn put(new: &Path, old: &Path) -> Result<(), String> {
     std::fs::create_dir_all(old.parent().unwrap_or(Path::new("."))).map_err(|error| error.to_string())?;
     if std::fs::rename(new, old).is_ok() {
         return Ok(());
     }
-    let aside = PathBuf::from(format!("{}.old", old.display()));
-    let _ = std::fs::remove_file(&aside);
-    std::fs::rename(old, &aside).and_then(|()| std::fs::rename(new, old)).map_err(|error| format!("{}: {error}", old.display()))
+    // The first name no running program holds.
+    let free = (0..8).map(|number| aside(old, number)).find(|file| std::fs::remove_file(file).is_ok() || !file.exists()).ok_or_else(|| format!("{} is in use, and so is every older one", old.display()))?;
+    std::fs::rename(old, &free).and_then(|()| std::fs::rename(new, old)).map_err(|error| format!("{}: {error}", old.display()))
 }
 
-/// Downloads the changed pieces and puts them into the hub's folder.
-pub fn apply(update: &Update, say: &mut dyn FnMut(String)) -> Result<(), String> {
+/// Unpacks a piece's archive into `to`; a name that would leave the folder is refused.
+fn unpack(archive: &Path, to: &Path) -> Result<(), String> {
+    let fail = |error: &dyn std::fmt::Display| format!("{}: {error}", archive.display());
+    let mut zip = zip::ZipArchive::new(std::fs::File::open(archive).map_err(|error| fail(&error))?).map_err(|error| fail(&error))?;
+    for index in 0..zip.len() {
+        let mut entry = zip.by_index(index).map_err(|error| fail(&error))?;
+        let name = entry.enclosed_name().ok_or_else(|| fail(&"a file's name leaves the folder"))?;
+        let file = to.join(name);
+        if entry.is_dir() {
+            continue;
+        }
+        std::fs::create_dir_all(file.parent().unwrap_or(to)).map_err(|error| fail(&error))?;
+        std::io::copy(&mut entry, &mut std::fs::File::create(&file).map_err(|error| fail(&error))?).map_err(|error| fail(&error))?;
+        // The programs are marked runnable in the archive.
+        #[cfg(unix)]
+        if let Some(mode) = entry.unix_mode() {
+            use std::os::unix::fs::PermissionsExt;
+            let _ = std::fs::set_permissions(&file, std::fs::Permissions::from_mode(mode));
+        }
+    }
+    Ok(())
+}
+
+/// Downloads the changed pieces and puts them into the hub's folder, saying how far it is.
+pub fn apply(update: &Update, say: &mut dyn FnMut(Step)) -> Result<(), String> {
     let home = home().ok_or("this hub was built from the sources: build it again instead")?;
     let stage = home.join("update");
+    let unpacked = stage.join("new");
+    let _ = std::fs::remove_dir_all(&unpacked);
+    let (mut before, of) = (0, update.bytes());
     for piece in &update.changed {
-        say(format!("downloading {} ({} MB)...", piece.name, piece.size.div_ceil(1024 * 1024)));
         let archive = below(&stage, &piece.asset)?;
-        download(&place(&piece.asset, &update.list.version), &archive)?;
+        download_with(&place(&piece.asset, &update.list.version), &archive, &mut |bytes| say(Step::Downloading { piece: piece.name.clone(), done: (before + bytes.min(piece.size)).min(of), of }))?;
+        before += piece.size;
+        say(Step::Downloading { piece: piece.name.clone(), done: before, of });
         if sha256(&archive)? != piece.sha256 {
             let _ = std::fs::remove_file(&archive);
             return Err(format!("{} is not the file the list names: try again", piece.asset));
         }
-        let unpacked = stage.join("new");
-        std::fs::create_dir_all(&unpacked).map_err(|error| error.to_string())?;
-        let mut unpack = if cfg!(target_os = "linux") { Command::new("unzip") } else { Command::new(system("tar")) };
-        if cfg!(target_os = "linux") { unpack.args(["-o", "-q"]).arg(&archive).arg("-d").arg(&unpacked) } else { unpack.arg("-xf").arg(&archive).arg("-C").arg(&unpacked) };
-        let done = run(&mut unpack)?;
-        if !done.ok {
-            return Err(format!("unpacking {} failed:\n{}", piece.asset, done.tail(4)));
-        }
+        unpack(&archive, &unpacked)?;
         let _ = std::fs::remove_file(&archive);
     }
     // Everything is here and checked: only now is the folder changed.
-    say("putting the new files in place...".to_owned());
+    say(Step::Placing);
     for file in update.changed.iter().flat_map(|piece| &piece.files) {
-        let new = below(&stage.join("new"), file)?;
-        executable(&new);
-        put(&new, &below(&home, file)?)?;
+        put(&below(&unpacked, file)?, &below(&home, file)?)?;
     }
     for file in &update.gone {
         let _ = std::fs::remove_file(below(&home, file)?);
@@ -151,22 +190,12 @@ pub fn apply(update: &Update, say: &mut dyn FnMut(String)) -> Result<(), String>
     Ok(())
 }
 
-/// A zip keeps no permissions: the programs are made runnable again.
-fn executable(file: &Path) {
-    #[cfg(unix)]
-    if file.extension().is_none() {
-        use std::os::unix::fs::PermissionsExt;
-        let _ = std::fs::set_permissions(file, std::fs::Permissions::from_mode(0o755));
-    }
-    #[cfg(not(unix))]
-    let _ = file;
-}
-
 /// Removes what an earlier update moved aside, once it is no longer in use.
 pub fn tidy() {
     let Some(home) = home() else { return };
     for item in std::fs::read_dir(home).into_iter().flatten().flatten() {
-        if item.path().extension().is_some_and(|extension| extension == "old") {
+        let moved = item.path().file_stem().and_then(|stem| Path::new(stem).extension().map(|mark| mark.to_string_lossy().starts_with("old"))).unwrap_or(false) || item.path().extension().is_some_and(|mark| mark.to_string_lossy().starts_with("old"));
+        if moved {
             let _ = std::fs::remove_file(item.path());
         }
     }
@@ -175,6 +204,11 @@ pub fn tidy() {
 /// What the person chose about updates.
 pub fn mode() -> Updates {
     Settings::load().updates
+}
+
+/// The page of a version's release, for the person to read what is new.
+pub fn notes(version: &str) -> String {
+    format!("{RELEASES}/tag/{version}")
 }
 
 #[cfg(test)]
@@ -193,6 +227,13 @@ mod tests {
         let update = differ(&now, new).unwrap();
         assert_eq!(update.changed.iter().map(|piece| piece.name.as_str()).collect::<Vec<_>>(), ["files", "fauri"]);
         assert_eq!((update.gone.clone(), update.megabytes()), (vec!["blender/old.py".to_owned()], 6));
+    }
+
+    #[test]
+    fn a_program_in_use_is_moved_aside_by_name() {
+        assert_eq!(aside(Path::new("hub/fauri.exe"), 0), Path::new("hub/fauri.old.exe"));
+        assert_eq!(aside(Path::new("hub/fauri.exe"), 2), Path::new("hub/fauri.old2.exe"));
+        assert_eq!(aside(Path::new("hub/fauri"), 0), Path::new("hub/fauri.old"));
     }
 
     #[test]

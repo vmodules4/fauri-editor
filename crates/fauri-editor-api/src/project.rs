@@ -25,7 +25,7 @@
 //!     // and runs beside the session's other jobs, which otherwise go one at a time.
 //!     actions: [
 //!         (name: "Play", program: "cargo", args: ["run", "-p", "my-game", "--"], detached: true),
-//!         (name: "Push to Quest", program: "pwsh", args: ["-NoProfile", "-File", "push-quest.ps1"]),
+//!         (name: "Push to Quest", program: "fauri", args: ["android", "push"]),
 //!     ],
 //!     // The action run after each import while the hub's switch for it is on.
 //!     after_import: Some("Push to Quest"),

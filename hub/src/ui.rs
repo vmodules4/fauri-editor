@@ -53,6 +53,11 @@ pub fn chip(parent: &mut ChildSpawnerCommands, text: &str, color: Color) {
     parent.spawn((node, BorderColor::all(color.with_alpha(0.55)))).with_child(label(text, 12.0, color));
 }
 
+/// What takes the room between a column's top and what is to sit at its bottom.
+pub fn spacer_down(parent: &mut ChildSpawnerCommands) {
+    parent.spawn(Node { flex_grow: 1.0, min_height: Val::Px(0.0), ..default() });
+}
+
 /// What takes the room between a row's left and right ends.
 pub fn spacer(parent: &mut ChildSpawnerCommands) {
     parent.spawn(Node { flex_grow: 1.0, ..default() });

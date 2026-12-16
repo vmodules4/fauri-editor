@@ -36,12 +36,12 @@ the pieces that changed are downloaded. `fauri update` does the same from the co
 Only Windows is used day to day. On Linux and macOS the tools build, but the engine view inside
 the Blender window is Windows only, and nobody has worked in them yet.
 
-Or build it yourself (Rust and PowerShell 7, about ten minutes the first time):
+Or build it yourself (only Rust is needed, about ten minutes the first time):
 
 ```
 git clone https://github.com/vmodules4/fauri-editor
 cd fauri-editor
-pwsh build-hub.ps1          # -> dist/Hub
+cargo hub                   # -> dist/Hub
 ```
 
 In a fork you do not need a machine for that: **Actions > Build > Run workflow**, tick the
@@ -167,9 +167,12 @@ Name its package in `project.ron` (`types: Some("my-game-editor")`). `fauri chec
 ## Working on the editor
 
 ```
-cargo test
-pwsh tools/check-deps.ps1     # the editor may depend on the engine, never on a game
+cargo test                    # also checks that the editor depends on the engine and on no game
 ```
+
+A release is the `VERSION` file and a tag of the same name (`0.3.7` and `v0.3.7`): the tag builds
+the three systems and publishes them. The crates carry no release version, so a program whose
+code did not change comes out the same and a hub does not download it again.
 
 Longer notes, in Russian for now: `docs/notes-ru.md`, and `docs/blender-ru.md` for artists.
 

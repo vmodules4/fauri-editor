@@ -105,7 +105,7 @@ fn newest(name: &str, start: &Path) -> Option<PathBuf> {
 }
 
 pub fn converter(game: &Game) -> Result<PathBuf, String> {
-    from_env("FAURI_ASSET_IMPORT").or_else(|| newest("asset-import", &game.dir)).ok_or_else(|| "The converter (asset-import) is not found: build the hub (editor/build-hub.ps1), or set FAURI_ASSET_IMPORT.".to_owned())
+    from_env("FAURI_ASSET_IMPORT").or_else(|| newest("asset-import", &game.dir)).ok_or_else(|| "The converter (asset-import) is not found: build the hub (`cargo hub` in the editor), or set FAURI_ASSET_IMPORT.".to_owned())
 }
 
 pub fn blender() -> Result<PathBuf, String> {

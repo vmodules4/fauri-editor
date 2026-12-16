@@ -58,6 +58,5 @@ jobs:
           fi
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
-      # The editor may depend on the engine, never on a game.
-      - run: pwsh tools/check-deps.ps1
+      # Also the boundary: the editor may depend on the engine, never on a game.
       - run: cargo test --locked

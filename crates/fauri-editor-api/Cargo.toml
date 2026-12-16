@@ -9,3 +9,6 @@ license.workspace = true
 bevy = { workspace = true }
 serde = { workspace = true }
 ron = { workspace = true }
+
+[dev-dependencies]
+serde_json = { workspace = true }

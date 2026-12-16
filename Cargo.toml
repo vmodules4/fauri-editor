@@ -1,5 +1,5 @@
 # The editor and the hub: a Cargo workspace of its own that depends on the engine (`../engine`)
-# and on nothing else of the repository; it knows no game (`tools/check-deps.ps1`, and each game's `fauri check-names`). A game
+# and on nothing else of the repository; it knows no game (the `boundary` test of `fauri-editor-api`, and each game's `fauri check-names`). A game
 # depends on `fauri-editor-api`, and its editor package on `fauri-editor`.
 [workspace]
 resolver = "2"
@@ -12,10 +12,13 @@ members = [
     "app",
     "hub",
     "tools/asset-import",
+    "tools/build",
 ]
 
 [workspace.package]
-version = "0.3.6"
+# Not a release's version: that is the VERSION file (a release changes no program whose code
+# did not change, so a hub downloads only what did).
+version = "0.0.0"
 edition = "2024"
 license = "MIT"
 repository = "https://github.com/vmodules4/fauri-editor"
@@ -42,6 +45,10 @@ jackdaw_prefab = "=0.19.0-rc.10"
 serde = { version = "1", features = ["derive"] }
 ron = "0.12"
 serde_json = "1"
+sha2 = "0.10"
+zip = { version = "9", default-features = false, features = ["deflate-flate2"] }
+# zip leaves the choice of flate2's backend to its user: the one written in Rust.
+flate2 = { version = "1", default-features = false, features = ["rust_backend"] }
 
 # The same Bevy as the engine (`../engine/Cargo.toml`), which chooses the version. The features
 # are the hub's own: it is a window with no engine renderer, so none of the engine's crates

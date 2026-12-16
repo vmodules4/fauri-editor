@@ -44,7 +44,17 @@ pub fn update(args: &Args) -> Result<bool, String> {
     let pieces: Vec<&str> = found.changed.iter().map(|piece| piece.name.as_str()).collect();
     println!("{} -> {}: {} MB to download ({})", now.version, found.list.version, found.megabytes(), pieces.join(", "));
     if !args.flag("--check") {
-        update::apply(&found, &mut |line| println!("{line}"))?;
+        let mut last = String::new();
+        update::apply(&found, &mut |step| {
+            let line = match step {
+                update::Step::Downloading { piece, .. } => format!("downloading {piece}..."),
+                update::Step::Placing => "putting the new files in place...".to_owned(),
+            };
+            if line != last {
+                println!("{line}");
+                last = line;
+            }
+        })?;
         println!("{} is in place: it starts with the next launch", found.list.version);
     }
     Ok(true)

@@ -8,13 +8,10 @@ use crate::session::Session;
 use crate::ui::{BAD, DIM, TEXT, button, card, chip, label, note, quiet, spacer};
 use crate::{Does, Hub};
 
-pub fn fill(node: &mut ChildSpawnerCommands, part: Part, hub: &Hub, session: &Session, updates: &crate::updates::Updates) {
+pub fn fill(node: &mut ChildSpawnerCommands, part: Part, hub: &Hub, session: &Session) {
     match part {
         Part::Side => {
             node.spawn(label("Fauri Hub", 18.0, TEXT));
-            if let Some(list) = fauri_session::update::installed() {
-                node.spawn(label(list.version, 12.0, DIM));
-            }
             node.spawn(label("Pick a project to work on. Its scenes, the game and the tools are on its page.", 12.0, DIM));
         }
         Part::Head => {
@@ -27,7 +24,6 @@ pub fn fill(node: &mut ChildSpawnerCommands, part: Part, hub: &Hub, session: &Se
             button(node, "Add project folder...", Does::Add);
         }
         Part::Body => {
-            crate::updates::fill(node, updates);
             for (index, entry) in hub.entries.iter().enumerate() {
                 let (name, line) = match &entry.project {
                     Ok(project) => (project.name.clone(), entry.dir.display().to_string()),

@@ -9,6 +9,6 @@ license.workspace = true
 fauri-editor-api = { workspace = true }
 serde_json = { workspace = true }
 blake3 = "1"
-zip = { version = "9", default-features = false, features = ["deflate-flate2"] }
+zip = { workspace = true }
 # The pure-Rust backend of the zip crate's deflate (already in the tree through Bevy).
-flate2 = { version = "1", default-features = false, features = ["rust_backend"] }
+flate2 = { workspace = true }

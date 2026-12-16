@@ -4,7 +4,7 @@
 # Fauri: редактор
 
 Редактор сцен и хаб проектов. Отдельный Cargo workspace: зависит только от движка (`../engine`) и
-не знает ни одной игры: зависимости проверяет `tools/check-deps.ps1`, а что крейты не называют
+не знает ни одной игры: зависимости проверяет `cargo test`, а что крейты не называют
 игру — сама игра (`fauri check-names`).
 
 ```
@@ -18,8 +18,8 @@ editor/
   cli/                    fauri-cli (бинарник fauri): сервис из командной строки
   hub/                    fauri-hub: список проектов, страница проекта по разделам, сервис проектов
   tools/asset-import      конвертер: Blender и Unity -> файлы движка (fauri-asset-import)
-  tools/check-deps.ps1    граница: редактор зависит только от движка
-  build-hub.ps1           сборка хаба и редактора в одну папку (dist/Hub)
+  cargo test    граница: редактор зависит только от движка
+  cargo hub           сборка хаба и редактора в одну папку (dist/Hub)
 ```
 
 Кто от чего зависит:
@@ -45,7 +45,7 @@ editor/
 Готовая сборка, которой Cargo для запуска не нужен:
 
 ```
-pwsh build-hub.ps1          # dist/Hub: fauri-hub.exe, fauri-editor.exe, fauri.exe, конвертер, скрипты Blender
+cargo hub          # dist/Hub: fauri-hub.exe, fauri-editor.exe, fauri.exe, конвертер, скрипты Blender
 dist\Hub\fauri-hub.exe [--root <папка с проектами>]
 ```
 
@@ -202,7 +202,7 @@ fauri set blender <blender.exe> | auto   # взять этот Blender (нуже
 
 Что где ищется (`tools.rs`): конвертер — `FAURI_ASSET_IMPORT`, рядом с exe, иначе самая свежая
 сборка в `target/` над проектом; Blender — `BLENDER`, выбранный (раздел Setup хаба или `fauri set blender`), Blender хаба,
-`PATH`; остальные найденные на машине только предлагаются; скрипты Blender — `blender/` рядом с exe, иначе исходники. `build-hub.ps1` кладёт всё это
+`PATH`; остальные найденные на машине только предлагаются; скрипты Blender — `blender/` рядом с exe, иначе исходники. `cargo hub` кладёт всё это
 в папку хаба.
 
 **Какой Blender** (`blenders.rs`, `toolchain.rs`). Хаб ищет Blender, которые уже есть на машине:

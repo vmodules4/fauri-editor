@@ -164,11 +164,11 @@
 ### 4. Экспорт по сохранению (1–2 дня) — сделан
 
 Сделано: аддон Blender **Fauri Export** (`blender/engine_export/`, ставится
-`blender/install.ps1` или из `engine_export.zip`, который кладёт `build-hub.ps1`). На
+`cargo hub addon` или из `engine_export.zip`, который кладёт `cargo hub`). На
 сохранение `.blend` внутри папки игры (выше есть `import.ron`) он экспортирует
 `art/export/<имя>.glb` с `types.json` и в фоне запускает конвертер на этот файл
 (`asset-import --blender ... --only <source>`, новый ключ). Конвертер берёт из настройки аддона,
-`FAURI_ASSET_IMPORT`, папки хаба (`build-hub.ps1` теперь кладёт туда `asset-import.exe`) или
+`FAURI_ASSET_IMPORT`, папки хаба (`cargo hub` теперь кладёт туда `asset-import.exe`) или
 самой свежей сборки в `target/`. Итог — в строке состояния; ошибка — окном и в панели Engine
 (3D-вид, N), там же кнопка Export to Engine и флажок «Export on save». Инструкция художника —
 `blender/README.md`.
@@ -180,7 +180,7 @@ changed: spawned again», на снимке кольца поднялись. Ф�
 
 Не проверено: окно Blender глазами (всплывающее окно, панель, строка состояния — в фоне их нет;
 там конвертер идёт без потока, в окне — фоновым процессом с опросом таймером), полный прогон
-`build-hub.ps1`.
+`cargo hub`.
 
 Исходный план этапа:
 

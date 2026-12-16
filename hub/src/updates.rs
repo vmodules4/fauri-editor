@@ -1,122 +1,223 @@
-//! A newer hub: looked for when the hub starts and every few hours (`fauri_session::update`),
-//! offered as a card over the projects with its button - or installed at once, when the
-//! person chose so - and put in place while the hub runs; the new one starts with the next
-//! launch, which the card's Restart does. Not looked for in an unattended run, when switched
-//! off (`fauri set updates off`), or by a hub built from the sources.
+//! A newer hub (`fauri_session::update`): looked for when the hub starts, every few hours and
+//! when the person asks; offered in a banner over the page (`update_view`); downloaded with
+//! its progress shown, put in place while the hub runs, and then the hub starts itself again
+//! on the page it was on. An open editor starts again by itself when it sees its program
+//! replaced. With `fauri set updates auto` a newer hub is downloaded without asking and only
+//! the restart is offered; with `off`, and in an unattended run, it is looked for only when
+//! asked. A hub built from the sources is not updated.
 
 use std::sync::{Arc, Mutex};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use bevy::prelude::*;
 use fauri_session::tools::Updates as Mode;
-use fauri_session::update::{self, Update};
+use fauri_session::update::{self, Step, Update};
 
-use crate::ui::{GOOD, button, card, chip, working};
-use crate::{Does, Hub};
+use crate::session::Session;
+use crate::{Does, Hub, Page, Section};
 
 /// How often a newer hub is looked for.
 const EVERY: Duration = Duration::from_secs(4 * 60 * 60);
+/// How long "Restarting" shows before the hub goes, in seconds: long enough to read.
+const GOING: f32 = 0.8;
 
 #[derive(Clone, PartialEq, Default)]
 pub enum State {
+    /// Nothing to say.
     #[default]
+    Quiet,
+    /// The person asked: being looked for.
+    Checking,
+    /// The person asked, and this is the newest.
     Newest,
     Found(Update),
-    /// Being downloaded: what is going on.
-    Working(String, String),
+    /// Found, and put off: only the sidebar says so.
+    Later(Update),
+    /// Being downloaded: the piece, the bytes there, of how many.
+    Working { version: String, piece: String, done: u64, of: u64 },
+    Placing(String),
     /// In place: that version starts with the next launch.
-    Done(String),
+    Ready(String),
+    /// In place, and the hub is about to start itself again.
+    Restarting(String),
     Failed(String),
+}
+
+impl State {
+    /// What kind of thing is shown: a change of it builds the page again, numbers do not.
+    pub fn kind(&self) -> u8 {
+        match self {
+            State::Quiet => 0,
+            State::Checking => 1,
+            State::Newest => 2,
+            State::Found(_) => 3,
+            State::Later(_) => 4,
+            State::Working { .. } => 5,
+            State::Placing(_) => 6,
+            State::Ready(_) => 7,
+            State::Restarting(_) => 8,
+            State::Failed(_) => 9,
+        }
+    }
+}
+
+#[derive(Default)]
+struct Shared {
+    state: State,
+    /// The person asked to look now.
+    asked: bool,
 }
 
 #[derive(Resource, Default)]
 pub struct Updates {
-    now: Arc<Mutex<State>>,
+    shared: Arc<Mutex<Shared>>,
     pub shown: State,
+    /// When "Restarting" came up.
+    going: Option<f32>,
+    /// `--update`: a newer hub is installed as soon as it is found, as if its button was pressed.
+    pub at_once: bool,
 }
 
-fn set(now: &Mutex<State>, state: State) {
-    if let Ok(mut now) = now.lock() {
-        *now = state;
+fn set(shared: &Mutex<Shared>, state: State) {
+    if let Ok(mut shared) = shared.lock() {
+        shared.state = state;
     }
 }
 
-/// Downloads `found` and puts it in place, saying what goes on.
-fn install(now: &Arc<Mutex<State>>, found: &Update) {
+/// Downloads `found` and puts it in place; `restart`: the hub then starts itself again.
+fn install(shared: &Arc<Mutex<Shared>>, found: &Update, restart: bool) {
     let version = found.list.version.clone();
-    let title = format!("Updating to {version}");
-    set(now, State::Working(title.clone(), String::new()));
-    let result = update::apply(found, &mut |line| set(now, State::Working(title.clone(), line)));
-    set(now, result.map_or_else(State::Failed, |()| State::Done(version)));
+    set(shared, State::Working { version: version.clone(), piece: String::new(), done: 0, of: found.bytes() });
+    let result = update::apply(found, &mut |step| {
+        set(shared, match step {
+            Step::Downloading { piece, done, of } => State::Working { version: version.clone(), piece, done, of },
+            Step::Placing => State::Placing(version.clone()),
+        });
+    });
+    set(shared, match result {
+        Ok(()) if restart => State::Restarting(version),
+        Ok(()) => State::Ready(version),
+        Err(why) => State::Failed(why),
+    });
 }
 
 pub fn plugin(app: &mut App) {
-    app.init_resource::<Updates>().add_systems(Startup, watch).add_systems(Update, (show, press));
+    app.init_resource::<Updates>().add_systems(Startup, watch).add_systems(Update, (show, press, restart, crate::update_view::animate));
 }
 
+/// The thread that looks: at the start and every few hours by itself, at once when asked.
 fn watch(updates: Res<Updates>) {
     update::tidy();
-    if fauri_session::launch::unattended() || update::home().is_none() {
+    if update::home().is_none() {
         return;
     }
-    let now = updates.now.clone();
+    let shared = updates.shared.clone();
+    let alone = !fauri_session::launch::unattended() || updates.at_once;
     std::thread::spawn(move || {
+        let mut due = Instant::now();
         loop {
-            let idle = now.lock().is_ok_and(|now| matches!(*now, State::Newest | State::Failed(_)));
-            match (update::mode(), idle) {
-                (Mode::Off, _) | (_, false) => {}
-                (mode, true) => match update::check() {
-                    Ok(Some(found)) if mode == Mode::Auto => install(&now, &found),
-                    Ok(Some(found)) => set(&now, State::Found(found)),
-                    // No network is no news: the next look may have it.
+            let (asked, idle) = shared.lock().map(|mut shared| (std::mem::take(&mut shared.asked), matches!(shared.state, State::Quiet | State::Newest | State::Failed(_)))).unwrap_or_default();
+            let mode = update::mode();
+            if asked || (alone && idle && mode != Mode::Off && Instant::now() >= due) {
+                due = Instant::now() + EVERY;
+                if asked {
+                    set(&shared, State::Checking);
+                }
+                match update::check() {
+                    Ok(Some(found)) if mode == Mode::Auto && !asked => install(&shared, &found, false),
+                    Ok(Some(found)) => set(&shared, State::Found(found)),
+                    Ok(None) if asked => set(&shared, State::Newest),
+                    Err(why) if asked => set(&shared, State::Failed(why)),
+                    // Nobody asked: no network is no news, the next look may have it.
                     Ok(None) | Err(_) => {}
-                },
+                }
             }
-            std::thread::sleep(EVERY);
+            std::thread::sleep(Duration::from_millis(300));
         }
     });
 }
 
 fn show(mut updates: ResMut<Updates>, mut hub: ResMut<Hub>) {
-    let now = updates.now.lock().map(|now| now.clone()).unwrap_or_default();
+    let now = updates.shared.lock().map(|shared| shared.state.clone()).unwrap_or_default();
+    if let (true, State::Found(found)) = (updates.at_once, &now) {
+        let (shared, found) = (updates.shared.clone(), found.clone());
+        set(&shared, State::Working { version: found.list.version.clone(), piece: String::new(), done: 0, of: found.bytes() });
+        std::thread::spawn(move || install(&shared, &found, true));
+        return;
+    }
     if now != updates.shown {
+        hub.dirty |= now.kind() != updates.shown.kind();
         updates.shown = now;
-        hub.dirty = true;
     }
 }
 
-fn press(buttons: Query<(&Interaction, &Does), Changed<Interaction>>, updates: Res<Updates>, mut exit: MessageWriter<AppExit>) {
+fn press(buttons: Query<(&Interaction, &Does), Changed<Interaction>>, updates: Res<Updates>) {
     for (interaction, does) in &buttons {
-        match (interaction, does, &updates.shown) {
-            (Interaction::Pressed, Does::Update, State::Found(found)) => {
-                let (now, found) = (updates.now.clone(), found.clone());
-                std::thread::spawn(move || install(&now, &found));
+        if *interaction != Interaction::Pressed {
+            continue;
+        }
+        let shared = &updates.shared;
+        match (does, &updates.shown) {
+            (Does::Update, State::Found(found) | State::Later(found)) => {
+                let (shared, found) = (shared.clone(), found.clone());
+                std::thread::spawn(move || install(&shared, &found, true));
             }
-            (Interaction::Pressed, Does::Restart, State::Done(_)) => {
-                if let Ok(hub) = std::env::current_exe() {
-                    let _ = std::process::Command::new(hub).args(std::env::args().skip(1)).spawn();
-                    exit.write(AppExit::Success);
+            (Does::Later, State::Found(found)) => set(shared, State::Later(found.clone())),
+            (Does::Later, State::Ready(_) | State::Newest | State::Failed(_)) => set(shared, State::Quiet),
+            (Does::Restart, State::Ready(version)) => set(shared, State::Restarting(version.clone())),
+            (Does::Check, State::Quiet | State::Newest | State::Failed(_) | State::Later(_)) => {
+                if let Ok(mut shared) = shared.lock() {
+                    (shared.asked, shared.state) = (true, State::Checking);
                 }
+            }
+            (Does::Notes, State::Found(found) | State::Later(found)) => {
+                let _ = fauri_session::launch::folder(std::path::Path::new(&update::notes(&found.list.version)));
             }
             _ => {}
         }
     }
 }
 
-/// The card over the projects, when there is something to say.
-pub fn fill(list: &mut ChildSpawnerCommands, updates: &Updates) {
-    match &updates.shown {
-        State::Newest => {}
-        State::Found(found) => {
-            let pieces: Vec<&str> = found.changed.iter().map(|piece| piece.name.as_str()).collect();
-            let line = format!("{} MB to download: only what changed ({}). Projects and settings are not touched.", found.megabytes(), pieces.join(", "));
-            card(list, format!("Fauri Hub {} is out", found.list.version), line, |row| button(row, "Update", Does::Update));
+/// The hub starts itself again on the page it is on, once the session's jobs are done.
+fn restart(time: Res<Time>, mut updates: ResMut<Updates>, hub: Res<Hub>, session: Res<Session>, mut exit: MessageWriter<AppExit>) {
+    if !matches!(updates.shown, State::Restarting(_)) {
+        updates.going = None;
+        return;
+    }
+    let since = *updates.going.get_or_insert(time.elapsed_secs());
+    let busy = session.service.view().jobs.iter().any(|job| !job.over());
+    if busy || time.elapsed_secs() - since < GOING {
+        return;
+    }
+    let Ok(program) = std::env::current_exe() else { return };
+    let mut command = std::process::Command::new(program);
+    // What it was started with, but for where it is now (said anew below) and `--update`.
+    let mut args = std::env::args().skip(1);
+    while let Some(arg) = args.next() {
+        match arg.as_str() {
+            "--root" | "--session" | "--section" => drop(args.next()),
+            "--update" => {}
+            _ => drop(command.arg(arg)),
         }
-        State::Working(title, line) => working(list, title.clone(), line.clone()),
-        State::Done(version) => card(list, format!("Fauri Hub {version} is in place"), "It starts with the next launch of the hub and of the editor.", |row| {
-            chip(row, "updated", GOOD);
-            button(row, "Restart", Does::Restart);
-        }),
-        State::Failed(why) => card(list, "The update did not work", why.clone(), |_| {}),
+    }
+    if let Some(root) = &hub.root {
+        command.arg("--root").arg(root);
+    }
+    if let Some(entry) = match hub.page {
+        Page::Project(index) => hub.entries.get(index),
+        Page::Projects => None,
+    } {
+        let section = match hub.section {
+            Section::Scenes => "scenes",
+            Section::Prefabs => "prefabs",
+            Section::Run => "run",
+            Section::Setup => "setup",
+            Section::Problems => "problems",
+        };
+        command.arg("--session").arg(&entry.dir).args(["--section", section]);
+    }
+    match command.spawn() {
+        Ok(_) => drop(exit.write(AppExit::Success)),
+        Err(error) => set(&updates.shared, State::Failed(format!("the new hub did not start: {error}"))),
     }
 }
