@@ -13,7 +13,8 @@
 # lists the projects added by hand (and, with --root, the ones under that folder). Also what the hub's
 # session runs: the `fauri` command (fauri.exe, which Blender's Fauri Export add-on finds here
 # too), the converter (asset-import.exe) and the engine's Blender scripts (blender/); and that
-# add-on packed (engine_export.zip, installed by blender/install.ps1 or Install from Disk).
+# add-on packed (engine_export.zip, installed by blender/install.ps1 or Install from Disk);
+# LICENSE.txt and THIRD-PARTY.txt (the packages it is built from, with their licences).
 param([string]$Out, [switch]$Debug, [switch]$Together)
 $ErrorActionPreference = 'Stop'
 if (-not $Out) { $Out = "$PSScriptRoot/dist/Hub" }
@@ -71,6 +72,13 @@ New-Item -ItemType Directory -Force "$Out/blender/engine_export" | Out-Null
 Copy-Item "$PSScriptRoot/blender/*.py" "$Out/blender"
 Copy-Item "$PSScriptRoot/blender/engine_export/*.py" "$Out/blender/engine_export"
 & "$PSScriptRoot/blender/install.ps1" -Zip "$Out/engine_export.zip"
+
+# The licences: this code's, and the list of what it is built from (every package Cargo
+# resolves, for any system).
+Copy-Item "$PSScriptRoot/LICENSE" "$Out/LICENSE.txt"
+$packages = (& cargo metadata --format-version 1 --manifest-path $manifest | ConvertFrom-Json).packages | Where-Object { $_.source }
+$lines = $packages | Sort-Object name, version | ForEach-Object { "{0} {1}  {2}  {3}" -f $_.name, $_.version, $_.license, $_.repository }
+Set-Content "$Out/THIRD-PARTY.txt" (@('Fauri Hub is built from these packages (name, version, licence, source):', '') + $lines)
 
 Get-ChildItem $Out -File | Where-Object { $_.Name -notlike '*.old*' -and ($_.Extension -eq '.exe' -or -not $_.Extension) } | ForEach-Object { Write-Host ("{0,-28} {1,6:N0} MB" -f $_.Name, ($_.Length / 1MB)) }
 Write-Host "HUB  $Out/fauri-hub$exe"

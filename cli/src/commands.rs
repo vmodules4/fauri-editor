@@ -153,7 +153,7 @@ pub fn report(args: &Args) -> Result<bool, String> {
 }
 
 pub fn set(args: &Args) -> Result<bool, String> {
-    let [what, file] = args.plain.as_slice() else { return Err("fauri set blender <blender executable> | auto\nfauri set after-import on | off [--game <folder>]".to_owned()) };
+    let [what, file] = args.plain.as_slice() else { return Err("fauri set blender <blender executable> | auto\nfauri set after-import on | off [--game <folder>]\nfauri set updates ask | auto | off".to_owned()) };
     if what == "after-import" {
         let game = fauri_session::Game::above(Path::new(args.value("--game").unwrap_or(".")))?;
         let mut settings = tools::Settings::load();
@@ -169,8 +169,25 @@ pub fn set(args: &Args) -> Result<bool, String> {
         });
         return Ok(true);
     }
+    if what == "updates" {
+        let mode = match file.as_str() {
+            "ask" => tools::Updates::Ask,
+            "auto" => tools::Updates::Auto,
+            "off" => tools::Updates::Off,
+            _ => return Err("fauri set updates ask | auto | off".to_owned()),
+        };
+        let mut settings = tools::Settings::load();
+        settings.updates = mode;
+        settings.save()?;
+        println!("a newer hub is {}", match mode {
+            tools::Updates::Ask => "offered with a button",
+            tools::Updates::Auto => "installed when it is found",
+            tools::Updates::Off => "not looked for",
+        });
+        return Ok(true);
+    }
     if what != "blender" {
-        return Err(format!("fauri set: {what} is not a setting (blender, after-import)"));
+        return Err(format!("fauri set: {what} is not a setting (blender, after-import, updates)"));
     }
     if file == "auto" {
         let mut settings = tools::Settings::load();

@@ -86,6 +86,7 @@ pub fn build(
     session: Res<Session>,
     devices: Res<crate::devices::Devices>,
     machine: Res<Machine>,
+    updates: Res<crate::updates::Updates>,
     mut parts: Query<(Entity, &Part, Option<&mut ScrollPosition>)>,
     mut shown: Local<Option<(Page, crate::Section)>>,
 ) {
@@ -108,7 +109,7 @@ pub fn build(
         node.despawn_related::<Children>();
         node.with_children(|node| match &project {
             Some((dir, project)) => crate::page::fill(node, *part, &crate::page::Shown { dir, project, hub: &hub, session: &session, devices: &devices, machine: &machine }),
-            None => crate::home::fill(node, *part, &hub, &session),
+            None => crate::home::fill(node, *part, &hub, &session, &updates),
         });
     }
 }

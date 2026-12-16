@@ -26,7 +26,12 @@ fauri-editor    the scene viewer
 fauri           the command line
 asset-import    the converter Blender output goes through
 blender/        the add-on and scripts
+THIRD-PARTY.txt the packages it is built from, with their licences
 ```
+
+The hub looks for a newer release when it starts and offers it with an **Update** button; only
+the pieces that changed are downloaded. `fauri update` does the same from the command line,
+`fauri set updates auto` installs without asking, `off` stops the checks.
 
 Only Windows is used day to day. On Linux and macOS the tools build, but the engine view inside
 the Blender window is Windows only, and nobody has worked in them yet.
@@ -107,6 +112,7 @@ fauri run <action>                   # an action from project.ron
 fauri actions
 fauri desktop build [--run] | run     # the game for this computer, in dist/
 fauri tools [install [compiler]]
+fauri update [--check]                # a newer hub, only the pieces that changed
 fauri set blender <blender.exe> | auto
 ```
 

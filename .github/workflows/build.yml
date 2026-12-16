@@ -5,7 +5,8 @@ name: Build
 # * The button (Actions > Build > Run workflow): pick the systems; the folders come out as the
 #   run's artifacts, which GitHub hands out as zip files. Name a tag to publish them as a
 #   release too.
-# * A tag v*: all three systems, published as the release of that tag.
+# * A tag v*: all three systems, published as the release of that tag. A release also carries
+#   the pieces a hub updates itself by (tools/make-update.ps1).
 # * A new Cargo.lock on main: all three systems, nothing published. This run fills the cache.
 #
 # The cache holds the built dependencies (the engine, Bevy and the rest), keyed by Cargo.lock.
@@ -113,6 +114,14 @@ jobs:
         if: runner.os == 'Linux'
         run: sudo apt-get update && sudo apt-get install -y --no-install-recommends pkg-config libasound2-dev libudev-dev libwayland-dev libxkbcommon-dev libx11-dev libxi-dev libxcursor-dev libxrandr-dev
       - run: pwsh build-hub.ps1 -Out dist/FauriHub -Together
+      # The pieces the hub updates itself by, and their list (also put into the folder).
+      - name: Update pieces
+        shell: pwsh
+        env:
+          TAG: ${{ inputs.release || (startsWith(github.ref, 'refs/tags/') && github.ref_name) || '' }}
+        run: |
+          $version = if ($env:TAG) { $env:TAG } else { "dev-$($env:GITHUB_SHA.Substring(0, 7))" }
+          pwsh tools/make-update.ps1 -Folder dist/FauriHub -System '${{ matrix.system.name }}' -Version $version -Out update
       # GitHub zips an artifact itself: this is what the button gives.
       - uses: actions/upload-artifact@v4
         with:
@@ -129,7 +138,9 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: archive-${{ matrix.system.name }}
-          path: FauriHub-${{ matrix.system.name }}.*
+          path: |
+            FauriHub-${{ matrix.system.name }}.*
+            update/*
           retention-days: 1
 
   release:
@@ -147,10 +158,12 @@ jobs:
           GH_REPO: ${{ github.repository }}
           TAG: ${{ inputs.release || github.ref_name }}
         run: |
+          # The artifacts keep their folders: the update pieces come out of update/.
+          if [ -d update ]; then mv update/* . && rmdir update; fi
           sha256sum FauriHub-* > SHA256SUMS.txt
           cat SHA256SUMS.txt
           if gh release view "$TAG" > /dev/null 2>&1; then
-            gh release upload "$TAG" FauriHub-* SHA256SUMS.txt --clobber
+            gh release upload "$TAG" FauriHub-* update-*.json SHA256SUMS.txt --clobber
           else
-            gh release create "$TAG" FauriHub-* SHA256SUMS.txt --target "$GITHUB_SHA" --title "Fauri Hub $TAG" --generate-notes
+            gh release create "$TAG" FauriHub-* update-*.json SHA256SUMS.txt --target "$GITHUB_SHA" --title "Fauri Hub $TAG" --generate-notes
           fi

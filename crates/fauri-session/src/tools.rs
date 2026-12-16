@@ -35,9 +35,21 @@ pub struct Settings {
     /// The Blenders the search of the disks found (`blenders::search`): offered from then on.
     #[serde(default)]
     pub blenders: Vec<PathBuf>,
+    /// What the hub does about a newer version of itself (`update`).
+    #[serde(default)]
+    pub updates: Updates,
     /// The disks were searched once: the hub does it by itself only the first time.
     #[serde(default)]
     pub searched: bool,
+}
+
+/// A newer hub is offered with a button, installed without asking, or not looked for.
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub enum Updates {
+    #[default]
+    Ask,
+    Auto,
+    Off,
 }
 
 impl Settings {
@@ -69,7 +81,7 @@ pub fn hub_folder(base: &Path) -> PathBuf {
 }
 
 /// This executable's folder.
-fn beside() -> Option<PathBuf> {
+pub(crate) fn beside() -> Option<PathBuf> {
     Some(std::env::current_exe().ok()?.parent()?.to_path_buf())
 }
 

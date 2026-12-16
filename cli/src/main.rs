@@ -21,6 +21,8 @@
 //! fauri serve <game folder>...
 //! fauri set blender <blender executable> | auto
 //! fauri set after-import on | off [--game <folder>]
+//! fauri set updates ask | auto | off
+//! fauri update [--check]
 //! ```
 //!
 //! * `import`: a `.blend` (or with none every stale source, `--force`: every source) -> the
@@ -133,11 +135,12 @@ fn main() -> ExitCode {
         "devices" => act::devices(&parsed),
         "android" => android::android(&parsed),
         "desktop" => desktop::desktop(&parsed),
+        "update" => desktop::update(&parsed),
         "check-names" => names::check_names(&parsed),
         "edit" => make::edit(&parsed),
         "serve" => serve::serve(&parsed),
         "set" => commands::set(&parsed),
-        _ => Err("usage: fauri import | check | status | sources | new | open | run | actions | devices | android | desktop | check-names | edit | say | tools | report | serve | set  (see editor/README.md)".to_owned()),
+        _ => Err("usage: fauri import | check | status | sources | new | open | run | actions | devices | android | desktop | update | check-names | edit | say | tools | report | serve | set  (see editor/README.md)".to_owned()),
     };
     match done {
         Ok(true) => ExitCode::SUCCESS,

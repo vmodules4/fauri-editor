@@ -60,6 +60,18 @@ pub(crate) fn system(name: &str) -> PathBuf {
     own.unwrap_or_else(|| PathBuf::from(name))
 }
 
+/// Downloads `url` into `to` (through a `.part` file beside it).
+pub(crate) fn download(url: &str, to: &Path) -> Result<(), String> {
+    std::fs::create_dir_all(to.parent().unwrap_or(Path::new("."))).map_err(|error| error.to_string())?;
+    let part = to.with_extension("part");
+    let done = run(Command::new(system("curl")).args(["--location", "--fail", "--silent", "--show-error", "--output"]).arg(&part).arg(url))?;
+    if !done.ok {
+        let _ = std::fs::remove_file(&part);
+        return Err(format!("downloading {url} failed:\n{}", done.tail(3)));
+    }
+    std::fs::rename(&part, to).map_err(|error| error.to_string())
+}
+
 /// The archive on this machine, downloaded when it is nowhere yet.
 pub(crate) fn fetch(archive: &Archive, say: &mut dyn FnMut(String)) -> Result<PathBuf, String> {
     let given = std::env::var_os("FAURI_TOOLS_DOWNLOADS").map(|folder| PathBuf::from(folder).join(archive.file)).filter(|file| file.is_file());
@@ -67,38 +79,35 @@ pub(crate) fn fetch(archive: &Archive, say: &mut dyn FnMut(String)) -> Result<Pa
     if let Some(file) = given.or_else(|| kept.is_file().then(|| kept.clone())) {
         return verified(archive, file);
     }
-    std::fs::create_dir_all(kept.parent().unwrap_or(Path::new("."))).map_err(|error| error.to_string())?;
     say(format!("downloading {} ({})...", archive.file, archive.size));
-    let part = kept.with_extension("part");
-    let done = run(Command::new(system("curl")).args(["--location", "--fail", "--silent", "--show-error", "--output"]).arg(&part).arg(archive.url))?;
-    if !done.ok {
-        let _ = std::fs::remove_file(&part);
-        return Err(format!("downloading {} failed:\n{}", archive.url, done.tail(3)));
-    }
-    std::fs::rename(&part, &kept).map_err(|error| error.to_string())?;
+    download(archive.url, &kept)?;
     verified(archive, kept)
 }
 
-/// The file, when its SHA-256 is the archive's (taken by the system's own program).
-fn verified(archive: &Archive, file: PathBuf) -> Result<PathBuf, String> {
+/// The file's SHA-256, taken by the system's own program.
+pub(crate) fn sha256(file: &Path) -> Result<String, String> {
     let mut command = if cfg!(windows) {
         let mut command = Command::new(system("certutil"));
-        command.arg("-hashfile").arg(&file).arg("SHA256");
+        command.arg("-hashfile").arg(file).arg("SHA256");
         command
     } else if cfg!(target_os = "macos") {
         let mut command = Command::new("shasum");
-        command.args(["-a", "256"]).arg(&file);
+        command.args(["-a", "256"]).arg(file);
         command
     } else {
         let mut command = Command::new("sha256sum");
-        command.arg(&file);
+        command.arg(file);
         command
     };
     let done = run(&mut command)?;
-    match done.text.lines().find_map(hash_in) {
-        Some(hash) if hash == archive.sha256 => Ok(file),
-        Some(hash) => Err(format!("{} is not the file expected (SHA-256 {hash}): delete it and try again", file.display())),
-        None => Err(format!("cannot take the SHA-256 of {}:\n{}", file.display(), done.tail(3))),
+    done.text.lines().find_map(hash_in).ok_or_else(|| format!("cannot take the SHA-256 of {}:\n{}", file.display(), done.tail(3)))
+}
+
+/// The file, when its SHA-256 is the archive's.
+fn verified(archive: &Archive, file: PathBuf) -> Result<PathBuf, String> {
+    match sha256(&file)? {
+        hash if hash == archive.sha256 => Ok(file),
+        hash => Err(format!("{} is not the file expected (SHA-256 {hash}): delete it and try again", file.display())),
     }
 }
 

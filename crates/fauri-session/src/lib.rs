@@ -7,6 +7,7 @@
 //! * [`import`]: one source -> the game's assets (Blender's export, then the converter);
 //! * [`compiler`]: the Rust a project's code is built with, the machine's or the hub's own;
 //!   [`desktop`]: the game built for this machine, as a folder that runs without Cargo;
+//! * [`update`]: a newer hub taken from its releases, only the pieces that changed;
 //! * [`service`]: the session itself - it watches the sources, imports the ones that changed
 //!   (saved in Blender, or come with `git pull`), runs the jobs one at a time and keeps the
 //!   problems; [`bus`]: the same over TCP on this machine, for the editor, Blender and the
@@ -35,6 +36,7 @@ mod state;
 pub mod toolchain;
 pub mod tools;
 pub mod topic;
+pub mod update;
 mod watch;
 mod worker;
 #[cfg(test)]

@@ -8,7 +8,8 @@
 //! add-ons go into it) or downloaded by the hub; and the problems. The window is laid out in
 //! `frame`, its pieces look as `ui` makes them; the buttons act in `act`, which starts programs
 //! through `start` and hears of them in `news`. The session is served to the editor, Blender
-//! and the `fauri` command (`fauri_session::bus`).
+//! and the `fauri` command (`fauri_session::bus`). A newer hub is looked for and installed in
+//! `updates`.
 //!
 //!   cargo run --manifest-path editor/Cargo.toml -p fauri-hub [-- --root <folder to look for projects in>]
 //!
@@ -34,6 +35,7 @@ mod setup;
 mod sources;
 mod start;
 mod ui;
+mod updates;
 
 use std::path::PathBuf;
 use std::sync::Mutex;
@@ -108,6 +110,10 @@ enum Does {
     New(Kind),
     /// The hub's own Blender, downloaded.
     Install,
+    /// The newer hub that was found, downloaded and put in place.
+    Update,
+    /// The hub started again, to run the version just put in place.
+    Restart,
     /// The hub's own compiler, downloaded.
     InstallCompiler,
     /// The project's desktop build; `true`: and the game started.
@@ -164,7 +170,7 @@ fn main() -> AppExit {
         })
         .insert_resource(ClearColor(ui::BACKGROUND))
         .insert_resource(Hub { root, added, entries, status, running: Vec::new(), dialog: None, dirty: true, page: Page::Projects, section: section.unwrap_or_default(), name: String::new(), waits: Vec::new() })
-        .add_plugins((session::plugin, devices::plugin, machine::plugin))
+        .add_plugins((session::plugin, devices::plugin, machine::plugin, updates::plugin))
         .add_systems(Startup, (frame::spawn, move |session: Res<session::Session>, mut hub: ResMut<Hub>| {
             for (index, dir) in watched.iter().enumerate() {
                 match session.service.open(dir) {
