@@ -44,7 +44,10 @@ Do not edit a file the import made: the next save in Blender overwrites it.
 ## First start
 
 1. Download the archive from [Releases](https://github.com/vmodules4/fauri-editor/releases),
-   unpack it anywhere and start `fauri-hub`.
+   unpack it anywhere and start `fauri-hub`. There is nothing to install. The archive is
+   `FauriHub-windows-x64.zip` for Windows, `FauriHub-linux-x64.tar.gz` for Linux and
+   `FauriHub-macos-arm64.tar.gz` for macOS. The hub downloads the other files in the list itself
+   when it updates.
 2. Get a project:
    * **Add project folder...** for one that is already on your disk;
    * **Get from Git...** to download one. Paste the repository's address and press **Download**.
@@ -62,8 +65,14 @@ Do not edit a file the import made: the next save in Blender overwrites it.
 * it is not in the list: press **Search disks**, or **Choose file...** and point to `blender.exe`;
 * you have none: press **Download and install** (Windows). You get a separate copy, about 390 MB.
 
-**Compiler.** Needed only to play and build the game. If the page says there is no Rust on this
-machine, press **Download and install**. If you only make scenes, skip it.
+When it says **ready** beside Blender, you can work.
+
+**Compiler.** Needed only to play and build the game. If you only make scenes, skip it.
+
+* you have Rust: the hub finds it and says **ready**. If you installed Rust while the hub was open,
+  start the hub again;
+* you have none: press **Download and install**. It downloads about 305 MB and takes 1.4 GB on the
+  disk. The compiler stays in the hub's folder, nothing changes in the system.
 
 **A new game** is a small game that already runs: on this computer and on a Quest. The same from a
 terminal in the hub's folder: `fauri new game D:\Games\my-game`.
@@ -111,6 +120,11 @@ The view inside Blender works on Windows. On Linux and macOS the editor is a win
 beside Blender.
 
 **Change it.** Move objects, add your own, change materials. Then **Ctrl+S**.
+
+**Give a new object a material at once.** Select the object, open the **Material** tab of the
+Properties editor and press **New**. A file with an object that has none is not imported: Blender
+shows "a mesh without a material" with the object's name, and the game keeps the scene as it was.
+The same goes for prefabs.
 
 ### What gets into the game
 
@@ -393,10 +407,21 @@ Files in `assets/shaders/nodes` are made from Blender nodes. Do not edit them.
 
 ![The Run page](images/hub-run.png)
 
-* **Play > Run** builds the game and starts it.
-* **This computer > Build and run** makes the game as a folder in `dist/` that you can hand to
-  someone. It builds for the system you are on. The first build takes minutes, the next ones much
-  less.
+You need the [compiler](#first-start).
+
+1. Open the project and go to **Run**.
+2. Press **This computer > Build and run**. The first build takes minutes, the next ones much less.
+   The bar shows how far it is.
+3. The game starts by itself.
+
+The finished game is in the project, in the `dist/` folder. You can hand the whole folder to
+someone: they need no compiler. **Open folder** shows it, **Play** beside it starts the game again.
+It is built for the system you are on.
+
+Also on this page:
+
+* **Actions > Play > Run** builds and starts the game without the `dist/` folder, for a quick look;
+* **Build for Quest** and **Install on Quest** build it for the headset;
 * **Devices** shows a connected headset.
 
 ### Show a scene in the game
@@ -439,6 +464,8 @@ Look at **Problems** in the hub first. Fix the cause and save again: the problem
 | What you see | What to do |
 |---|---|
 | I saved, nothing changed | Is the hub open? Is **Export on save** on in the Engine panel? Anything in Problems? |
+| "... a mesh without a material" | Give that object a material: **Material** tab, **New** |
+| "No Rust on this machine" | **Setup**, under Compiler, **Download and install** |
 | "Blender is not set up" | **Setup**, then **Use this one** or **Set up add-ons** |
 | "No hub open: not linked" in Blender | Start the hub and open the project |
 | "Nothing is made of this file" | The `.blend` must be in `art/scenes` or `art/prefabs` |
