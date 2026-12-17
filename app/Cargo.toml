@@ -4,6 +4,7 @@ description = "The engine's editor on any project, without a game's code: the ga
 version.workspace = true
 edition.workspace = true
 license.workspace = true
+build = "../tools/same_exe.rs"
 
 [[bin]]
 name = "fauri-editor"

@@ -4,6 +4,7 @@ description = "The `fauri` command: a project's session from the command line - 
 version.workspace = true
 edition.workspace = true
 license.workspace = true
+build = "../tools/same_exe.rs"
 
 [[bin]]
 name = "fauri"

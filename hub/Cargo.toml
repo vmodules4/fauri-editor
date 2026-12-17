@@ -4,6 +4,7 @@ description = "The engine's hub: lists the game projects (project.ron), adds and
 version.workspace = true
 edition.workspace = true
 license.workspace = true
+build = "../tools/same_exe.rs"
 
 [dependencies]
 bevy = { workspace = true, features = ["bevy_ui", "bevy_ui_render", "bevy_text", "default_font"] }
