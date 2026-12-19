@@ -23,6 +23,7 @@
 //! fauri set after-import on | off [--game <folder>]
 //! fauri set updates ask | auto | off
 //! fauri update [--check]
+//! fauri <other> ...      the program fauri-<other> beside fauri or on the PATH (a plugin's)
 //! ```
 //!
 //! * `import`: a `.blend` (or with none every stale source, `--force`: every source) -> the
@@ -56,6 +57,7 @@
 mod act;
 mod android;
 mod desktop;
+mod external;
 mod commands;
 mod make;
 mod names;
@@ -113,9 +115,17 @@ impl Args {
     }
 }
 
+/// The commands of this program; another one is a plugin's (`external.rs`).
+const COMMANDS: [&str; 19] = ["import", "check", "status", "sources", "report", "new", "open", "tools", "say", "run", "actions", "devices", "android", "desktop", "update", "check-names", "edit", "serve", "set"];
+
 fn main() -> ExitCode {
     let mut args = std::env::args().skip(1);
     let command = args.next().unwrap_or_default();
+    if !COMMANDS.contains(&command.as_str()) {
+        if let Some(program) = external::find(&command) {
+            return external::run(&program, args.collect());
+        }
+    }
     let parsed = match Args::parse(args, &["--game", "--name", "--link", "--editor", "--abi", "--since", "--device", "--flags", "--seconds"]) {
         Ok(parsed) => parsed,
         Err(error) => return fail(&error),
@@ -140,7 +150,7 @@ fn main() -> ExitCode {
         "edit" => make::edit(&parsed),
         "serve" => serve::serve(&parsed),
         "set" => commands::set(&parsed),
-        _ => Err("usage: fauri import | check | status | sources | new | open | run | actions | devices | android | desktop | update | check-names | edit | say | tools | report | serve | set  (see editor/README.md)".to_owned()),
+        _ => Err(format!("usage: fauri {}  (see editor/README.md), or a plugin's command (fauri-<command> beside fauri)", COMMANDS.join(" | "))),
     };
     match done {
         Ok(true) => ExitCode::SUCCESS,

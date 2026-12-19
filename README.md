@@ -136,6 +136,10 @@ fauri android bench --seconds 30           # GPU time per frame
 `android build` needs `rustup target add aarch64-linux-android`, the Android SDK, NDK and a JDK
 (`ANDROID_HOME`, `ANDROID_NDK_HOME`, `JAVA_HOME`, or a Unity install with Android support).
 
+A command `fauri` does not know runs the program `fauri-<command>` beside it or on the PATH, with
+the same arguments. Plugins add their commands this way; `project.ron` sections the editor does
+not know are skipped, so a plugin keeps its settings there too.
+
 ## project.ron
 
 One file in the game's root tells the tools what the project is. The template writes this:
