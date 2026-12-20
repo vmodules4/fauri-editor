@@ -203,6 +203,7 @@ fn restart(time: Res<Time>, mut updates: ResMut<Updates>, hub: Res<Hub>, session
             Section::Run => "run",
             Section::Setup => "setup",
             Section::Problems => "problems",
+            Section::Texts => "texts",
         };
         command.arg("--session").arg(&entry.dir).args(["--section", section]);
     }

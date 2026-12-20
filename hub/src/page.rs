@@ -59,6 +59,8 @@ pub fn fill(node: &mut ChildSpawnerCommands, part: Part, shown: &Shown) {
             Section::Run => crate::run_page::fill(node, shown),
             Section::Setup => crate::setup::fill(node, shown),
             Section::Problems => crate::session::problems(node, shown),
+            // Filled by `texts` once the page is built.
+            Section::Texts => {}
         },
     }
 }
@@ -69,6 +71,7 @@ fn head(shown: &Shown) -> (&'static str, String) {
         Section::Prefabs => ("Prefabs", "Things scenes are built of, made in Blender: a collection in its own file.".to_owned()),
         Section::Run => ("Run", "Play the game, build it, send it to a headset: what this project can do.".to_owned()),
         Section::Setup => ("Setup", format!("The programs the hub works with. Blender must be {}.", fauri_session::blenders::wanted())),
+        Section::Texts => (crate::texts::labels::TITLE, crate::texts::labels::HEAD.to_owned()),
         Section::Problems => ("Problems", "What failed, for which file, and what the tool said. A problem leaves the list when it is fixed.".to_owned()),
     }
 }
@@ -87,6 +90,7 @@ fn side(node: &mut ChildSpawnerCommands, shown: &Shown) {
         (Section::Prefabs, "Prefabs", shown.count(Kind::Prefab).to_string(), Tone::Dim, importing(Kind::Prefab)),
         (Section::Run, "Run", String::new(), Tone::Dim, acting),
         (Section::Setup, "Setup", if blender_ready { String::new() } else { "!".to_owned() }, Tone::Warn, crate::setup::busy(shown)),
+        (Section::Texts, crate::texts::labels::SIDE, String::new(), Tone::Dim, false),
         (Section::Problems, "Problems", if problems > 0 { problems.to_string() } else { String::new() }, Tone::Bad, false),
     ];
     for (section, name, mark, tone, busy) in items {

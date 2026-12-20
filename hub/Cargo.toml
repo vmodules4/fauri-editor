@@ -12,6 +12,8 @@ bevy = { workspace = true, features = ["bevy_ui", "bevy_ui_render", "bevy_text",
 fauri-editor-api = { workspace = true }
 # The projects' session: imports, jobs, problems, the bus.
 fauri-session = { workspace = true }
+# A game's texts for the Texts section: rows, stats, one entry saved.
+fauri-loc = { workspace = true }
 # What its window is made of.
 fauri-editor-ui = { workspace = true }
 serde = { workspace = true }

@@ -14,7 +14,7 @@
 //!   cargo run --manifest-path editor/Cargo.toml -p fauri-hub [-- --root <folder to look for projects in>]
 //!
 //! `--session <project folder>` opens that project's page at once (repeatable: the others are
-//! only taken into the session), `--section scenes|prefabs|run|setup|problems` at that
+//! only taken into the session), `--section scenes|prefabs|run|setup|problems|texts` at that
 //! section. `--shot <seconds>:<file.png>` (testing, repeatable): the window off the screen, a
 //! screenshot at each of those times, then the hub quits. `--update`: a newer hub is installed
 //! as soon as it is found and the hub starts again, as its button does. `--drive <file>`
@@ -38,6 +38,7 @@ mod session;
 mod setup;
 mod sources;
 mod start;
+mod texts;
 mod update_view;
 mod updates;
 
@@ -65,6 +66,8 @@ enum Section {
     Run,
     Setup,
     Problems,
+    /// The game's texts in its languages (`texts`).
+    Texts,
 }
 
 /// What the open file dialog picks.
@@ -150,6 +153,8 @@ enum Does {
     Run(usize),
     /// The switch of the project's action after an import.
     AfterImport,
+    /// That button of the Texts section.
+    Texts(texts::Act),
 }
 
 fn main() -> AppExit {
@@ -164,7 +169,7 @@ fn main() -> AppExit {
         match arg.as_str() {
             "--root" => root = args.next().map(PathBuf::from).or(root),
             "--session" => watched.extend(args.next().map(PathBuf::from)),
-            "--section" => section = args.next().and_then(|name| [("scenes", Section::Scenes), ("prefabs", Section::Prefabs), ("run", Section::Run), ("setup", Section::Setup), ("problems", Section::Problems)].into_iter().find(|(word, _)| *word == name).map(|(_, section)| section)),
+            "--section" => section = args.next().and_then(|name| [("scenes", Section::Scenes), ("prefabs", Section::Prefabs), ("run", Section::Run), ("setup", Section::Setup), ("problems", Section::Problems), ("texts", Section::Texts)].into_iter().find(|(word, _)| *word == name).map(|(_, section)| section)),
             "--drive" => drive = args.next().map(PathBuf::from),
             "--update" => update_at_once = true,
             "--shot" => shots.extend(args.next().and_then(|text| text.split_once(':').and_then(|(at, file)| Some((at.parse::<f32>().ok()?, file.to_owned()))))),
@@ -193,7 +198,7 @@ fn main() -> AppExit {
         })
         .insert_resource(ClearColor(fauri_editor_ui::theme::BACKGROUND))
         .insert_resource(Hub { root, added, entries, status, running: Vec::new(), dialog: None, dirty: true, page: Page::Projects, section: section.unwrap_or_default(), waits: Vec::new() })
-        .add_plugins((fauri_editor_ui::Kit::<Does>::default(), get::plugin, session::plugin, devices::plugin, machine::plugin, updates::plugin))
+        .add_plugins((fauri_editor_ui::Kit::<Does>::default(), get::plugin, session::plugin, devices::plugin, machine::plugin, updates::plugin, texts::plugin))
         .add_systems(PreStartup, move |mut updates: ResMut<updates::Updates>| updates.at_once = update_at_once)
         .add_systems(Startup, (frame::spawn, move |session: Res<session::Session>, mut hub: ResMut<Hub>| {
             for (index, dir) in watched.iter().enumerate() {
