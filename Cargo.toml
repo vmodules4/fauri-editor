@@ -32,17 +32,17 @@ fauri-session = { path = "crates/fauri-session" }
 fauri-loc = { path = "crates/fauri-loc" }
 fauri-editor-ui = { path = "crates/fauri-editor-ui" }
 fauri-android = { path = "crates/fauri-android" }
-fauri-scene = { git = "https://github.com/vmodules4/fauri.git", tag = "v0.3.2" }
-fauri-input-core = { git = "https://github.com/vmodules4/fauri.git", tag = "v0.3.2" }
-fauri-input-desktop = { git = "https://github.com/vmodules4/fauri.git", tag = "v0.3.2" }
-fauri-shell-desktop = { git = "https://github.com/vmodules4/fauri.git", tag = "v0.3.2" }
-fauri-graphics-core = { git = "https://github.com/vmodules4/fauri.git", tag = "v0.3.2" }
-fauri-graphics-edges = { git = "https://github.com/vmodules4/fauri.git", tag = "v0.3.2" }
-fauri-material = { git = "https://github.com/vmodules4/fauri.git", tag = "v0.3.2" }
-fauri-graphics-native = { git = "https://github.com/vmodules4/fauri.git", tag = "v0.3.2" }
-fauri-contract = { git = "https://github.com/vmodules4/fauri.git", tag = "v0.3.2" }
-fauri-locale-core = { git = "https://github.com/vmodules4/fauri.git", tag = "v0.3.2" }
-fauri-ui-core = { git = "https://github.com/vmodules4/fauri.git", tag = "v0.3.2" }
+fauri-scene = { git = "https://github.com/vmodules4/fauri.git", tag = "v0.3.3" }
+fauri-input-core = { git = "https://github.com/vmodules4/fauri.git", tag = "v0.3.3" }
+fauri-input-desktop = { git = "https://github.com/vmodules4/fauri.git", tag = "v0.3.3" }
+fauri-shell-desktop = { git = "https://github.com/vmodules4/fauri.git", tag = "v0.3.3" }
+fauri-graphics-core = { git = "https://github.com/vmodules4/fauri.git", tag = "v0.3.3" }
+fauri-graphics-edges = { git = "https://github.com/vmodules4/fauri.git", tag = "v0.3.3" }
+fauri-material = { git = "https://github.com/vmodules4/fauri.git", tag = "v0.3.3" }
+fauri-graphics-native = { git = "https://github.com/vmodules4/fauri.git", tag = "v0.3.3" }
+fauri-contract = { git = "https://github.com/vmodules4/fauri.git", tag = "v0.3.3" }
+fauri-locale-core = { git = "https://github.com/vmodules4/fauri.git", tag = "v0.3.3" }
+fauri-ui-core = { git = "https://github.com/vmodules4/fauri.git", tag = "v0.3.3" }
 
 # The converter's scenes, written the way the Jackdaw editor saves them: the engine's parser's version.
 jackdaw_bsn = "=0.19.0-rc.10"

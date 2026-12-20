@@ -7,10 +7,10 @@ license.workspace = true
 
 [dependencies]
 # Everything that knows the Fluent format; `tools` adds the checks and file editing.
-fauri-locale = { git = "https://github.com/vmodules4/fauri.git", tag = "v0.3.2", features = ["tools"] }
+fauri-locale = { git = "https://github.com/vmodules4/fauri.git", tag = "v0.3.3", features = ["tools"] }
 serde = { workspace = true }
 ron = { workspace = true }
 # The engine's default font (Noto Sans): its letters count as drawn.
-fauri-fonts = { git = "https://github.com/vmodules4/fauri.git", tag = "v0.3.2" }
+fauri-fonts = { git = "https://github.com/vmodules4/fauri.git", tag = "v0.3.3" }
 # Which letters a font has.
 ttf-parser = "0.25"
