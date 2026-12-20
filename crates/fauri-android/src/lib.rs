@@ -4,6 +4,8 @@
 //!   the project's `dist/`, installed on the device if asked (`fauri android build`);
 //! * [`push::push`]: changed assets to the installed app, without a new APK
 //!   (`fauri android push`);
+//! * [`res`]: the application's name per language (`app-name` of the game's texts) as
+//!   `res/values-<qualifier>/strings.xml`, packed by aapt2;
 //! * [`bench::bench`]: the frame cost on a headset (`fauri android bench`).
 //!
 //! The engine's part (the OpenXR loader the APK carries) comes from the crates the
@@ -16,6 +18,7 @@ pub mod bench;
 pub mod cargo;
 pub mod pack;
 pub mod push;
+pub mod res;
 pub mod sdk;
 
 use std::process::{Command, ExitStatus, Stdio};

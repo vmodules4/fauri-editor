@@ -29,12 +29,17 @@
 //!   text; [`bsn_text`]: a scene's entities as text, and the `// loc-raw` marker of labels that
 //!   keep their own text on purpose.
 //!
+//! * [`app_names`]: the application's name per language (`app-name`), for the Android build;
+//!   [`ios`]: the same as `InfoPlist.strings` files.
+//!
 //! Keys built at run time: a comment `loc-used: level-* boss-intro` in code, a scene or a
 //! table says they are used. Fonts built into the game's code: `built_in` in `locales.ron`.
 
 #![forbid(unsafe_code)]
 
 mod add;
+mod android_manifest;
+pub mod app_name;
 mod assemble;
 mod bsn_lex;
 pub mod bsn_text;
@@ -50,6 +55,7 @@ mod import;
 mod json;
 pub mod keys;
 pub mod fonts;
+pub mod ios;
 mod letters;
 mod letters_report;
 mod mark;
@@ -68,6 +74,7 @@ pub mod usage;
 pub mod xliff;
 
 pub use add::{FIRST_TABLE, add, init};
+pub use app_name::{APP_NAME, AppName, AppNames, app_names};
 pub use check::{Report, check};
 pub use disk::Disk;
 pub use dry_run::extract_dry;

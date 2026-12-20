@@ -138,6 +138,7 @@ fauri loc export --to csv|xliff [--out <file or folder>] [--lang <id>]...   # ta
 fauri loc import <file.csv|.xlf> [--lang <id>]... [--dry-run] [--source] [--clear-empty]
 fauri loc pull [--lang <id>]... [--dry-run]    # import the sheet named by `sheet:` in locales.ron
 fauri loc convert <file.json|file.txt> --out <file.ftl>   # older texts ({{name}} JSON, key<TAB>text)
+fauri loc app-name [--ios <folder>]           # the app's name per language; --ios writes <lang>.lproj/InfoPlist.strings
 ```
 
 Errors (exit 1, and a problem in the hub) break or lose text on screen: a file that does not
@@ -152,6 +153,14 @@ A label that keeps its own text on purpose (a logo, a version) is marked in the 
 `// loc-raw` among the entity's components, `// loc-raw: Menu/Version` (a path of names)
 anywhere in the file, or `// loc-raw: *` for the whole file. A game without
 `assets/locales/locales.ron` gets no such warnings.
+
+The application's name per language is the message `app-name` (plain text, no values) in the
+tables; a language without it takes its fallback's (`pt-BR` → `pt`), then the source text.
+`fauri loc app-name --ios <folder>` writes `<lang>.lproj/InfoPlist.strings`
+(`CFBundleDisplayName`, `CFBundleName`) and `Info.plist.part` (`CFBundleLocalizations`) to copy
+into the iOS app; the iOS build plugin does not do it by itself yet. A game whose
+`AndroidManifest.xml` activity lacks `locale` and `layoutDirection` in `android:configChanges`
+gets a warning (a system language change would restart it); the manifest is never rewritten.
 
 `locales/<lang>/.state.ron` (keep it in git) remembers which source text each translation was
 made from, so `check` can say when the source changed after it. `check`, `extract`, `add`,
@@ -192,6 +201,9 @@ fauri android bench --seconds 30           # GPU time per frame
 
 `android build` needs `rustup target add aarch64-linux-android`, the Android SDK, NDK and a JDK
 (`ANDROID_HOME`, `ANDROID_NDK_HOME`, `JAVA_HOME`, or a Unity install with Android support).
+When the game's texts have `app-name`, the APK gets `res/values/strings.xml` and
+`res/values-<qualifier>/strings.xml` per language (`ru`, `pt-rBR`, `b+sr+Latn`) with `app_name`,
+and the manifest's `android:label` becomes `@string/app_name`; without it the label stays.
 
 A command `fauri` does not know runs the program `fauri-<command>` beside it or on the PATH, with
 the same arguments. Plugins add their commands this way; `project.ron` sections the editor does

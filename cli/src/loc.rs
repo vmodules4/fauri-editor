@@ -23,6 +23,8 @@ fauri loc <command> [<project folder, . by default>]
   import <file.csv|.xlf> [--lang <id>]... [--dry-run] [--source] [--clear-empty]
   pull [--lang <id>]... [--dry-run] [--clear-empty]   import the sheet locales.ron names
   convert <file.json|file.txt> --out <file.ftl>        older texts as a Fluent table, once
+  app-name [--ios <folder>]     the application's name (`app-name`) per language; --ios: write
+                                <lang>.lproj/InfoPlist.strings and Info.plist.part there
 ";
 
 pub fn loc(args: &Args) -> Result<bool, String> {
@@ -43,6 +45,7 @@ pub fn loc(args: &Args) -> Result<bool, String> {
         "import" => loc_tables::import(&locales, args, args.plain.get(1).ok_or("fauri loc import <file.csv|.xlf> [<project folder>]")?),
         "pull" => loc_tables::pull(&locales, args),
         "convert" => loc_tables::convert(args.plain.get(1).ok_or("fauri loc convert <file.json|file.txt> --out <file.ftl>")?, args),
+        "app-name" => app_name(&locales, args.value("--ios")),
         "fonts" => fonts(&locales, json, args.value("--write"), args.flag("--as-written")),
         "init" => {
             let source = Lang::parse(args.value("--lang").unwrap_or("en")).map_err(|error| error.to_string())?;
@@ -64,6 +67,20 @@ pub fn loc(args: &Args) -> Result<bool, String> {
             Ok(true)
         }
         _ => Err(USAGE.to_owned()),
+    }
+}
+
+fn app_name(locales: &Locales, ios: Option<&str>) -> Result<bool, String> {
+    let Some(names) = fauri_loc::app_names(locales)? else {
+        println!("no `{}` in the source language: the builds keep their own name", fauri_loc::APP_NAME);
+        return Ok(true);
+    };
+    for name in &names.names {
+        println!("{:<10} {}", name.lang, name.name);
+    }
+    match ios {
+        Some(dir) => done(fauri_loc::ios::write_ios(&names, Path::new(dir))?),
+        None => Ok(true),
     }
 }
 

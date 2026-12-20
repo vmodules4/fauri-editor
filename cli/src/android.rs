@@ -31,6 +31,12 @@ fn chosen<'a>(game: &'a Game, name: Option<&String>) -> Result<&'a AndroidBuild,
     }
 }
 
+/// The application's name per language from the game's texts (`app-name`), when it has one.
+fn app_names(game: &Game) -> Result<Vec<(String, String)>, String> {
+    let names = fauri_loc::app_names(&fauri_loc::Locales::find(&game.dir)?)?;
+    Ok(names.map(|names| names.names.into_iter().map(|name| (name.lang.to_string(), name.name)).collect()).unwrap_or_default())
+}
+
 fn flags_property(build: &AndroidBuild) -> Result<String, String> {
     build.flags_property.clone().ok_or_else(|| format!("the Android build \"{}\" names no `flags_property`", build.name))
 }
@@ -49,7 +55,7 @@ pub fn android(args: &Args) -> Result<bool, String> {
     match what {
         Some("build") => {
             let profile = if args.flag("--debug") { Profile::Debug } else if args.flag("--fast") { Profile::Fast } else { Profile::Release };
-            let options = Options { profile, abi: args.value("--abi").map(str::to_owned), install: args.flag("--install") };
+            let options = Options { profile, abi: args.value("--abi").map(str::to_owned), install: args.flag("--install"), app_names: app_names(&game)? };
             fauri_android::apk::build(&game.dir, &game.assets, build, &options)?;
         }
         Some("push") => {

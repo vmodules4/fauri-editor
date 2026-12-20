@@ -25,6 +25,9 @@ pub struct Contents {
     pub keystore: PathBuf,
     /// Added to the manifest when online.
     pub permissions: Vec<String>,
+    /// The application's name per language (id, name), the source first; none keeps the
+    /// manifest's own label.
+    pub app_names: Vec<(String, String)>,
 }
 
 fn io(error: impl std::fmt::Display) -> String {
@@ -67,9 +70,20 @@ pub fn pack(sdk: &Sdk, stage: &Path, contents: &Contents, online: Option<&Online
 
     let staged = stage.join("AndroidManifest.xml");
     let text = std::fs::read_to_string(&contents.manifest).map_err(|error| format!("{}: {error}", contents.manifest.display()))?;
-    std::fs::write(&staged, manifest(&text, online.is_some(), &contents.permissions)).map_err(io)?;
+    let mut text = manifest(&text, online.is_some(), &contents.permissions);
+    let mut link = Command::new(sdk.build_tool("aapt2"));
+    link.arg("link");
+    if !contents.app_names.is_empty() {
+        let (res, compiled) = (stage.join("res"), stage.join("res.zip"));
+        let folders = crate::res::write(&res, &contents.app_names)?;
+        check(status(Command::new(sdk.build_tool("aapt2")).arg("compile").arg("--dir").arg(&res).arg("-o").arg(&compiled))?, "aapt2 compile")?;
+        println!("app name {} language folder(s): {}", folders.len(), folders.join(" "));
+        text = crate::res::label(&text);
+        link.arg(&compiled);
+    }
+    std::fs::write(&staged, text).map_err(io)?;
     let linked = stage.join("linked.apk");
-    check(status(Command::new(sdk.build_tool("aapt2")).arg("link").arg("-o").arg(&linked).arg("--manifest").arg(&staged).arg("-I").arg(&sdk.platform_jar))?, "aapt2")?;
+    check(status(link.arg("-o").arg(&linked).arg("--manifest").arg(&staged).arg("-I").arg(&sdk.platform_jar))?, "aapt2")?;
 
     // A new archive with aapt2's entries copied as they are: appending to its archive leaves
     // local headers that differ from the central directory (zipalign warns).

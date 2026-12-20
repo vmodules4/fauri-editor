@@ -47,6 +47,7 @@ pub fn check(locales: &Locales) -> Report {
         findings.push(Finding::warning("label-unkeyed", &label.file, label.line, text));
     }
     findings.extend(letters::check(locales, &texts, &usage));
+    findings.extend(crate::android_manifest::check(locales));
     tools::sort(&mut findings);
     Report { findings }
 }

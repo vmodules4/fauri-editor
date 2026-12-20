@@ -41,6 +41,8 @@ pub struct Options {
     /// The build's own when none.
     pub abi: Option<String>,
     pub install: bool,
+    /// The application's name per language (id, name), the source first (`fauri_loc::app_names`).
+    pub app_names: Vec<(String, String)>,
 }
 
 /// The files of a project's folder a linked crate names, when all it needs are there.
@@ -101,7 +103,7 @@ pub fn build(project: &Path, assets: &Path, build: &AndroidBuild, options: &Opti
         }
     }
     let apk = project.join("dist").join(build.apk_name(&abi));
-    let contents = Contents { library, abi: abi.clone(), triple, libs: meta.libs, manifest: project.join(&build.manifest), assets: assets.to_path_buf(), keystore: project.join(&build.keystore), permissions: build.online_permissions.clone() };
+    let contents = Contents { library, abi: abi.clone(), triple, libs: meta.libs, manifest: project.join(&build.manifest), assets: assets.to_path_buf(), keystore: project.join(&build.keystore), permissions: build.online_permissions.clone(), app_names: options.app_names.clone() };
     pack(&sdk, &target.join(format!("apk-{}", build.name)), &contents, online.as_ref(), &apk)?;
 
     if options.install {
