@@ -55,6 +55,8 @@ pub(crate) enum Slot {
     Inspector,
     Views,
     Switches,
+    /// The language texts are shown in (`crate::texts`).
+    Langs,
     Status,
     /// The bar of what goes on: a rebuild, an import.
     Going,
@@ -108,7 +110,7 @@ fn spawn(mut commands: Commands, title: &str) {
         let bar = Node { min_height: Val::Px(TOP), flex_shrink: 0.0, flex_wrap: FlexWrap::Wrap, align_items: AlignItems::Center, column_gap: Val::Px(10.0), padding: UiRect::horizontal(Val::Px(8.0)), overflow: Overflow::clip(), ..default() };
         root.spawn((Blocks, RelativeCursorPosition::default(), bar, BackgroundColor(SIDE))).with_children(|bar| {
             bar.add(Label::new(title).size(size::ROW).tone(Tone::Accent).one_line());
-            for slot in [Slot::Views, Slot::Switches] {
+            for slot in [Slot::Views, Slot::Switches, Slot::Langs] {
                 bar.spawn((slot, Node { column_gap: Val::Px(2.0), flex_wrap: FlexWrap::Wrap, align_items: AlignItems::Center, ..default() }));
             }
             bar.spawn((Slot::Status, Label::new("").dim().bundle(), Node { flex_grow: 1.0, ..default() }));

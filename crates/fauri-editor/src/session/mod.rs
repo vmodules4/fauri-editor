@@ -17,6 +17,8 @@
 //!   window inside its own (`crate::dock`); no `rect`: hidden (Blender's layout without the
 //!   view), or a window of its own;
 //! * `layout` (`file`, `to`): Alt+F7 here asks Blender for its next layout of the view;
+//! * `key` (`file`, `ids`, `key`): the Inspector's key field asks Blender to give that object's
+//!   label the key (`crate::texts`); Blender keeps it, and its next save exports it;
 //! * Enter ("Blender" in the toolbar) asks the session to show the selected entity in Blender:
 //!   the file it is made in - the prefab's for what is inside an instance - is opened there
 //!   and the object selected.
@@ -43,7 +45,7 @@ use crate::{Act, EditorToggleApp, EditorToggles, open::Opened};
 pub(crate) const LINK: &str = "Camera link";
 
 #[derive(Resource)]
-struct Link {
+pub(crate) struct Link {
     /// What the session's other clients said.
     heard: Mutex<Receiver<Topic>>,
     /// The way to say something, while a session is there.
@@ -71,6 +73,11 @@ struct Times {
 }
 
 impl Link {
+    /// Says `topic` to the session's other windows; false with no session.
+    pub(crate) fn say(&self, topic: Topic) -> bool {
+        self.send(&Request::Say(topic))
+    }
+
     fn send(&self, request: &Request) -> bool {
         let Ok(mut out) = self.out.lock() else { return false };
         let sent = out.as_mut().is_some_and(|sender| sender.send(request).is_ok());
@@ -147,22 +154,22 @@ pub(crate) fn plugin(app: &mut App, dir: PathBuf) {
 
 /// The open file's own entities: below its root and inside no prefab's instance.
 #[derive(bevy::ecs::system::SystemParam)]
-struct Own<'w, 's> {
-    opened: Res<'w, Opened>,
-    parents: Query<'w, 's, &'static ChildOf>,
-    instances: Query<'w, 's, &'static IsA>,
-    ids: Query<'w, 's, (Entity, &'static SourceId)>,
+pub(crate) struct Own<'w, 's> {
+    pub(crate) opened: Res<'w, Opened>,
+    pub(crate) parents: Query<'w, 's, &'static ChildOf>,
+    pub(crate) instances: Query<'w, 's, &'static IsA>,
+    pub(crate) ids: Query<'w, 's, (Entity, &'static SourceId)>,
 }
 
 impl Own<'_, '_> {
     /// The instance `entity` is inside of (not the instance itself).
-    fn instance(&self, entity: Entity) -> Option<Entity> {
+    pub(crate) fn instance(&self, entity: Entity) -> Option<Entity> {
         let root = self.opened.root?;
         self.parents.iter_ancestors(entity).take_while(|ancestor| *ancestor != root).find(|ancestor| self.instances.contains(*ancestor))
     }
 
     /// The id of `entity`, else of the nearest entity above it, up to `stop` (not included).
-    fn id(&self, entity: Entity, stop: Option<Entity>) -> Option<String> {
+    pub(crate) fn id(&self, entity: Entity, stop: Option<Entity>) -> Option<String> {
         std::iter::once(entity).chain(self.parents.iter_ancestors(entity)).take_while(|at| Some(*at) != stop).find_map(|at| self.ids.get(at).ok().map(|(_, id)| id.0.clone()))
     }
 

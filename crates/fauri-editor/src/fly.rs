@@ -53,6 +53,7 @@ fn fly(
     motion: Res<AccumulatedMouseMotion>,
     scroll: Res<AccumulatedMouseScroll>,
     over: Res<OverView>,
+    typing: Res<crate::Typing>,
     mut fly: ResMut<Fly>,
     mut cameras: Query<&mut Transform, With<Camera3d>>,
 ) {
@@ -77,7 +78,7 @@ fn fly(
     let axis = |plus: KeyCode, minus: KeyCode| keys.pressed(plus) as i8 as f32 - keys.pressed(minus) as i8 as f32;
     let local = Vec3::new(axis(KeyCode::KeyD, KeyCode::KeyA), 0.0, axis(KeyCode::KeyS, KeyCode::KeyW));
     let lift = axis(KeyCode::KeyE, KeyCode::KeyQ);
-    if local == Vec3::ZERO && lift == 0.0 {
+    if (local == Vec3::ZERO && lift == 0.0) || typing.0 {
         return;
     }
     let boost = if keys.any_pressed([KeyCode::ShiftLeft, KeyCode::ShiftRight]) {

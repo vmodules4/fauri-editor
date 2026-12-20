@@ -1,0 +1,43 @@
+// loc-raw: Panel/Version
+#Menu
+bevy_ecs::hierarchy::Children [
+    #Play
+    fauri_ui_core::text::Label3d {
+        text: "",
+    }
+    fauri_locale_core::localized::Localized {
+        key: "menu-play",
+    }
+    ,
+    #Logo
+    // loc-raw
+    fauri_ui_core::text::Label3d {
+        text: "ACME",
+    }
+    ,
+    #Panel
+    bevy_ecs::hierarchy::Children [
+        #Version
+        fauri_ui_core::text::Label3d {
+            text: "v1.0 beta",
+        }
+        ,
+        #Quit
+        fauri_ui_core::text::Label3d {
+            text: "QUIT",
+        }
+        ,
+        #Score
+        fauri_ui_core::text::Label3d {
+            text: "Score",
+        }
+        fauri_locale_core::localized::Localized {
+            key: "",
+        }
+        ,
+        #Count
+        fauri_ui_core::text::Label3d {
+            text: "12",
+        }
+    ]
+]

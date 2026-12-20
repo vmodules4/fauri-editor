@@ -50,7 +50,7 @@ pub fn snapshot(dir: &Path) -> Vec<(PathBuf, Vec<u8>)> {
 
 /// Latin letters, digits and common signs.
 pub fn latin() -> String {
-    ('a'..='z').chain('A'..='Z').chain('0'..='9').chain(" .,!?-%'\"()<>:;".chars()).collect()
+    ('a'..='z').chain('A'..='Z').chain('0'..='9').chain(" .,!?-+%'\"()<>:;".chars()).collect()
 }
 
 /// A TrueType font that has exactly `letters` (no outlines: only which letters it has).

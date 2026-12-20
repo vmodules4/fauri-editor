@@ -24,6 +24,11 @@ fauri-graphics-core = { workspace = true }
 fauri-graphics-edges = { workspace = true }
 fauri-material = { workspace = true }
 fauri-graphics-native = { workspace = true }
+# The game's texts: labels drawn by key in a language chosen here (`texts`), the keys of its
+# tables for the Inspector's key field, a key written into a scene.
+fauri-locale-core = { workspace = true }
+fauri-ui-core = { workspace = true }
+fauri-loc = { workspace = true }
 serde = { workspace = true }
 ron = { workspace = true }
 serde_json = "1"

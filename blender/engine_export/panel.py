@@ -1,13 +1,13 @@
 # The sidebar's Engine panel (3D view, N, tab Engine) and what its buttons do: export now, the
-# game's look, the engine view's layout, and the selected object's material - this file's own
-# or the game's shared one (shared.py).
+# game's look, the engine view's layout, the selected object's material - this file's own
+# or the game's shared one (shared.py) - and a label's text key (texts.py).
 
 import os
 import subprocess
 
 import bpy
 
-from . import dock, heights, layout as layouts, link, look, popups, save, shared
+from . import dock, heights, layout as layouts, link, look, popups, save, shared, texts
 from .save import state
 
 
@@ -129,6 +129,7 @@ class ENGINE_PT_panel(bpy.types.Panel):
         layout.operator(ENGINE_OT_export.bl_idname, icon="FILE_REFRESH")
         layout.operator(ENGINE_OT_look.bl_idname, icon="SHADING_RENDERED")
         material(layout, context, here)
+        texts.draw(layout, context)
         if dock.WINDOWS:
             layout.prop(save.prefs(), "dock")
             row = layout.row(align=True)
@@ -146,4 +147,4 @@ class ENGINE_PT_panel(bpy.types.Panel):
             box.label(text=line)
 
 
-classes = (ENGINE_OT_export, ENGINE_OT_look, ENGINE_OT_layout, ENGINE_OT_share, ENGINE_OT_open_library, ENGINE_PT_panel)
+classes = (ENGINE_OT_export, ENGINE_OT_look, ENGINE_OT_layout, ENGINE_OT_share, ENGINE_OT_open_library, ENGINE_PT_panel) + texts.classes

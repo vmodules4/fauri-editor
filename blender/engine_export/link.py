@@ -11,7 +11,9 @@
 #   lens), heard every few seconds;
 # * `dock`: where the editor's window belongs inside this one (dock.py) - or that it is hidden
 #   (the layout "Blender alone") - said while the editor shows this file;
-# * `layout`: Alt+F7 pressed in the editor, this window goes to its next layout (layout.py).
+# * `layout`: Alt+F7 pressed in the editor, this window goes to its next layout (layout.py);
+# * `key`: the editor's key field gives an object's label a text key (texts.py), kept in the
+#   object until the next save exports it.
 #
 # A thread connects and then reads the socket (a port nobody listens on takes half a second
 # to say so: Blender's window must not wait for it); `pump` (a timer, thirty times a second)
@@ -27,7 +29,7 @@ import time
 
 import bpy
 
-from . import camera, dock, ids, layout, save, topics
+from . import camera, dock, ids, layout, save, texts, topics
 
 state = {
     "sock": None, "key": None, "inbox": queue.Queue(), "generation": 0, "tried": 0.0, "selected": None, "applied": None, "camera": None, "target": None,
@@ -143,6 +145,12 @@ def apply(event):
             save.prefs().dock = True  # the view comes in, beside the 3D view
         elif len(windows):
             layout.go(windows[0], data.get("to", "next"))
+    elif topic == "key":
+        found = ids.find(data.get("ids", []))
+        if found is not None:
+            texts.set_key(found, data.get("key", ""))
+            save.status(f"Engine: {found.name} has the key {data.get('key', '')!r}: save to export it")
+            save.redraw()
     elif topic == "camera":
         camera.look(data.get("position", []), data.get("rotation", []))
         # What was taken is not said back.

@@ -39,7 +39,12 @@ pub fn check(locales: &Locales) -> Report {
     findings.extend(keys(&texts, &usage));
     findings.extend(values(&texts, &usage));
     for label in &usage.scenes.unkeyed {
-        findings.push(Finding::warning("label-unkeyed", &label.file, label.line, format!("a label with its own text {:?} and no `Localized`: no language changes it", label.text)));
+        let why = match label.empty_key {
+            true => "an empty key: the code's text replaces it",
+            false => "no `Localized`: no language changes it",
+        };
+        let text = format!("{}: a label with its own text {:?} and {why} (give it a key, or mark it `// {}`)", label.entity, label.text, crate::bsn_text::RAW);
+        findings.push(Finding::warning("label-unkeyed", &label.file, label.line, text));
     }
     findings.extend(letters::check(locales, &texts, &usage));
     tools::sort(&mut findings);

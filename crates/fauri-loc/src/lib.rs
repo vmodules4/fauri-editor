@@ -24,6 +24,10 @@
 //!   the table in memory) and the way back; [`convert`]: older formats (flat JSON, `key<TAB>text`)
 //!   as a `.ftl` table, once.
 //! * [`ron_edit`]: `locales.ron` changed in its text, comments and layout kept.
+//! * [`KeyIndex`]: the keys of the tables for a picker (search, state per language);
+//!   [`add_key`]: a new key in the source language. [`scene_edit`]: a key set in a scene's
+//!   text; [`bsn_text`]: a scene's entities as text, and the `// loc-raw` marker of labels that
+//!   keep their own text on purpose.
 //!
 //! Keys built at run time: a comment `loc-used: level-* boss-intro` in code, a scene or a
 //! table says they are used. Fonts built into the game's code: `built_in` in `locales.ron`.
@@ -32,6 +36,8 @@
 
 mod add;
 mod assemble;
+mod bsn_lex;
+pub mod bsn_text;
 mod check;
 mod convert;
 pub mod csv;
@@ -42,6 +48,7 @@ mod export;
 mod extract;
 mod import;
 mod json;
+pub mod keys;
 pub mod fonts;
 mod letters;
 mod letters_report;
@@ -50,6 +57,7 @@ mod project;
 mod pull;
 pub mod ron_edit;
 mod ron_tokens;
+pub mod scene_edit;
 pub mod scenes;
 pub mod sheet;
 mod sheet_build;
@@ -67,6 +75,7 @@ pub use export::{Format, export};
 pub use extract::{Extracted, extract};
 pub use convert::{Converted, convert};
 pub use import::{ImportOptions, Imported, import, import_sheet};
+pub use keys::{KeyEntry, KeyIndex, KeyState, add_key};
 pub use fauri_locale::Lang;
 pub use fauri_locale::tools::{Finding, Severity};
 pub use letters_report::{LangLetters, RoleLetters, letters};

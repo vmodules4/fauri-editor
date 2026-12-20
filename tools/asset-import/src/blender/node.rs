@@ -1,7 +1,9 @@
 //! One glTF node -> an entity: name, transform, mesh (primitive 0 on the entity, primitive `i`
 //! on a child `"<name> [i]"`, as the Unity import splits submeshes), materials, punctual light,
 //! the Skein components (`BEVY_skein` extension) and components kept as BSN text in extras
-//! (`bsn:<type path>`), and the object's lasting id (`fauri_id` in extras -> `SourceId`). A node whose extras name a prefab (`bsn_prefab`, an instance of a
+//! (`bsn:<type path>`), and the object's lasting id (`fauri_id` in extras -> `SourceId`). A
+//! label (`Label3d`) draws its own text: a mesh Blender gives it (a text object's letters, a
+//! preview of the text) is left out. A node whose extras name a prefab (`bsn_prefab`, an instance of a
 //! collection) is an `IsA` instance of that file; the expanded copy below it is left out.
 
 use std::f32::consts::PI;
@@ -16,6 +18,7 @@ use crate::writer::parse_component;
 
 const VISIBILITY: &str = "bevy_camera::visibility::Visibility";
 const SOURCE_ID: &str = "fauri_scene::data::SourceId";
+const LABEL: &str = "fauri_ui_core::text::Label3d";
 
 pub fn spawn(job: &mut Job, node: gltf::Node, parent: Option<Entity>) -> Result<Entity, String> {
     let extras = extras(&node);
@@ -40,7 +43,8 @@ pub fn spawn(job: &mut Job, node: gltf::Node, parent: Option<Entity>) -> Result<
     }
     let entity = entity.id();
     job.report.entities += 1;
-    if let Some(mesh) = node.mesh() {
+    let label = skein(&node).iter().any(|(path, _)| path == LABEL) || kept(&extras).iter().any(|text| text.trim_start().starts_with(LABEL));
+    if let Some(mesh) = node.mesh().filter(|_| !label) {
         draw(job, entity, &name, &mesh)?;
     }
     if let Some(light) = node.light() {

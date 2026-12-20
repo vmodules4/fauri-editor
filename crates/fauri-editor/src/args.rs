@@ -4,7 +4,10 @@
 //! `--switch <label>` (that switch on; repeatable), `--select <name>/<name>/...` (the entity
 //! at that path of names selected), `--registry` (write the project's type registry file and
 //! leave), `--session` (hear the project's session even with `--background`), `--dock` (the
-//! window stays hidden until Blender gives it a place inside its own, or some seconds pass).
+//! window stays hidden until Blender gives it a place inside its own, or some seconds pass),
+//! `--lang <id>` (the language the scene's texts are shown in, a pseudo-language too; else the
+//! game's source language), `--drive <file>` (a script presses the panels' buttons and takes
+//! pictures, `fauri_editor_ui::drive`: testing).
 //! Switching the renderer starts the editor again
 //! with them, so it opens the same file at the same place with the same switches. With the
 //! shell's `--screenshot`, they make pictures of a file from its viewpoints without a person.
@@ -35,6 +38,10 @@ pub struct EditorArgs {
     pub session: bool,
     /// Wait hidden for a place inside Blender's window.
     pub dock: bool,
+    /// The language texts are shown in at start (`qps-ploc` too).
+    pub lang: Option<String>,
+    /// A script that operates the window (`fauri_editor_ui::drive`).
+    pub drive: Option<std::path::PathBuf>,
 }
 
 impl EditorArgs {
@@ -55,6 +62,8 @@ impl EditorArgs {
                 "--registry" => parsed.registry = true,
                 "--session" => parsed.session = true,
                 "--dock" => parsed.dock = true,
+                "--lang" => parsed.lang = Some(value()?),
+                "--drive" => parsed.drive = Some(value()?.into()),
                 "--source" => parsed.source = Some(value()?.replace('\\', "/")),
                 _ => return Err(format!("unknown argument {flag}")),
             }
@@ -113,8 +122,9 @@ mod tests {
 
     #[test]
     fn the_file_and_the_camera_are_read() {
-        let parsed = EditorArgs::parse(args("--project games/x --open prefabs\\manual.bsn --camera 1,2,3,90,-10 --view 2 --switch Blind --switch Grid --dock")).unwrap();
+        let parsed = EditorArgs::parse(args("--project games/x --open prefabs\\manual.bsn --camera 1,2,3,90,-10 --view 2 --switch Blind --switch Grid --dock --lang qps-ploc --drive a.txt")).unwrap();
         assert!(parsed.dock && !parsed.session);
+        assert_eq!((parsed.lang.as_deref(), parsed.drive), (Some("qps-ploc"), Some("a.txt".into())));
         assert_eq!(parsed.open.as_deref(), Some("prefabs/manual.bsn"));
         assert_eq!(parsed.project, Some("games/x".into()));
         assert_eq!(parsed.camera, Some((Vec3::new(1.0, 2.0, 3.0), 90.0, -10.0)));

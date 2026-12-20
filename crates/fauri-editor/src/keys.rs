@@ -4,7 +4,7 @@
 
 use bevy::prelude::*;
 
-use crate::{Act, EditorToggles, Native, StartArgs, ui::PanelShown};
+use crate::{Act, EditorToggles, Native, StartArgs, Typing, ui::PanelShown};
 
 const VIEW_KEYS: [KeyCode; 9] = [
     KeyCode::Digit1,
@@ -32,7 +32,10 @@ fn start_switches(start: Res<StartArgs>, mut toggles: ResMut<EditorToggles>) {
     }
 }
 
-fn keys(input: Res<ButtonInput<KeyCode>>, toggles: Res<EditorToggles>, mut acts: MessageWriter<Act>) {
+fn keys(input: Res<ButtonInput<KeyCode>>, toggles: Res<EditorToggles>, typing: Res<Typing>, mut acts: MessageWriter<Act>) {
+    if typing.0 {
+        return;
+    }
     let fixed = [
         (KeyCode::PageDown, Act::Step(true)),
         (KeyCode::PageUp, Act::Step(false)),

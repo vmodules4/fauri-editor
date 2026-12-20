@@ -3,7 +3,7 @@
 //! without reflection by name only, and the components the editor does not know as the scene
 //! file spells them. A material the entity draws with follows its component: the asset's fields.
 //! The engine's own bookkeeping (global transforms, computed visibility,
-//! hierarchy links, the outline the editor draws) is left out.
+//! hierarchy links, the outline the editor draws, the mesh a label draws itself with) is left out.
 
 use bevy::asset::{ReflectAsset, ReflectHandle, UntypedHandle};
 use bevy::ecs::reflect::{AppTypeRegistry, ReflectComponent};
@@ -14,8 +14,10 @@ use fauri_scene::{UnknownComponents, unknown::short};
 /// Components not shown, by short type name.
 const HIDDEN: &[&str] = &[
     "Name", "Transform", "GlobalTransform", "PreviousGlobalTransform", "TransformTreeChanged", "InheritedVisibility", "ViewVisibility", "VisibilityClass", "Children", "ChildOf",
-    "UnknownComponents", "SceneSpawned", "EdgeOutline", "HasEdgeLines", "SelectionOutline", "Aabb", "MeshTag",
+    "UnknownComponents", "SceneSpawned", "LocalizedText", "EdgeOutline", "HasEdgeLines", "SelectionOutline", "Aabb", "MeshTag",
 ];
+/// What a `Label3d` draws itself with: not shown on a label.
+const LABEL_OWN: &[&str] = &["Mesh3d", "MeshMaterial3d<", "NotShadowCaster", "NotShadowReceiver", "LabelOutline"];
 /// How deep nested values are written out before `…`.
 const DEPTH: usize = 2;
 
@@ -25,6 +27,8 @@ pub(crate) struct Inspected {
     pub sections: Vec<Section>,
     /// A file's text, line by line (a shader picked in the Project panel).
     pub code: Vec<String>,
+    /// A label's text key (`crate::texts`).
+    pub key: Option<crate::texts::KeyView>,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -49,11 +53,12 @@ pub(crate) fn inspect(world: &World, entity: Entity) -> Option<Inspected> {
         ];
         sections.push(Section { title: "Transform".into(), unknown: false, fields });
     }
+    let label = entity_ref.contains::<fauri_ui_core::Label3d>();
     for info in world.inspect_entity(entity).ok()? {
         let Some(type_id) = info.type_id() else { continue };
         let registration = registry.get(type_id);
         let name = registration.map_or_else(|| info.name().shortname().to_string(), |registration| registration.type_info().type_path_table().short_path().to_owned());
-        if HIDDEN.iter().any(|hidden| name == *hidden || name.starts_with(&format!("{hidden}<"))) {
+        if HIDDEN.iter().any(|hidden| name == *hidden || name.starts_with(&format!("{hidden}<"))) || (label && LABEL_OWN.iter().any(|own| name.starts_with(own))) {
             continue;
         }
         let value = registration.and_then(|registration| registration.data::<ReflectComponent>()).and_then(|component| component.reflect(entity_ref));
@@ -65,7 +70,7 @@ pub(crate) fn inspect(world: &World, entity: Entity) -> Option<Inspected> {
     for component in entity_ref.get::<UnknownComponents>().map(|unknown| unknown.0.as_slice()).unwrap_or_default() {
         sections.push(Section { title: short(&component.type_path).to_owned(), unknown: true, fields: component.fields.clone() });
     }
-    Some(Inspected { title, sections, code: Vec::new() })
+    Some(Inspected { title, sections, code: Vec::new(), key: crate::texts::key_view(world, entity) })
 }
 
 fn triple(value: Vec3) -> String {

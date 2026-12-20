@@ -41,6 +41,8 @@ fauri-graphics-edges = { git = "https://github.com/vmodules4/fauri.git", tag = "
 fauri-material = { git = "https://github.com/vmodules4/fauri.git", tag = "v0.3.2" }
 fauri-graphics-native = { git = "https://github.com/vmodules4/fauri.git", tag = "v0.3.2" }
 fauri-contract = { git = "https://github.com/vmodules4/fauri.git", tag = "v0.3.2" }
+fauri-locale-core = { git = "https://github.com/vmodules4/fauri.git", tag = "v0.3.2" }
+fauri-ui-core = { git = "https://github.com/vmodules4/fauri.git", tag = "v0.3.2" }
 
 # The converter's scenes, written the way the Jackdaw editor saves them: the engine's parser's version.
 jackdaw_bsn = "=0.19.0-rc.10"

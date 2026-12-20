@@ -49,6 +49,10 @@ pub enum Topic {
     File { target: Option<String>, blend: PathBuf },
     /// The session made a new scene or prefab: its `.blend` and the asset it becomes.
     Created { blend: PathBuf, target: String },
+    /// The editor's key field: the label of the object with one of `ids` in `file` gets the
+    /// text key `key` (`Localized`; empty: the game's code sets the text). Blender keeps it in
+    /// the object and the next save exports it.
+    Key { file: String, ids: Vec<String>, key: String },
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
@@ -74,13 +78,14 @@ impl Topic {
             Topic::Layout { .. } => "layout",
             Topic::File { .. } => "file",
             Topic::Created { .. } => "created",
+            Topic::Key { .. } => "key",
         }
     }
 
     /// The file it is about, for those about one.
     pub fn file(&self) -> Option<&str> {
         match self {
-            Topic::Open { file } | Topic::Select { file, .. } | Topic::Camera { file, .. } | Topic::Layout { file, .. } => Some(file),
+            Topic::Open { file } | Topic::Select { file, .. } | Topic::Camera { file, .. } | Topic::Layout { file, .. } | Topic::Key { file, .. } => Some(file),
             Topic::Shows { file, .. } | Topic::Dock { file, .. } => file.as_deref(),
             Topic::File { target, .. } => target.as_deref(),
             Topic::Created { target, .. } => Some(target),
@@ -122,5 +127,14 @@ mod tests {
         // A topic nobody knows, or a field missing, is an error.
         assert!(serde_json::from_str::<Request>(r#"{"say":{"topic":"jump","data":{}}}"#).is_err());
         assert!(serde_json::from_str::<Request>(r#"{"say":{"topic":"camera","data":{"file":"a"}}}"#).is_err());
+    }
+
+    /// The editor's key field, as Blender's add-on reads it (`link.py`, `texts.py`).
+    #[test]
+    fn a_key_is_said_with_the_file_and_the_object() {
+        let said = Topic::Key { file: "scenes/menu.bsn".into(), ids: vec!["0badf00d".into()], key: "menu-play".into() };
+        let line = serde_json::to_string(&Request::Say(said.clone())).unwrap();
+        assert_eq!(line, r#"{"say":{"topic":"key","data":{"file":"scenes/menu.bsn","ids":["0badf00d"],"key":"menu-play"}}}"#);
+        assert_eq!((said.name(), said.file()), ("key", Some("scenes/menu.bsn")));
     }
 }

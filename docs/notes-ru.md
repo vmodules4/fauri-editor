@@ -123,7 +123,18 @@ F — кадрировать выбранное. Файлы сцен, префа
 который игра грузит из папки ассетов, перезагружается при сохранении файла; текст в Inspector
 перечитывается дважды в секунду. Для снимков: `--source <путь>`.
 Для снимков без человека: `--open`, `--view <n>`, `--switch <имя>`, `--select <путь/имён>`,
-`--camera` и флаги оболочки `--screenshot`, `--exit-after`, `--background`.
+`--camera`, `--lang <язык>` (язык текстов, `qps-ploc` тоже) и флаги оболочки `--screenshot`,
+`--exit-after`, `--background`, `--mute`. `--drive <файл>` — сценарий, как у хаба
+(`fauri_editor_ui::drive`: `click`, `type`, `enter`, `wait`, `shot`, `quit`): кнопки панелей
+нажимаются по их словам.
+
+Тексты игры (`crates/fauri-editor/src/texts`): при `assets/locales/locales.ron` редактор
+добавляет `LocalePlugin` (без `remember`: выбор языка нигде не сохраняется) и `Ui3dPlugin`
+со шрифтами `built_in` из `locales.ron` (без них — шрифт Bevy, только латиница). Типы `Label3d` и
+`Localized` регистрируются всегда (они попадают в `registry.json`). Ключ, выбранный в
+Inspector, пишется в текст `.bsn` (`fauri_loc::scene_edit`), если сцена написана руками; у сцены
+из Blender (у сущностей `SourceId`) уходит в Blender темой сессии `key`, и Blender сохраняет его
+в объекте до следующего сохранения.
 
 ## Сервис проекта и команда `fauri`
 

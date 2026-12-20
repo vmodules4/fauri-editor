@@ -145,8 +145,13 @@ parse, a duplicate key, a message and a term of one name (Fluent keeps one), bro
 form, a text over its `# max: N`, a letter no font draws, a key code or a scene uses that no table
 has, a table or file of a language that `locales.ron` lists and the disk lacks, or the reverse.
 Warnings are work left: a text not translated or stale, the same as the source, `TODO` left by
-`extract`, a scene label with its own text, a value no `loc!` passes, a letter only its capital
+`extract`, a scene label with its own text (no `Localized`, or an empty key), a value no `loc!` passes, a letter only its capital
 form lacks in the fonts (`TextCase::Upper`). `fauri check` includes these errors.
+
+A label that keeps its own text on purpose (a logo, a version) is marked in the scene file:
+`// loc-raw` among the entity's components, `// loc-raw: Menu/Version` (a path of names)
+anywhere in the file, or `// loc-raw: *` for the whole file. A game without
+`assets/locales/locales.ron` gets no such warnings.
 
 `locales/<lang>/.state.ron` (keep it in git) remembers which source text each translation was
 made from, so `check` can say when the source changed after it. `check`, `extract`, `add`,
@@ -160,6 +165,21 @@ removes nothing unless `--clear-empty`. `pull` reads a Google sheet published to
 CSV; to fill the sheet, paste in what `export --to csv` writes. Keys built at run time are marked used with a comment
 `// loc-used: level-* boss-intro` (in code, a scene or a table). Fonts the game builds into its
 code are named in `locales.ron`: `built_in: { "body": ["fonts/my-font.ttf"] }`.
+
+In the editor a game with `locales.ron` draws its labels by key, as the game does (fit, case,
+the fonts of `locales.ron` and its `built_in` ones). **Text** in the toolbar picks the language
+shown, `qps-ploc` and `qps-keys` too; nothing saves it (`--lang <id>` starts in one). A label's
+`Localized` shows in the Inspector as its key, the text in that language, and what is wrong
+(no such key, not translated). A click on the key opens a picker that searches keys, tables and
+texts; `new-key = Text` (or a key no table has) adds it to the source language's table. The key
+picked goes into a scene written by hand, or to Blender for a scene made there (save it in
+Blender). A label inside a prefab's instance gets its key in the prefab's file. An `.ftl`
+changed on disk shows at once.
+
+In Blender a label (an object with `Label3d`, or a text object) has **Key** in the Engine
+panel, with the same search and the text in the source language; the export writes
+`Localized { key: "…" }` beside the label, and `import_bsn.py` brings it back. A text object
+with a key shows that text; its letters are not exported (the label draws its own).
 
 For a headset:
 

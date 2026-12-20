@@ -7,13 +7,14 @@
 # `camera`), the objects are told apart by lasting ids (`ids`), and the editor's window sits in
 # one of this window's areas (`dock`; Alt+F7 switches the layouts, `layout`). A game's file shows in the 3D view as the game draws it:
 # materials, the scene's lamps and ambient light (`look`). A material several files use is kept
-# once, in the game's shared materials, and linked (`shared`). The panel is `panel`.
+# once, in the game's shared materials, and linked (`shared`). A label's text key is a field of
+# the panel, searched in the game's tables (`texts`, `ftl`). The panel is `panel`.
 
 import os
 
 import bpy
 
-from . import dock, follow, heights, ids, layout as layouts, link, look, looks, nodes, overrides, panel, registry, save, shared
+from . import dock, follow, heights, ids, layout as layouts, link, look, looks, nodes, overrides, panel, registry, save, shared, texts
 from .save import state
 
 
@@ -126,6 +127,7 @@ def register():
     bpy.app.handlers.load_post.append(on_load)
     dock.register()
     follow.register()
+    texts.register()
     # Alt+F7 in any of Blender's editors (not there without a window: a job's Blender).
     config = bpy.context.window_manager.keyconfigs.addon
     if config is not None:
@@ -143,6 +145,7 @@ def unregister():
     if bpy.app.timers.is_registered(link.tick):
         bpy.app.timers.unregister(link.tick)
     follow.unregister()
+    texts.unregister()
     if bpy.app.timers.is_registered(bake_later):
         bpy.app.timers.unregister(bake_later)
     link.disconnect()

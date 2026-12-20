@@ -158,6 +158,9 @@ In the 3D view press **N** and open the **Engine** tab.
 * **Export to Engine**: import now, without saving by Ctrl+S.
 * **Game Look**: show the file in Blender with the game's light and colours again.
 * **Blender / Split / View**: the same as Alt+F7.
+* **Text** (a label selected: an object with `Label3d`, or a text object): **Key** is the label's
+  text key, with a search over the game's texts; under it the text. A text object shows the text
+  in the viewport; in the game the label draws it, the object's own letters are not exported.
 
 ## Prefabs
 
@@ -190,7 +193,8 @@ In the editor, select something inside a copy and press **Enter**: Blender opens
 
 * **Hierarchy**, top left: the objects of the open file. Click to select, `+` and `-` fold.
 * **Project**, bottom left: scenes, prefabs, materials and shaders. Click to open.
-* **Inspector**, right: what the selected object is made of. Read only.
+* **Inspector**, right: what the selected object is made of. Read only, except a label's text
+  key (below).
 * **Toolbar**, top: switches and buttons, each with its key. A blue one is on.
 
 Click an object in the view to select it.
@@ -208,6 +212,20 @@ slower. The wheel moves forward and back. **F** brings the selected object into 
 | **Blender [Enter]** | Shows the selected object in Blender |
 
 When the editor is inside Blender the side panels are hidden. **Tab** shows them.
+
+### Texts
+
+A game with translated texts (`assets/locales/`) shows its labels as the game does.
+
+* **Text en ru qps-ploc qps-keys** in the toolbar: the language the labels are shown in.
+  `qps-ploc` makes every text longer, with accents; `qps-keys` shows the keys. Nothing is saved.
+* Select a label. The Inspector shows its **key** and the text in that language, or what is
+  wrong: no such key, not translated yet. A label with its own text says so.
+* Click the key: type to search keys and texts, click one to give it to the label. To make a new
+  key type `menu-start = Start` and press **Add** (or Enter): it goes to the game's table.
+* A scene made in Blender gets the key in Blender: save it there. A label inside a prefab copy
+  gets its key in the prefab.
+* Change an `.ftl` file and the labels change at once.
 
 ## Materials
 

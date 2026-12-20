@@ -19,6 +19,9 @@
 //!   text in the Inspector);
 //! * on the right the Inspector: the selected entity's Transform and components with their
 //!   fields, read by reflection, and those the editor does not know as the file spells them;
+//! * a label's text key (`texts`): the key of a `Localized` with a picker that searches the
+//!   game's tables, the text in the language shown, and the toolbar's choice of that language
+//!   (the game's languages and the pseudo-languages), which nothing saves;
 //! * the viewport between: a click selects what is under the cursor, outlined (`select`); the
 //!   right mouse button held turns the camera, WASD moves it (`fly`), F frames the selection or
 //!   the file.
@@ -48,6 +51,7 @@ mod run;
 mod select;
 mod session;
 mod source;
+mod texts;
 mod ui;
 
 use bevy::prelude::*;
@@ -79,6 +83,7 @@ impl Plugin for EditorPlugin {
             .insert_resource(open::Opened::new(self.args.open.clone()))
             .insert_resource(open::ViewRules(self.project.viewpoints.clone()))
             .insert_resource(Native(self.native))
+            .init_resource::<Typing>()
             .insert_resource(StartArgs(self.args.clone()));
         files::plugin(app, self.asset_dir.clone(), self.project.folders.clone());
         session::jobs_plugin(app);
@@ -93,6 +98,10 @@ impl Plugin for EditorPlugin {
         restart::plugin(app);
         rebuild::plugin(app, self.project.types.as_ref().filter(|_| self.with_game), &self.dir, self.args.rebuild);
         replaced::plugin(app);
+        texts::plugin(app, &self.dir, self.args.lang.as_deref());
+        if let Some(script) = &self.args.drive {
+            fauri_editor_ui::drive::plugin(app, script.clone());
+        }
         remote::plugin(app, remote::Project { dir: self.dir.clone(), assets: self.asset_dir.clone(), writes: self.with_game || self.project.types.is_none(), types: self.project.types.clone() }, self.args.registry);
         let linked = (!self.background || self.args.session) && !self.args.registry;
         dock::plugin(app, self.args.dock && linked);
@@ -123,7 +132,19 @@ pub(crate) enum Act {
     /// Blender's next layout of the view.
     Layout,
     Expand(Entity),
+    /// Show the scene's texts in this language (`texts`): not saved anywhere.
+    Lang(String),
+    /// Open (or close) the key picker of the selected label.
+    KeyPicker(bool),
+    /// The selected label gets this key.
+    PickKey(String),
+    /// The key typed in the picker is added to the source language's table, then picked.
+    NewKey,
 }
+
+/// A field has the keyboard (the key picker's search): the editor's own keys rest.
+#[derive(Resource, Default)]
+pub(crate) struct Typing(pub bool);
 
 /// The native renderer draws.
 #[derive(Resource)]
