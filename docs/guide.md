@@ -85,7 +85,17 @@ terminal in the hub's folder: `fauri new game D:\Games\my-game`.
 | **Prefabs** | The same for prefabs |
 | **Run** | Play the game, build it, send it to a headset |
 | **Setup** | Blender and the compiler |
+| **Texts** | The game's texts in each language: missing, stale, edit and save |
 | **Problems** | What failed, in which file, and why |
+
+**Texts.** Pick a language: each key shows its source text, its text in that language and its
+state (translated, missing, stale, same as source); search by key, table or text, or show only
+the missing and stale ones. **Edit** opens the whole entry as Fluent text on one line (`\n`
+starts a new line, plural forms are written as in the file). **Save** checks it first (syntax,
+an unknown `$value`, markup, plural forms): a broken entry is shown and not written. A saved
+entry goes into its `.ftl` with its comments kept and is no longer stale. A running game
+shows it at once: it re-reads a changed table by itself. A project without
+`assets/locales/locales.ron` starts its texts with `fauri loc init`.
 
 Anything that takes time shows a progress bar with what it is doing, the percentage and the time.
 The line at the bottom shows the same from any page.
