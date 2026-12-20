@@ -87,6 +87,8 @@ pub fn scan(file: &str, text: &str) -> Scene {
 
 fn finish(file: &str, entity: Entity, scene: &mut Scene) {
     match (entity.key, entity.label) {
+        // An empty key: a label the game's code fills (`Localized::default()`); no key is used.
+        (Some((key, _)), _) if key.is_empty() => {}
         (Some((key, line)), label) => {
             if let Some((_, _, role)) = label.filter(|(_, _, role)| !role.is_empty()) {
                 scene.roles.push((key.clone(), role));
@@ -165,4 +167,15 @@ fn skip_string(chars: &mut std::iter::Peekable<std::str::CharIndices>) -> usize 
         }
     }
     lines
+}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn an_empty_key_marks_a_label_the_code_fills() {
+        let text = "[\n    fauri_ui_core::text::Label3d { size: 0.1 }\n    fauri_locale_core::localized::Localized { key: \"\" }\n    ,\n    fauri_ui_core::text::Label3d { text: \"PLAY\" }\n]\n";
+        let scene = super::scan("a.bsn", text);
+        assert!(scene.uses.is_empty(), "no key is used: {:?}", scene.uses);
+        assert_eq!(scene.unkeyed.len(), 1, "a label with its own text is still reported");
+    }
 }
