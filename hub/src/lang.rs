@@ -13,7 +13,9 @@ fn picked() -> Option<Lang> {
 
 /// The button's words: the language now and where it comes from.
 pub fn label() -> Wording {
-    let name = words::tr(&format!("lang-{}", words::lang()));
+    let (lang, id) = (words::lang(), format!("lang-{}", words::lang()));
+    // A language with no name in the tables (a pseudo-language) shows its id.
+    let name = Some(words::tr(&id)).filter(|name| !name.contains(&id)).unwrap_or_else(|| lang.to_string());
     let id = if picked().is_some() { "lang-button" } else { "lang-button-system" };
     Loc::new(id).with("name", name).into()
 }

@@ -84,7 +84,8 @@ pub fn column(gap: f32) -> Node {
     Node { flex_direction: FlexDirection::Column, row_gap: Val::Px(gap), ..default() }
 }
 
-/// The font of the panels, built in: Latin and Cyrillic. The one place to change it.
+/// The font of the panels, built in: the engine's Noto Sans (Latin, Cyrillic, Greek). The one
+/// place to change it.
 pub fn panel_font() -> &'static [u8] {
-    include_bytes!("../assets/fonts/FiraSans-Regular.ttf")
+    fauri_fonts::NOTO_SANS_REGULAR
 }

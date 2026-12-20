@@ -630,8 +630,9 @@ A language can be marked in `locales.ron` with a pack (`pack: "lang-ja"`), and t
 downloads its signed pack when the player picks it. Until it arrives the game stays in the old
 language, and if the download fails it stays there. A downloaded language is kept and works
 without the network. This part is minimal: the list of languages still comes only from the
-game's own `locales.ron`, the pack's fonts and assets are not connected, there is no progress,
-and `fauri loc pack` does not exist yet. Do not plan a release around it.
+game's own `locales.ron`, the pack's fonts and assets are not connected, and there is no
+progress. `fauri loc pack <lang> --key <file>` builds the pack of one language. Do not plan a
+release around it yet.
 
 ### Not done yet
 

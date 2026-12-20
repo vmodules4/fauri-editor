@@ -10,5 +10,7 @@ license.workspace = true
 fauri-locale = { git = "https://github.com/vmodules4/fauri.git", tag = "v0.3.2", features = ["tools"] }
 serde = { workspace = true }
 ron = { workspace = true }
+# The engine's default font (Noto Sans): its letters count as drawn.
+fauri-fonts = { git = "https://github.com/vmodules4/fauri.git", tag = "v0.3.2" }
 # Which letters a font has.
 ttf-parser = "0.25"

@@ -72,8 +72,8 @@ pub(crate) struct Shows {
     fits: usize,
 }
 
-/// A letter's width: the font has one for all.
-const LETTER: f32 = size::BUTTON * 0.6;
+/// A letter's width on average (Noto Sans is not monospace: a guess that errs on the wide side).
+const LETTER: f32 = size::BUTTON * 0.58;
 
 /// The end of `text` that has room: what is typed now is what is seen.
 fn tail(text: &str, fits: usize) -> String {

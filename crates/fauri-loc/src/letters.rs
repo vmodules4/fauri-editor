@@ -18,7 +18,7 @@ pub fn check(locales: &Locales, texts: &Texts, usage: &Usage) -> Vec<Finding> {
     let roles = fonts::roles(&texts.manifest);
     for entry in &texts.manifest.languages {
         let lang = &entry.id;
-        let chains: Vec<(String, Vec<String>)> = roles.iter().map(|role| (role.clone(), fonts::chain(&texts.manifest, role, lang))).collect();
+        let chains: Vec<(String, Vec<String>)> = roles.iter().map(|role| (role.clone(), fonts.chain(&texts.manifest, role, lang))).collect();
         let body = chains.iter().find(|(role, _)| role == BODY).map(|(_, chain)| chain.clone()).unwrap_or_default();
         if body.is_empty() {
             findings.push(Finding::warning("no-fonts", &manifest_file, 0, format!("{lang}: no font of role \"body\" is known, letters are not checked: name the fonts built into code in `built_in`")).lang(lang));

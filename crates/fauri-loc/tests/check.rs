@@ -7,6 +7,7 @@ use fauri_loc::Locales;
 #[test]
 fn every_project_mistake_is_found() {
     let dir = common::fixture("broken");
+    common::no_engine_font(&dir);
     common::put_font(&dir, "fonts/latin.ttf", &common::latin());
     common::put_font(&dir, "fonts/title.ttf", &format!("{}ФикстураФИКСТУРАОсталимдужнеНчвоягр", common::latin()));
     let report = fauri_loc::check(&Locales::find(&dir).unwrap());

@@ -145,8 +145,12 @@ fauri loc export --to csv|xliff [--out <file or folder>] [--lang <id>]...   # ta
 fauri loc import <file.csv|.xlf> [--lang <id>]... [--dry-run] [--source] [--clear-empty]
 fauri loc pull [--lang <id>]... [--dry-run]    # import the sheet named by `sheet:` in locales.ron
 fauri loc convert <file.json|file.txt> --out <file.ftl>   # older texts ({{name}} JSON, key<TAB>text)
+fauri loc pack <lang> --key <secret-key-file> [--out <dir>] [--version <n>]   # one language as a signed content pack
 fauri loc app-name [--ios <folder>]           # the app's name per language; --ios writes <lang>.lproj/InfoPlist.strings
 ```
+
+`fauri loc pack` builds the pack `lang-<lang>` (that language's tables, its `assets` and the fonts only it uses, into
+`packs/lang-<lang>` by default), signed with the secret key file the engine's `pack keygen` made - the same one `pack build --key` takes.
 
 Errors (exit 1, and a problem in the hub) break or lose text on screen: a file that does not
 parse, a duplicate key, a message and a term of one name (Fluent keeps one), broken markup, an unknown function, value or reference, a missing plural

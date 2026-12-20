@@ -62,6 +62,7 @@ mod android;
 mod desktop;
 mod external;
 mod loc;
+mod loc_pack;
 mod loc_tables;
 mod commands;
 mod make;
@@ -131,7 +132,7 @@ fn main() -> ExitCode {
             return external::run(&program, args.collect());
         }
     }
-    let parsed = match Args::parse(args, &["--game", "--name", "--link", "--editor", "--abi", "--since", "--device", "--flags", "--seconds", "--write", "--key", "--to", "--out", "--lang"]) {
+    let parsed = match Args::parse(args, &["--game", "--name", "--link", "--editor", "--abi", "--since", "--device", "--flags", "--seconds", "--write", "--key", "--to", "--out", "--lang", "--version"]) {
         Ok(parsed) => parsed,
         Err(error) => return fail(&error),
     };

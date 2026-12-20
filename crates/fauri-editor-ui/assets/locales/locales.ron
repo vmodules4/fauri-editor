@@ -7,8 +7,6 @@
         (id: "ru", name: "Русский"),
     ],
     tables: ["kit", "hub", "editor"],
-    // Fira Sans is built into both programs (`Kit`): Latin and Cyrillic.
-    built_in: {
-        "body": ["fonts/FiraSans-Regular.ttf"],
-    },
+    // The panels use Noto Sans (`fauri_fonts`, built into both programs), which `fauri loc`
+    // counts as the last font of every role.
 )

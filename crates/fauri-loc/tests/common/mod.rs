@@ -105,6 +105,11 @@ pub fn font(letters: &str) -> Vec<u8> {
     out
 }
 
+/// The project turns off the engine's default font (Noto Sans), so only its own fonts count.
+pub fn no_engine_font(project: &Path) {
+    std::fs::write(project.join("Cargo.toml"), "[dependencies]\nfauri-ui-core = { version = \"0.3\", default-features = false }\n").unwrap();
+}
+
 /// Writes a font with `letters` to `assets/<file>` of a project.
 pub fn put_font(project: &Path, file: &str, letters: &str) {
     let path = project.join("assets").join(file);

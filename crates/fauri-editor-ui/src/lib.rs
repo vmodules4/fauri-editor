@@ -20,7 +20,7 @@
 //!   a build, an update. The page is built once; the numbers come to the bar by themselves;
 //! * [`Field`]: the box the keyboard types into; what is typed is in [`Fields`].
 //!
-//! [`Kit<A>`] adds the systems behind them and the font (Fira Sans: Latin and Cyrillic). [`words`]:
+//! [`Kit<A>`] adds the systems behind them and the font (Noto Sans: Latin, Cyrillic, Greek). [`words`]:
 //! the tools' own texts by key, in the language picked. [`drive`]: a window operated by a script (testing).
 
 mod button;

@@ -85,7 +85,7 @@ pub fn letters(locales: &Locales) -> Result<Vec<LangLetters>, String> {
                 true => all.clone(),
                 false => of(&|key| usage.role(key) == Some(role.as_str())),
             };
-            let chain = fonts::chain(&texts.manifest, &role, lang);
+            let chain = fonts.chain(&texts.manifest, &role, lang);
             let missing = fonts::missing(&fonts, &chain, &letters).into_iter().collect();
             let missing_capitals = fonts::missing(&fonts, &chain, &fonts::capitals_only(lang, &letters)).into_iter().collect();
             roles.push(RoleLetters { role, fonts: chain, known, letters, missing, missing_capitals });

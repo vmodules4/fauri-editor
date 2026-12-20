@@ -1,6 +1,7 @@
 //! Which letters the fonts of a language draw. A role's chain is the engine's (`fauri-ui-core`):
 //! its `locales.ron` fonts limited to the language, its fonts built into code (`built_in`),
-//! its other `locales.ron` fonts, then the chain of `body`.
+//! its other `locales.ron` fonts, then the chain of `body`, then the engine's Noto Sans (Bold for
+//! `title`, else Regular) unless the game turns off `fauri-ui-core`'s default features.
 
 use std::collections::BTreeMap;
 use std::path::PathBuf;
@@ -11,6 +12,18 @@ use crate::Locales;
 
 /// The role every other role falls back to.
 pub const BODY: &str = "body";
+
+/// The engine's last font of every chain (`fauri-ui-core`, feature `default-font`), by these names.
+pub const NOTO_REGULAR: &str = "(engine) Noto Sans Regular";
+pub const NOTO_BOLD: &str = "(engine) Noto Sans Bold";
+
+/// Whether the game keeps the engine's default font: no `Cargo.toml` of the project (its root
+/// or `crates/*`) names `fauri-ui-core` with `default-features = false`.
+pub fn engine_font(locales: &Locales) -> bool {
+    let crates = std::fs::read_dir(locales.root.join("crates")).into_iter().flatten().flatten().map(|entry| entry.path().join("Cargo.toml"));
+    let files = std::iter::once(locales.root.join("Cargo.toml")).chain(crates);
+    !files.filter_map(|file| std::fs::read_to_string(file).ok()).any(|text| text.lines().any(|line| line.contains("fauri-ui-core") && line.replace(' ', "").contains("default-features=false")))
+}
 
 /// The font files of a project, read once.
 #[derive(Default)]
@@ -32,12 +45,26 @@ impl Fonts {
             });
             fonts.files.insert(file, bytes);
         }
+        if engine_font(locales) {
+            fonts.files.insert(NOTO_REGULAR.to_owned(), Ok(fauri_fonts::NOTO_SANS_REGULAR.to_vec()));
+            fonts.files.insert(NOTO_BOLD.to_owned(), Ok(fauri_fonts::NOTO_SANS_BOLD.to_vec()));
+        }
         fonts
     }
 
     /// Fonts that could not be read, and why.
     pub fn broken(&self) -> Vec<String> {
         self.files.values().filter_map(|file| file.as_ref().err().cloned()).collect()
+    }
+
+    /// [`chain`], then the engine's Noto Sans when the game keeps it (Bold for `title`).
+    pub fn chain(&self, manifest: &Manifest, role: &str, lang: &Lang) -> Vec<String> {
+        let mut files = chain(manifest, role, lang);
+        let engine = if role == "title" { NOTO_BOLD } else { NOTO_REGULAR };
+        if self.files.contains_key(engine) {
+            files.push(engine.to_owned());
+        }
+        files
     }
 
     /// Whether the font file has the letter.

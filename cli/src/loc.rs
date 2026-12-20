@@ -23,13 +23,15 @@ fauri loc <command> [<project folder, . by default>]
   import <file.csv|.xlf> [--lang <id>]... [--dry-run] [--source] [--clear-empty]
   pull [--lang <id>]... [--dry-run] [--clear-empty]   import the sheet locales.ron names
   convert <file.json|file.txt> --out <file.ftl>        older texts as a Fluent table, once
+  pack <lang> --key <secret-key-file> [--out <dir>] [--version <u32>]   that language's texts,
+                                assets and own fonts as a signed content pack (lang-<lang>)
   app-name [--ios <folder>]     the application's name (`app-name`) per language; --ios: write
                                 <lang>.lproj/InfoPlist.strings and Info.plist.part there
 ";
 
 pub fn loc(args: &Args) -> Result<bool, String> {
     let command = args.plain.first().map(String::as_str).unwrap_or_default();
-    let with_lang = matches!(command, "add" | "mark" | "import" | "convert");
+    let with_lang = matches!(command, "add" | "mark" | "import" | "convert" | "pack");
     let folder = args.plain.get(if with_lang { 2 } else { 1 }).map(String::as_str).or(args.value("--game")).unwrap_or(".");
     let locales = Locales::find(Path::new(folder))?;
     let lang = || -> Result<Lang, String> {
@@ -66,6 +68,7 @@ pub fn loc(args: &Args) -> Result<bool, String> {
             println!("{} translation(s) of {} confirmed as made from the current source text", marked.len(), lang()?);
             Ok(true)
         }
+        "pack" => crate::loc_pack::pack(&locales, &lang()?, args),
         _ => Err(USAGE.to_owned()),
     }
 }
