@@ -11,9 +11,10 @@ How to work with the hub and the editor: projects, scenes, prefabs, materials, s
 6. [The editor](#the-editor)
 7. [Materials](#materials)
 8. [Shaders](#shaders)
-9. [Run and build the game](#run-and-build-the-game)
-10. [When something is wrong](#when-something-is-wrong)
-11. [Keys](#keys)
+9. [Languages](#languages)
+10. [Run and build the game](#run-and-build-the-game)
+11. [When something is wrong](#when-something-is-wrong)
+12. [Keys](#keys)
 
 ## How it fits together
 
@@ -95,7 +96,8 @@ starts a new line, plural forms are written as in the file). **Save** checks it 
 an unknown `$value`, markup, plural forms): a broken entry is shown and not written. A saved
 entry goes into its `.ftl` with its comments kept and is no longer stale. A running game
 shows it at once: it re-reads a changed table by itself. A project without
-`assets/locales/locales.ron` starts its texts with `fauri loc init`.
+`assets/locales/locales.ron` starts its texts with `fauri loc init`. More in
+[Languages](#languages).
 
 Anything that takes time shows a progress bar with what it is doing, the percentage and the time.
 The line at the bottom shows the same from any page.
@@ -236,6 +238,8 @@ A game with translated texts (`assets/locales/`) shows its labels as the game do
 * A scene made in Blender gets the key in Blender: save it there. A label inside a prefab copy
   gets its key in the prefab.
 * Change an `.ftl` file and the labels change at once.
+
+How texts are written and checked: [Languages](#languages).
 
 ## Materials
 
@@ -430,6 +434,214 @@ fauri-editor --project D:\Games\my-game --open materials/stripes.bsn 2> editor.l
 ```
 
 Files in `assets/shaders/nodes` are made from Blender nodes. Do not edit them.
+
+## Languages
+
+A game can speak many languages. Its texts live in files, one folder per language. The code and
+the scenes hold only keys.
+
+### What a game needs
+
+```
+assets/locales/
+  locales.ron          the list of languages, the fonts
+  en/ui.ftl            the texts, one file per table
+  ru/ui.ftl
+```
+
+`locales.ron` names the source language (the one the author writes in), every language with its
+own name, and the tables:
+
+```ron
+(
+    source: "en",
+    languages: [
+        (id: "en", name: "English"),
+        (id: "ru", name: "Русский"),
+    ],
+    tables: ["ui"],
+)
+```
+
+Start in a game's folder:
+
+```
+fauri loc init --lang en --name English
+fauri loc add ru --name "Русский"
+```
+
+`add` makes the folder, an empty file per table and the entry in `locales.ron`. A language id is
+like `ru`, `pt-BR`, `zh-Hans`. A key is in one table only.
+
+### Writing texts
+
+A text file is [Fluent](https://projectfluent.org). A key, then the text:
+
+```
+menu-play = Play
+# $modules: how many modules are left
+hud-left = { $modules ->
+    [one] { $modules } module left
+   *[other] { $modules } modules left
+}
+```
+
+* **Values** come in as `{ $name }`. The code gives them.
+* **Plural forms.** Each language has its own. Russian has three:
+
+  ```
+  hud-left = { $modules ->
+      [one] Остался { $modules } модуль
+      [few] Осталось { $modules } модуля
+     *[many] Осталось { $modules } модулей
+  }
+  ```
+
+  A missing form is an error in the check.
+* **Capitals are not typed.** Write `Play`, not `PLAY`. A label that shows capitals draws them
+  by the language's rules (`TextCase::Upper`).
+* **Markup:** `Get <gold>{ NUMBER($amount) }</gold> <icon coin/>`. The game decides what `gold`
+  looks like. A literal `<` is `<<`.
+* **Numbers, time, lists** are written in the text, and the language shapes them:
+  `NUMBER($n)` (`NUMBER($n, sign: "always")` for `+3`), `TIME($seconds)` (`1:02:03`),
+  `LIST($names)` ("A, B and C"), `JOIN($phrases, "  ·  ")` (whole phrases in a row, with a
+  separator the translator can change).
+* **Comments** go to the translator. `# max: 14` over a text is a limit in letters: the check
+  says which translation is longer. `# same: on purpose` says a translation equal to the source
+  is right (a name, "min").
+
+### In code
+
+```rust
+app.add_plugins(LocalePlugin::default());
+commands.spawn((
+    Label3d::new("", 0.1, WHITE),
+    Localized::new(loc!("hud-left", modules = 3)),
+));
+```
+
+`Localized` keeps a key and values; the label is rewritten when the language, the file or a
+value changes. `localized.set("modules", 2)` changes a value.
+
+* `loc!("key")`, `loc!("key", name = value)`: a text not yet turned into a string.
+* `Loc::raw(player_name)`: a text that is not translated, like names and room codes.
+* `Loc::number(70)`: a number alone, by the language's rules.
+* A message between players or into a save goes as `Loc`, not as a string: each player sees it in
+  their language.
+
+**The language at start**, the first that is found:
+
+1. `--lang ru` on the command line (or what the game itself sets);
+2. the player's last choice, if `locales.ron` still lists it;
+3. the system's language;
+4. `source` from `locales.ron`.
+
+**A language button:** `locale.set_lang(...)` changes the language on the go, and
+`locale.next_lang()` gives the next one in the menu's order. The choice is remembered when the
+game gives a place for it. The phones have no command line: the game passes the language itself.
+
+### In scenes, the editor and Blender
+
+A label with a key in a scene file:
+
+```
+Label3d { size: 0.12 },
+Localized { key: "menu-play" },
+```
+
+In Blender a label (an object with `Label3d`, or a text object) has a **Key** field in the Engine
+panel, with a search. In the editor the Inspector shows the key and the text, and the toolbar's
+**Text** buttons pick the language to look at. See [Texts](#texts) in the editor. A label that
+keeps its own text on purpose (a logo, a version) is marked in the scene file with a comment
+`// loc-raw` among its components; `// loc-raw: *` marks the whole file. Blender cannot set it.
+
+### Fonts
+
+Noto Sans (Latin, Cyrillic, Greek) is the engine's own font, and the last one tried for every
+letter. A game with Latin, Cyrillic or Greek texts needs nothing more. A game that wants its own
+look names fonts by role in `locales.ron`:
+
+```ron
+fonts: {
+    "body":  [(file: "fonts/geologica.ttf"), (file: "fonts/noto-jp.otf", only: ["ja"])],
+    "title": [(file: "fonts/my-title.ttf")],
+},
+```
+
+A letter is taken from the first font in the role's list that has it. `only` limits a font to
+those languages, so a big font with ideographs is not loaded for the others. Other scripts
+(Arabic, Hebrew, Thai, Chinese, Japanese, Korean) are not in the default: each needs a font file,
+added for its language with `only`, as in the example. A font built into the game's code is named in `built_in`, so that
+the tools know its letters.
+
+### Checking
+
+```
+fauri loc check       every check; exit 1 on errors
+fauri loc stats       per language: translated, missing, stale, words left
+fauri loc extract     keys of loc!() and scenes into the source language's table
+fauri loc fonts       the letters of each language, and which no font draws
+```
+
+`check` finds a text that does not parse, a plural form that is missing, a value the source does
+not have, a text over its `# max:`, a letter no font draws, and a key that code or a scene uses
+and no table has. Those are errors and `fauri check` fails on them. Not translated, stale (the
+source changed after the translation), equal to the source, `TODO` left by `extract`: warnings.
+`fauri loc mark <lang>` says a stale translation is still right. Keep
+`locales/<lang>/.state.ron` in git: it remembers what each translation was made from. A key built
+at run time is marked with a comment `// loc-used: level-* boss-intro`.
+
+Two languages that need no files:
+
+* `--lang qps-ploc` makes each text longer, with accents. A text that does not fit shows at once;
+  a text with no accents is in the code and not in a table; a letter a font lacks shows as `?`.
+* `--lang qps-keys` shows the key instead of the text: what is this label's key?
+
+### Translators
+
+* **The hub's Texts screen** (see [The hub](#the-hub)): a translator edits the texts by language
+  and saves.
+* **A spreadsheet:** `fauri loc export --to csv` writes a table: `table, key, comment, max`, the
+  source language, then the translations. A plural text takes a row per form (`hud-left [few]`),
+  a dash marks a form the language does not have. `fauri loc import file.csv` takes it back and
+  changes only what changed in the table; an empty cell removes nothing (`--clear-empty` does).
+  A sheet published to the web as CSV is named in `locales.ron` (`sheet: "https://..."`), and
+  `fauri loc pull` imports it.
+* **XLIFF:** `fauri loc export --to xliff`, a file per language, for translation services.
+* Older texts (`{{name}}` JSON, `key<TAB>text`) become a table once with `fauri loc convert`.
+
+### Phones
+
+The app's name is the message `app-name` in the tables, with no values. `fauri android` writes it
+into the Android resources for each language. For iOS:
+
+```
+fauri loc app-name --ios <folder>
+```
+
+It writes `<lang>.lproj/InfoPlist.strings` and `Info.plist.part` to copy into the iOS app; the
+iOS build plugin does not do this by itself yet. In the Android manifest the activity needs
+`locale` and `layoutDirection` in `android:configChanges`, or a change of the system's language
+restarts the game. The check warns if they are missing and never rewrites the manifest.
+
+### Languages added after release
+
+A language can be marked in `locales.ron` with a pack (`pack: "lang-ja"`), and the game
+downloads its signed pack when the player picks it. Until it arrives the game stays in the old
+language, and if the download fails it stays there. A downloaded language is kept and works
+without the network. This part is minimal: the list of languages still comes only from the
+game's own `locales.ron`, the pack's fonts and assets are not connected, there is no progress,
+and `fauri loc pack` does not exist yet. Do not plan a release around it.
+
+### Not done yet
+
+* Right-to-left languages (Arabic, Hebrew) and complex scripts: the layout is not built.
+* Everything here was checked on a computer, not on a phone or a headset. The remembered
+  language on Android is probably not kept.
+* The iOS plugin does not write the app's name by itself.
+* `TIME` writes a clock (`0:11`). A duration in words ("2 h 5 min") is written by hand in the
+  text.
+* Parts of the hub's and the editor's own interface are still in English.
 
 ## Run and build the game
 
