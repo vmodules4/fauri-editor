@@ -153,3 +153,22 @@ fn an_image_inside_the_assets_is_made_too() {
     assert_eq!(std::fs::read(assets.join("textures/noise.png")).unwrap(), b"png");
     std::fs::remove_dir_all(&game).unwrap();
 }
+
+/// A rim light of nodes: Layer Weight (both outputs) and Fresnel light the edges of a surface;
+/// the shader carries the direction to the camera, and takes the scene's fog as every one does.
+#[test]
+fn a_rim_of_layer_weight_and_fresnel() {
+    let made = generate(&graph("Glow", "Emission", json!({
+        "Glow": emission(json!({ "value": [1.0, 1.0, 1.0, 1.0], "from": ["Sum", "Vector"] })),
+        "Sum": { "type": "VECT_MATH", "set": { "operation": "SCALE" }, "in": { "Vector": { "value": [0.2, 0.5, 1.0] }, "Vector_001": { "value": [0.0, 0.0, 0.0] }, "Vector_002": { "value": [0.0, 0.0, 0.0] }, "Scale": { "value": 1.0, "from": ["Both", "Value"] } } },
+        "Both": { "type": "MATH", "set": { "operation": "ADD", "use_clamp": true }, "in": { "Value": { "value": 0.0, "from": ["Edge", "Facing"] }, "Value_001": { "value": 0.0, "from": ["More", "Value"] }, "Value_002": { "value": 0.0 } } },
+        "More": { "type": "MATH", "set": { "operation": "MULTIPLY", "use_clamp": false }, "in": { "Value": { "value": 0.0, "from": ["Edge", "Fresnel"] }, "Value_001": { "value": 0.0, "from": ["Glass", "Fac"] }, "Value_002": { "value": 0.0 } } },
+        "Edge": { "type": "LAYER_WEIGHT", "in": { "Blend": { "value": 0.3 }, "Normal": { "value": [0.0, 0.0, 0.0] } } },
+        "Glass": { "type": "FRESNEL", "in": { "IOR": { "value": 1.45 }, "Normal": { "value": [0.0, 0.0, 0.0] } } },
+    })))
+    .unwrap();
+    assert_eq!(made.blend, Blend::Opaque);
+    assert!(made.shader.contains("to_camera: vec3<f32>") && made.shader.contains("out.to_camera = fauri::camera_position(v) - out.world;"), "{}", made.shader);
+    assert!(made.shader.contains("fauri::fogged("), "{}", made.shader);
+    compiles(&made.shader);
+}

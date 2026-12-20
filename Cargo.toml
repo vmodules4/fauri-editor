@@ -37,6 +37,7 @@ fauri-input-core = { git = "https://github.com/vmodules4/fauri.git", tag = "v0.3
 fauri-input-desktop = { git = "https://github.com/vmodules4/fauri.git", tag = "v0.3.3" }
 fauri-shell-desktop = { git = "https://github.com/vmodules4/fauri.git", tag = "v0.3.3" }
 fauri-graphics-core = { git = "https://github.com/vmodules4/fauri.git", tag = "v0.3.3" }
+fauri-graphics-post = { git = "https://github.com/vmodules4/fauri.git", tag = "v0.3.3" }
 fauri-graphics-edges = { git = "https://github.com/vmodules4/fauri.git", tag = "v0.3.3" }
 fauri-material = { git = "https://github.com/vmodules4/fauri.git", tag = "v0.3.3" }
 fauri-graphics-native = { git = "https://github.com/vmodules4/fauri.git", tag = "v0.3.3" }

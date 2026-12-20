@@ -45,6 +45,8 @@ pub struct Needs {
     pub pivot: bool,
     pub camera_y: bool,
     pub view: bool,
+    /// From the surface to the camera (the Fresnel and Layer Weight nodes).
+    pub to_camera: bool,
 }
 
 /// A parameter of the material: its name in the shader and its value (one number, or four).

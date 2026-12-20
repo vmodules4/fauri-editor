@@ -14,29 +14,36 @@
 #
 # The views and the colour management are set once a file, and the views then look at the whole
 # scene (`fauri_look` on the scene, saved with it): after that they are the artist's to change.
-# A material with a shader of the game's own shows by its look (looks.py).
+# A material with a shader of the game's own shows by its look (looks.py). The scene's fog
+# (`fog`) and what is done to its finished picture (`picture`) follow their components each
+# time, as the ambient light does.
 
 import bpy
 
-from . import skein
+from . import compositing, fog, picture, skein
 
 VERSION = 1
 MARK = "fauri_look"
 LIGHTING = "fauri_scene::data::SceneLighting"
 
 
-def ambient():
-    """The scene's ambient light as linear (r, g, b), or None when it carries no SceneLighting."""
+def component(type_path):
+    """The values of the scene's component of that type (Skein's group of them), or None when
+    no object of the scene carries one."""
     if not skein.enabled():
         return None
-    hash_over_64 = skein.hash_over_64
+    key = skein.hash_over_64(type_path)
     for obj in bpy.context.scene.objects:
-        for component in getattr(obj, "skein_two", []):
-            if component.selected_type_path == LIGHTING:
-                value = getattr(getattr(component, hash_over_64(LIGHTING), None), "ambient", None)
-                if value is not None:
-                    return (value.red, value.green, value.blue)
+        for item in getattr(obj, "skein_two", []):
+            if item.selected_type_path == type_path and getattr(item, key, None) is not None:
+                return getattr(item, key)
     return None
+
+
+def ambient():
+    """The scene's ambient light as linear (r, g, b), or None when it carries no SceneLighting."""
+    value = getattr(component(LIGHTING), "ambient", None)
+    return None if value is None else (value.red, value.green, value.blue)
 
 
 BACKDROP = (0.05, 0.05, 0.055, 1.0)
@@ -96,10 +103,15 @@ def apply(force=False):
     colour = ambient()
     if colour is not None:
         world(colour)
+    fog.apply(component(fog.FOG))
+    post = component(picture.POST)
+    picture.apply(post)
+    compositing.settle(scene, bool(scene.get(fog.MARK) or scene.get(picture.MARK)))
     if not force and scene.get(MARK, 0) >= VERSION:
         return
-    settings = scene.view_settings
-    settings.view_transform, settings.look, settings.exposure, settings.gamma = "Standard", "None", 0.0, 1.0
+    if post is None:
+        settings = scene.view_settings
+        settings.view_transform, settings.look, settings.exposure, settings.gamma = "Standard", "None", 0.0, 1.0
     views(colour is not None or any(obj.type == "LIGHT" for obj in scene.objects))
     scene[MARK] = VERSION
     if not bpy.app.background:

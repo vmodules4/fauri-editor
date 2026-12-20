@@ -127,12 +127,15 @@ pub fn build(graph: &Graph, make: &mut Gen) -> Res<Built> {
     };
     debug_assert!(make.stage == Stage::Fragment);
     let surface = make.surface(&from)?;
+    // The scene's fog lies over every surface: a solid one takes its colour, light added to
+    // the picture fades in it.
+    make.needs.view = true;
     let (blend, result) = match &surface.through {
-        Through::Nothing => (Blend::Opaque, format!("    return vec4<f32>({}, 1.0);", surface.color)),
-        Through::All => (Blend::Added, format!("    return fauri::additive({});", surface.color)),
+        Through::Nothing => (Blend::Opaque, format!("    return vec4<f32>(fauri::fogged({}, in.world, in.view), 1.0);", surface.color)),
+        Through::All => (Blend::Added, format!("    return fauri::additive({} * (1.0 - fauri::fog_amount(in.world, in.view)));", surface.color)),
         // Blended as colour times alpha over the background: the colour is what the surface
         // adds, divided by its share.
-        Through::Some(through) => (Blend::Mixed, format!("    let alpha = saturate(1.0 - {through});\n    return vec4<f32>({} / max(alpha, 0.0001), alpha);", surface.color)),
+        Through::Some(through) => (Blend::Mixed, format!("    let alpha = saturate(1.0 - {through});\n    return vec4<f32>(fauri::fogged({} / max(alpha, 0.0001), in.world, in.view), alpha);", surface.color)),
     };
     let mut text = format!("{MARK}: change the material in Blender, not this file.\n\n#import fauri\n\nstruct Material {{\n");
     // Colours first: no gaps between the members.
@@ -147,7 +150,7 @@ pub fn build(graph: &Graph, make: &mut Gen) -> Res<Built> {
     text += "}\n\n@group(#{MATERIAL_BIND_GROUP}) @binding(0) var<uniform> material: Material;\n\n";
     text += "struct Varyings {\n    @builtin(position) clip: vec4<f32>,\n    @location(0) world: vec3<f32>,\n    @location(1) normal: vec3<f32>,\n    @location(2) uv: vec2<f32>,\n";
     let needs = &make.needs;
-    let mut extra: Vec<String> = [(needs.pivot, "@interpolate(flat) pivot: vec3<f32>"), (needs.camera_y, "camera_y: f32"), (needs.view, "@interpolate(flat) view: u32")].iter().filter(|(wanted, _)| *wanted).map(|(_, member)| (*member).to_owned()).collect();
+    let mut extra: Vec<String> = [(needs.pivot, "@interpolate(flat) pivot: vec3<f32>"), (needs.camera_y, "camera_y: f32"), (needs.view, "@interpolate(flat) view: u32"), (needs.to_camera, "to_camera: vec3<f32>")].iter().filter(|(wanted, _)| *wanted).map(|(_, member)| (*member).to_owned()).collect();
     extra.extend(make.carried.iter().enumerate().map(|(index, (ty, _))| format!("@interpolate(flat) h{}: {}", index + 1, if *ty == Ty::F { "f32" } else { "vec3<f32>" })));
     for (location, member) in extra.iter().enumerate() {
         text += &format!("    @location({}) {member},\n", location + 3);
@@ -165,7 +168,7 @@ pub fn build(graph: &Graph, make: &mut Gen) -> Res<Built> {
             text += "    out.clip = fauri::world_to_clip(v, world);\n    out.world = world;\n    out.normal = toward;\n    out.uv = v.uv;\n";
         }
     }
-    for (wanted, line) in [(needs.pivot, "out.pivot = pivot_b;"), (needs.camera_y, "out.camera_y = fauri::camera_position(v).y;"), (needs.view, "out.view = fauri::view_index(v);")] {
+    for (wanted, line) in [(needs.pivot, "out.pivot = pivot_b;"), (needs.camera_y, "out.camera_y = fauri::camera_position(v).y;"), (needs.view, "out.view = fauri::view_index(v);"), (needs.to_camera, "out.to_camera = fauri::camera_position(v) - out.world;")] {
         if wanted {
             text += &format!("    {line}\n");
         }

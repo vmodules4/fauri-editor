@@ -77,6 +77,10 @@ fn start(with_game: bool, extend: impl FnOnce(&mut App)) -> AppExit {
         if !app.is_plugin_added::<fauri_graphics_core::SceneLightPlugin>() {
             app.add_plugins(fauri_graphics_core::SceneLightPlugin { scene_depth: project.scene_depth });
         }
+        // What the scene does to its finished picture (tone curve, bloom), shown in full.
+        if !app.is_plugin_added::<fauri_graphics_post::PostPlugin>() {
+            app.add_plugins(fauri_graphics_post::PostPlugin).insert_resource(fauri_graphics_post::PostQuality::High);
+        }
         app.init_state::<EditorScreen>().add_plugins((DesktopInputPlugin, EditorPlugin { project, dir, asset_dir, args, native, background, with_game }));
     })
 }

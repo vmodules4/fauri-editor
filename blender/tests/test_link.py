@@ -5,7 +5,7 @@
 # session reads them (topics.py, fauri_session::topic).
 #
 #   set BLENDER=D:/Tools/fauri-hub/blender-5.2.5-windows-x64/blender.exe
-#   python editor/blender/tests/test_link.py
+#   python blender/tests/test_link.py
 #
 # BLENDER must name the Blender to test with: the test prepares it (puts this add-on in), so it
 # is never a Blender somebody works in. `fauri` and the converter are the repository's debug
@@ -22,7 +22,7 @@ import tempfile
 import threading
 import time
 
-REPO = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", ".."))
+REPO = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
 EXE = ".exe" if sys.platform == "win32" else ""
 
 PROBE = r"""
@@ -62,7 +62,7 @@ def listen(port, project, heard, ready):
         ready.set()
         return
     contract = {}
-    exec(open(os.path.join(REPO, "editor", "blender", "engine_export", "contract.py"), encoding="utf-8").read(), contract)
+    exec(open(os.path.join(REPO, "blender", "engine_export", "contract.py"), encoding="utf-8").read(), contract)
     sock.sendall((json.dumps({"hello": {"role": "test", "project": project, "version": contract["SESSION_VERSION"]}}) + "\n").encode())
     reader = sock.makefile("r", encoding="utf-8")
     try:

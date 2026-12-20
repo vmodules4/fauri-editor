@@ -18,6 +18,7 @@
 mod emit;
 mod graph;
 mod ops;
+mod rim;
 mod surface;
 mod values;
 #[cfg(test)]

@@ -2,13 +2,14 @@
 # way Blender's glTF export reads it back: base colour (texture x colour through a Multiply
 # node: a texture linked straight drops the colour), metallic, roughness, alpha
 # (Blend: the texture's alpha; Mask: `1 - (alpha < cutoff)`), emission (texture x colour through
-# a Multiply node, the brightest channel as the strength), double sided.
+# a Multiply node, the brightest channel as the strength), the normal map (a Non-Color image
+# through a Normal Map node), double sided.
 
 import os
 
 import bpy
 
-CARRIED = ("base_color", "base_color_texture", "perceptual_roughness", "metallic", "emissive", "emissive_texture", "double_sided", "alpha_mode", "cull_mode")
+CARRIED = ("base_color", "base_color_texture", "perceptual_roughness", "metallic", "emissive", "emissive_texture", "normal_map_texture", "double_sided", "alpha_mode", "cull_mode")
 
 
 def srgb_to_linear(c):
@@ -86,6 +87,13 @@ def build(material, fields, assets, report):
         bsdf.inputs["Emission Color"].default_value = tint
         if fields.get("emissive_texture"):
             links.new(multiply(image(fields["emissive_texture"]).outputs["Color"], tint), bsdf.inputs["Emission Color"])
+    if fields.get("normal_map_texture"):
+        picture = image(fields["normal_map_texture"])
+        # Directions, not colours: read as they are.
+        picture.image.colorspace_settings.name = "Non-Color"
+        bump = nodes.new("ShaderNodeNormalMap")
+        links.new(picture.outputs["Color"], bump.inputs["Color"])
+        links.new(bump.outputs["Normal"], bsdf.inputs["Normal"])
     material.use_backface_culling = not fields.get("double_sided", False)
     for key in fields:
         if key not in CARRIED:

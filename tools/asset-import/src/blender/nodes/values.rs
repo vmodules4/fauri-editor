@@ -40,6 +40,22 @@ impl<'a> Gen<'a> {
                 self.needs.view = true;
                 number("fauri::view_depth(in.world, in.view)".to_owned())
             }
+            ("FRESNEL", "Fac") => {
+                let ior = self.want(name, "IOR", Ty::F)?;
+                number(self.fresnel(name, node, &ior)?)
+            }
+            ("LAYER_WEIGHT", "Fresnel") => {
+                let blend = self.want(name, "Blend", Ty::F)?;
+                let ior = self.bind(format!("1.0 / max(1.0 - {blend}, 0.00001)"));
+                number(self.fresnel(name, node, &ior)?)
+            }
+            ("LAYER_WEIGHT", "Facing") => {
+                let blend = self.want(name, "Blend", Ty::F)?;
+                let facing = self.facing(name, node)?;
+                let blend = self.bind(format!("clamp({blend}, 0.0, 0.99999)"));
+                let power = self.bind(format!("select(0.5 / (1.0 - {blend}), 2.0 * {blend}, {blend} < 0.5)"));
+                number(self.bind(format!("1.0 - pow({facing}, {power})")))
+            }
             ("MAPPING", _) => vector(self.mapping(name, node)?),
             ("MATH", _) => {
                 let (a, b, c) = (self.want(name, "Value", Ty::F)?, self.want(name, "Value_001", Ty::F)?, self.want(name, "Value_002", Ty::F)?);
@@ -229,7 +245,7 @@ fn unknown(kind: &str, out: &str) -> String {
         "TEX_NOISE" | "TEX_VORONOI" | "TEX_WAVE" | "TEX_MUSGRAVE" | "TEX_MAGIC" | "TEX_GRADIENT" | "TEX_CHECKER" | "TEX_BRICK" | "TEX_WHITE_NOISE" | "TEX_GABOR" => {
             "is a procedural texture, which the headset cannot afford: bake it to an image and use an Image Texture".to_owned()
         }
-        "TEX_COORD" | "NEW_GEOMETRY" | "OBJECT_INFO" | "CAMERA" | "SEPARATE_COLOR" | "COMBINE_COLOR" | "MAP_RANGE" | "VALTORGB" | "TEX_IMAGE" | "SEPXYZ" => format!("has nothing supported at its output {out:?}"),
+        "TEX_COORD" | "NEW_GEOMETRY" | "OBJECT_INFO" | "CAMERA" | "FRESNEL" | "LAYER_WEIGHT" | "SEPARATE_COLOR" | "COMBINE_COLOR" | "MAP_RANGE" | "VALTORGB" | "TEX_IMAGE" | "SEPXYZ" => format!("has nothing supported at its output {out:?}"),
         "EMISSION" | "BSDF_DIFFUSE" | "BSDF_TRANSPARENT" | "ADD_SHADER" | "MIX_SHADER" => "is a surface plugged into a number or a colour".to_owned(),
         other => format!("is of a kind ({other}) that cannot be made into the game's shader; see docs/blender-ru.md in the editor for the nodes that can"),
     }

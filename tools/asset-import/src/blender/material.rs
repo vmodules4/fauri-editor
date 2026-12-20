@@ -6,9 +6,10 @@
 //! that path, untouched.
 //!
 //! Carried over: base colour and texture, metallic and roughness factors, emission (with
-//! `KHR_materials_emissive_strength`) and its texture, alpha mode, double sided, unlit.
-//! Reported, not carried (the Quest renderer has none of them): normal, occlusion and
-//! metallic-roughness maps, texture transforms.
+//! `KHR_materials_emissive_strength`) and its texture, the normal map (its mesh then gets
+//! tangents, `mesh`), alpha mode, double sided, unlit.
+//! Reported, not carried (the Quest renderer has none of them): occlusion and
+//! metallic-roughness maps, texture transforms, a normal map's strength other than 1.
 
 use std::collections::HashMap;
 use std::path::Path;
@@ -92,8 +93,14 @@ impl Materials {
             let file = self.image(&info.texture(), blob, writer, &name)?;
             standard.emissive_texture = Some(writer.load(&file));
         }
+        if let Some(normal) = material.normal_texture() {
+            let file = self.image(&normal.texture(), blob, writer, &name)?;
+            standard.normal_map_texture = Some(writer.load(&file));
+            if (normal.scale() - 1.0).abs() > 1e-3 {
+                self.notes.push(format!("material {name:?}: normal map strength {} not carried over (drawn at 1)", normal.scale()));
+            }
+        }
         for (present, what) in [
-            (material.normal_texture().is_some(), "normal map"),
             (material.occlusion_texture().is_some(), "occlusion map"),
             (pbr.metallic_roughness_texture().is_some(), "metallic-roughness map"),
         ] {

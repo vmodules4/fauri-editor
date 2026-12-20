@@ -11,6 +11,7 @@
 
 pub mod material;
 pub mod mesh;
+mod mesh_glb;
 pub mod node;
 pub mod nodes;
 pub mod shader_material;

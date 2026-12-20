@@ -7,7 +7,7 @@
 # Blender's view leaves the file with the link only (overrides.py).
 #
 #   set BLENDER=D:/Tools/fauri-hub/blender-5.2.5-windows-x64/blender.exe
-#   python editor/blender/tests/test_shared.py
+#   python blender/tests/test_shared.py
 #
 # BLENDER must name a Blender nobody works in (its add-ons are this repository's). Nothing outside
 # the temporary folder is written.
@@ -18,8 +18,8 @@ import subprocess
 import sys
 import tempfile
 
-REPO = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", ".."))
-SCRIPTS = os.path.join(REPO, "editor", "blender")
+REPO = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
+SCRIPTS = os.path.join(REPO, "blender")
 
 MAKE = r"""
 import bpy, sys

@@ -264,11 +264,26 @@ Use **Principled BSDF**, as always in Blender. What the game takes:
 * base colour and its texture;
 * metallic and roughness, as numbers;
 * emission: colour, strength, texture;
+* a normal map: an Image Texture (Non-Color) through a Normal Map node into Normal, at strength 1;
+* vertex colours: a Color Attribute node into Base Color;
 * alpha: blended or clipped;
 * backface culling.
 
-What it does not take: normal maps, roughness maps, ambient occlusion maps, and nodes before the
+What it does not take: roughness maps, ambient occlusion maps, and other nodes before the
 Principled BSDF. Bake those into the colour texture.
+
+### Fog and the finished picture
+
+Both are components on any one object of the scene (the Skein panel), and Blender's own view
+follows them when you save.
+
+* **SceneFog**: a colour, a falloff and a density (or a start and an end). Blender mixes it in
+  with its compositor, by the same formulas as the game, and like the game leaves the backdrop
+  clear. Towards the edges of a wide view Blender shows slightly less fog than the game.
+* **ScenePost**: the tone curve (Standard, Filmic and AgX are Blender's own View Transforms),
+  exposure in stops, bloom, and FXAA. Blender shows bloom with its compositor, close to the
+  game's but not the same blur. A headset and the `--native` renderer draw none of ScenePost:
+  they draw straight to the screen.
 
 ### 2. A material from nodes
 
@@ -295,6 +310,9 @@ Nodes you can use:
 | Maths | Math, Clamp, Map Range, Vector Math, Separate XYZ, Combine XYZ |
 | Colour | Mix, Color Ramp with two colours, Separate Color, Combine Color |
 | Data | Value, RGB, Geometry (Position, Normal), Object Info (Location), Camera Data (View Z Depth) |
+| Rim | Fresnel, Layer Weight (Fresnel and Facing): a light at the edges of a surface |
+
+A material from nodes takes the scene's fog by itself.
 
 Noise, Voronoi and other procedural textures do not work: bake them into an image. Your own node
 groups do not work either: ungroup them. Images must be files in the game's folder, not packed
@@ -420,6 +438,8 @@ What the engine gives you:
 | `fauri::diffuse_light(normal, world, clip)` | The scene's light at this point |
 | `textureSample(fauri::texture0, fauri::sampler0, in.uv)` | A texture: 0 to 3 |
 | `fauri::additive(rgb)` | Return this when `blend` is `Add` |
+| `fauri::fogged(rgb, world, view)` | The colour seen through the scene's fog |
+| `fauri::fog_amount(world, view)` | How much fog is in the way, 0 to 1: fade added light by it |
 | `fauri::camera_position(v)` | The camera's place. In the vertex function only |
 
 More samples are in the engine's repository:

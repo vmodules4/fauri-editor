@@ -21,6 +21,7 @@ fauri-input-core = { workspace = true }
 fauri-input-desktop = { workspace = true }
 fauri-shell-desktop = { workspace = true }
 fauri-graphics-core = { workspace = true }
+fauri-graphics-post = { workspace = true }
 fauri-graphics-edges = { workspace = true }
 fauri-material = { workspace = true }
 fauri-graphics-native = { workspace = true }

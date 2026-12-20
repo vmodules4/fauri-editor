@@ -266,11 +266,26 @@ restart**. Проверить самому: **Check for updates** внизу с�
 * основной цвет и его текстуру;
 * металличность и шероховатость, числом;
 * свечение: цвет, силу, текстуру;
+* карту нормалей: Image Texture (Non-Color) через узел Normal Map во вход Normal, сила 1;
+* цвета вершин: узел Color Attribute во вход Base Color;
 * прозрачность: плавную или с обрезкой;
 * отсечение обратной стороны (Backface Culling).
 
-Не берёт: карты нормалей, шероховатости и затенения (AO), а также узлы перед Principled BSDF. Их
+Не берёт: карты шероховатости и затенения (AO), а также остальные узлы перед Principled BSDF. Их
 запекают в текстуру цвета.
+
+### Туман и готовая картинка
+
+И то и другое — компоненты на любом одном объекте сцены (панель Skein). Окно Blender подстраивается
+под них при сохранении.
+
+* **SceneFog**: цвет, вид спада и плотность (или начало и конец). Blender подмешивает туман своим
+  композитором, по тем же формулам, что игра, и так же не закрывает им фон. К краям широкого
+  кадра Blender показывает тумана чуть меньше, чем игра.
+* **ScenePost**: тональная кривая (Standard, Filmic и AgX — это View Transform самого Blender),
+  экспозиция в ступенях, bloom и FXAA. Bloom Blender показывает своим композитором: похоже на
+  игру, но размытие не то же самое. Шлем и рендер `--native` ScenePost не рисуют: они рисуют
+  сразу в экран.
 
 ### 2. Материал из узлов
 
@@ -297,6 +312,7 @@ Preview, то и нарисует игра.
 | Вычисления | Math, Clamp, Map Range, Vector Math, Separate XYZ, Combine XYZ |
 | Цвет | Mix, Color Ramp из двух цветов, Separate Color, Combine Color |
 | Данные | Value, RGB, Geometry (Position, Normal), Object Info (Location), Camera Data (View Z Depth) |
+| Кромка | Fresnel, Layer Weight (Fresnel и Facing): свет по краям поверхности |
 
 Noise, Voronoi и другие процедурные текстуры не работают: запеките их в картинку. Свои группы узлов
 тоже не работают: разгруппируйте. Картинки должны лежать файлами в папке игры, а не быть
@@ -424,6 +440,8 @@ fn fragment(in: fauri::VertexOut) -> @location(0) vec4<f32> {
 | `fauri::diffuse_light(normal, world, clip)` | Свет сцены в этой точке |
 | `textureSample(fauri::texture0, fauri::sampler0, in.uv)` | Текстура: от 0 до 3 |
 | `fauri::additive(rgb)` | Возвращайте это, когда `blend` равен `Add` |
+| `fauri::fogged(rgb, world, view)` | Цвет сквозь туман сцены |
+| `fauri::fog_amount(world, view)` | Сколько тумана на пути, от 0 до 1: на него гасят добавленный свет |
 | `fauri::camera_position(v)` | Где камера. Только в функции `vertex` |
 
 Ещё примеры лежат в репозитории движка:
