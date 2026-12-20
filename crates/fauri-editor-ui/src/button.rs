@@ -5,6 +5,7 @@ use bevy::ui::widget::Button as Pressable;
 
 use crate::press::{Look, Press};
 use crate::theme::{ACCENT, CHOSEN, CORNER, QUIET, Tone, round, size};
+use crate::words::{Wording, key};
 use crate::{Add, Chip, Element, Label, Spacer, Spinner};
 
 #[derive(Clone, Copy, PartialEq)]
@@ -17,34 +18,34 @@ enum Kind {
 
 /// A button: its words and what it does.
 pub struct Button<A> {
-    text: String,
+    text: Wording,
     act: A,
     kind: Kind,
     tone: Tone,
 }
 
 impl<A> Button<A> {
-    fn of(text: impl Into<String>, act: A, kind: Kind) -> Self {
+    fn of(text: impl Into<Wording>, act: A, kind: Kind) -> Self {
         Self { text: text.into(), act, kind, tone: Tone::Plain }
     }
 
     /// The main action of its row: one a row.
-    pub fn main(text: impl Into<String>, act: A) -> Self {
+    pub fn main(text: impl Into<Wording>, act: A) -> Self {
         Self::of(text, act, Kind::Main)
     }
 
     /// An action beside the main one.
-    pub fn quiet(text: impl Into<String>, act: A) -> Self {
+    pub fn quiet(text: impl Into<Wording>, act: A) -> Self {
         Self::of(text, act, Kind::Quiet)
     }
 
     /// A small one, where there is little room.
-    pub fn small(text: impl Into<String>, act: A) -> Self {
+    pub fn small(text: impl Into<Wording>, act: A) -> Self {
         Self::of(text, act, Kind::Small)
     }
 
     /// One of a toolbar: no background until the cursor is over it. A tone says its state.
-    pub fn bar(text: impl Into<String>, act: A) -> Self {
+    pub fn bar(text: impl Into<Wording>, act: A) -> Self {
         Self::of(text, act, Kind::Bar)
     }
 
@@ -71,23 +72,23 @@ impl<A: Clone + Send + Sync + 'static> Element for Button<A> {
 /// An item of a menu or a list: a whole row that is pressed, with what it has to say at its
 /// right end.
 pub struct Item<A> {
-    text: String,
+    text: Wording,
     act: A,
     chosen: bool,
     busy: bool,
-    mark: Option<(String, Tone)>,
+    mark: Option<(Wording, Tone)>,
     tone: Option<Tone>,
     dense: bool,
 }
 
 impl<A> Item<A> {
     /// An item of a menu.
-    pub fn new(text: impl Into<String>, act: A) -> Self {
+    pub fn new(text: impl Into<Wording>, act: A) -> Self {
         Self { text: text.into(), act, chosen: false, busy: false, mark: None, tone: None, dense: false }
     }
 
     /// A row of a long list: small and close to the next one.
-    pub fn dense(text: impl Into<String>, act: A) -> Self {
+    pub fn dense(text: impl Into<Wording>, act: A) -> Self {
         Self { dense: true, ..Self::new(text, act) }
     }
 
@@ -101,7 +102,7 @@ impl<A> Item<A> {
     }
 
     /// A word or a number at the right end; nothing for an empty one.
-    pub fn mark(self, text: impl Into<String>, tone: Tone) -> Self {
+    pub fn mark(self, text: impl Into<Wording>, tone: Tone) -> Self {
         Self { mark: Some((text.into(), tone)).filter(|(text, _)| !text.is_empty()), ..self }
     }
 
@@ -141,7 +142,7 @@ impl<A> Switch<A> {
 
 impl<A: Clone + Send + Sync + 'static> Element for Switch<A> {
     fn build(self, parent: &mut ChildSpawnerCommands) {
-        parent.add(if self.on { Chip::new("on", Tone::Good) } else { Chip::new("off", Tone::Dim) });
-        parent.add(Button::quiet(if self.on { "Turn off" } else { "Turn on" }, self.act));
+        parent.add(if self.on { Chip::new(key("kit-on"), Tone::Good) } else { Chip::new(key("kit-off"), Tone::Dim) });
+        parent.add(Button::quiet(key(if self.on { "kit-turn-off" } else { "kit-turn-on" }), self.act));
     }
 }

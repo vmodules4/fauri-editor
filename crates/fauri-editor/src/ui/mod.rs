@@ -120,12 +120,12 @@ fn spawn(mut commands: Commands, title: &str) {
         });
         root.spawn((Sides, Node { flex_grow: 1.0, min_height: Val::Px(0.0), ..default() })).with_children(|body| {
             body.spawn((Blocks, RelativeCursorPosition::default(), Node { width: Val::Px(LEFT), ..column(1.0) }, BackgroundColor(BACKGROUND))).with_children(|left| {
-                section(left, "Hierarchy", Slot::Hierarchy);
-                section(left, "Project", Slot::Files);
+                section(left, &fauri_editor_ui::tr("editor-hierarchy"), Slot::Hierarchy);
+                section(left, &fauri_editor_ui::tr("editor-project"), Slot::Files);
             });
             body.spawn(Node { flex_grow: 1.0, ..default() });
             body.spawn((Blocks, RelativeCursorPosition::default(), Node { width: Val::Px(RIGHT), ..column(0.0) }, BackgroundColor(BACKGROUND))).with_children(|right| {
-                section(right, "Inspector", Slot::Inspector);
+                section(right, &fauri_editor_ui::tr("editor-inspector"), Slot::Inspector);
             });
         });
     });

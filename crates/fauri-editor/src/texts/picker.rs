@@ -34,8 +34,8 @@ pub(crate) fn build(panel: &mut ChildSpawnerCommands, view: &KeyView) {
     };
     let open = view.picker.is_some();
     let shown = match (view.localized, view.key.is_empty()) {
-        (false, _) => "Add a key".to_owned(),
-        (true, true) => "(no key)".to_owned(),
+        (false, _) => fauri_editor_ui::tr("editor-add-key"),
+        (true, true) => fauri_editor_ui::tr("editor-no-key"),
         (true, false) => view.key.clone(),
     };
     line(panel, "key".into(), &|line| {
@@ -63,7 +63,7 @@ fn game_font(words: &mut EntityCommands, font: Option<Handle<bevy::text::Font>>,
 
 fn rows(panel: &mut ChildSpawnerCommands, picker: &PickerView, font: Option<Handle<bevy::text::Font>>) {
     panel.spawn(Node { padding: UiRect::new(Val::Px(8.0), Val::Px(4.0), Val::Px(4.0), Val::Px(2.0)), ..default() }).with_children(|line| {
-        line.add(Field::new(SEARCH, "search, or new-key = Text", Accepts::Line).width(320.0));
+        line.add(Field::new(SEARCH, fauri_editor_ui::key("editor-key-search"), Accepts::Line).width(320.0));
     });
     if let Some((key, table, text)) = &picker.new_key {
         let words = if text.is_empty() { format!("Add {key} to {table}") } else { format!("Add {key} = {text} to {table}") };
@@ -88,7 +88,7 @@ fn rows(panel: &mut ChildSpawnerCommands, picker: &PickerView, font: Option<Hand
         panel.add(Label::new(note).dim().margin(UiRect::left(Val::Px(8.0))));
     }
     panel.spawn(Node { padding: UiRect::left(Val::Px(8.0)), ..default() }).with_children(|line| {
-        line.add(Button::small("Close", Act::KeyPicker(false)));
+        line.add(Button::small(fauri_editor_ui::key("editor-close"), Act::KeyPicker(false)));
     });
 }
 

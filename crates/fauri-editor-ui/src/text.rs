@@ -4,11 +4,13 @@ use bevy::prelude::*;
 use bevy::text::{LineBreak, TextLayout};
 
 use crate::theme::{Tone, column, size};
+use crate::words::{Keyed, Wording};
 use crate::{Add, Element};
 
 /// Words of a size and a tone, for what no other element says.
 pub struct Label {
-    text: String,
+    text: Wording,
+    upper: bool,
     size: f32,
     tone: Tone,
     one_line: bool,
@@ -16,8 +18,8 @@ pub struct Label {
 }
 
 impl Label {
-    pub fn new(text: impl Into<String>) -> Self {
-        Self { text: text.into(), size: size::LINE, tone: Tone::Plain, one_line: false, margin: UiRect::ZERO }
+    pub fn new(text: impl Into<Wording>) -> Self {
+        Self { text: text.into(), upper: false, size: size::LINE, tone: Tone::Plain, one_line: false, margin: UiRect::ZERO }
     }
 
     pub fn size(self, size: f32) -> Self {
@@ -41,10 +43,17 @@ impl Label {
         Self { margin, ..self }
     }
 
+    /// In capitals, by the language's own rules.
+    pub fn upper(self) -> Self {
+        Self { upper: true, ..self }
+    }
+
     /// The label as components, for a node that keeps more of its own beside it.
     pub fn bundle(self) -> impl Bundle {
         let layout = TextLayout { linebreak: if self.one_line { LineBreak::NoWrap } else { LineBreak::WordOrCharacter }, ..default() };
-        (Text::new(self.text), TextFont { font_size: FontSize::Px(self.size), ..default() }, TextColor(self.tone.color()), layout)
+        let words = if self.upper { self.text.text().to_uppercase() } else { self.text.text() };
+        let keyed = Keyed(self.text.key().unwrap_or_default().to_owned());
+        (Text::new(words), keyed, TextFont { font_size: FontSize::Px(self.size), ..default() }, TextColor(self.tone.color()), layout)
     }
 }
 
@@ -57,12 +66,12 @@ impl Element for Label {
 
 /// A page's name and the line that says what it is for.
 pub struct Title {
-    text: String,
-    line: String,
+    text: Wording,
+    line: Wording,
 }
 
 impl Title {
-    pub fn new(text: impl Into<String>, line: impl Into<String>) -> Self {
+    pub fn new(text: impl Into<Wording>, line: impl Into<Wording>) -> Self {
         Self { text: text.into(), line: line.into() }
     }
 }
@@ -76,28 +85,28 @@ impl Element for Title {
 }
 
 /// The name of a group of cards.
-pub struct Heading(String);
+pub struct Heading(Wording);
 
 impl Heading {
-    pub fn new(text: &str) -> Self {
-        Self(text.to_uppercase())
+    pub fn new(text: impl Into<Wording>) -> Self {
+        Self(text.into())
     }
 }
 
 impl Element for Heading {
     fn build(self, parent: &mut ChildSpawnerCommands) {
-        parent.spawn((Node { margin: UiRect::top(Val::Px(8.0)), flex_shrink: 0.0, ..default() }, Label::new(self.0).dim().bundle()));
+        parent.spawn((Node { margin: UiRect::top(Val::Px(8.0)), flex_shrink: 0.0, ..default() }, Label::new(self.0).upper().dim().bundle()));
     }
 }
 
 /// A line of plain words among the cards.
 pub struct Note {
-    text: String,
+    text: Wording,
     tone: Tone,
 }
 
 impl Note {
-    pub fn new(text: impl Into<String>) -> Self {
+    pub fn new(text: impl Into<Wording>) -> Self {
         Self { text: text.into(), tone: Tone::Dim }
     }
 

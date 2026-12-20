@@ -13,7 +13,7 @@ use std::path::Path;
 
 use bevy::prelude::*;
 use fauri_editor_api::Project;
-use fauri_editor_ui::{Add, Button, Fields, Item, Label, Spacer, Title, Tone, theme};
+use fauri_editor_ui::{Add, Button, Fields, Item, Label, Loc, Spacer, Title, Tone, Wording, key, theme};
 use fauri_session::Job;
 use fauri_session::create::Kind;
 use fauri_session::game::same;
@@ -63,18 +63,18 @@ pub fn fill(node: &mut ChildSpawnerCommands, part: Part, shown: &Shown) {
     }
 }
 
-fn head(shown: &Shown) -> (&'static str, String) {
+fn head(shown: &Shown) -> (Wording, Wording) {
     match shown.hub.section {
-        Section::Scenes => ("Scenes", "Made in Blender. Open shows a scene in Blender and in the editor side by side; saving in Blender updates it.".to_owned()),
-        Section::Prefabs => ("Prefabs", "Things scenes are built of, made in Blender: a collection in its own file.".to_owned()),
-        Section::Run => ("Run", "Play the game, build it, send it to a headset: what this project can do.".to_owned()),
-        Section::Setup => ("Setup", format!("The programs the hub works with. Blender must be {}.", fauri_session::blenders::wanted())),
-        Section::Problems => ("Problems", "What failed, for which file, and what the tool said. A problem leaves the list when it is fixed.".to_owned()),
+        Section::Scenes => (key("page-scenes"), key("page-scenes-line")),
+        Section::Prefabs => (key("page-prefabs"), key("page-prefabs-line")),
+        Section::Run => (key("page-run"), key("page-run-line")),
+        Section::Setup => (key("page-setup"), Loc::new("page-setup-line").with("version", fauri_session::blenders::wanted().to_string()).into()),
+        Section::Problems => (key("page-problems"), key("page-problems-line")),
     }
 }
 
 fn side(node: &mut ChildSpawnerCommands, shown: &Shown) {
-    node.add(Button::quiet("< All projects", Does::Back));
+    node.add(Button::quiet(key("page-back"), Does::Back));
     node.add(Label::new(shown.project.name.clone()).size(theme::size::NAME).margin(UiRect::top(Val::Px(10.0))));
     node.add(Label::new(shown.dir.file_name().unwrap_or_default().to_string_lossy()).dim().margin(UiRect::bottom(Val::Px(8.0))));
     let problems = shown.session.problems(shown.dir).len();
@@ -83,14 +83,14 @@ fn side(node: &mut ChildSpawnerCommands, shown: &Shown) {
     let importing = |kind: Kind| shown.session.service.sources(shown.dir).iter().any(|source| crate::sources::kind_of(source) == kind && shown.job(|job| shown.session.service.game(shown.dir).is_some_and(|game| job.title.ends_with(&game.relative(&source.blend)))).is_some());
     let acting = shown.job(|job| job.title.starts_with("Build ") || shown.project.actions.iter().any(|action| action.name == job.title)).is_some();
     let items = [
-        (Section::Scenes, "Scenes", shown.count(Kind::Scene).to_string(), Tone::Dim, importing(Kind::Scene)),
-        (Section::Prefabs, "Prefabs", shown.count(Kind::Prefab).to_string(), Tone::Dim, importing(Kind::Prefab)),
-        (Section::Run, "Run", String::new(), Tone::Dim, acting),
-        (Section::Setup, "Setup", if blender_ready { String::new() } else { "!".to_owned() }, Tone::Warn, crate::setup::busy(shown)),
-        (Section::Problems, "Problems", if problems > 0 { problems.to_string() } else { String::new() }, Tone::Bad, false),
+        (Section::Scenes, "page-scenes", shown.count(Kind::Scene).to_string(), Tone::Dim, importing(Kind::Scene)),
+        (Section::Prefabs, "page-prefabs", shown.count(Kind::Prefab).to_string(), Tone::Dim, importing(Kind::Prefab)),
+        (Section::Run, "page-run", String::new(), Tone::Dim, acting),
+        (Section::Setup, "page-setup", if blender_ready { String::new() } else { "!".to_owned() }, Tone::Warn, crate::setup::busy(shown)),
+        (Section::Problems, "page-problems", if problems > 0 { problems.to_string() } else { String::new() }, Tone::Bad, false),
     ];
     for (section, name, mark, tone, busy) in items {
-        node.add(Item::new(name, Does::Go(section)).chosen(shown.hub.section == section).busy(busy).mark(mark, tone));
+        node.add(Item::new(key(name), Does::Go(section)).chosen(shown.hub.section == section).busy(busy).mark(mark, tone));
     }
-    node.add(Spacer).add(Label::new("The editor alone, with no file open in Blender:").dim()).add(Button::main("Open editor", Does::Editor));
+    node.add(Spacer).add(Label::new(key("page-editor-alone")).dim()).add(Button::main(key("page-open-editor"), Does::Editor));
 }

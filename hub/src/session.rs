@@ -6,7 +6,7 @@ use std::sync::Mutex;
 use std::sync::mpsc::Receiver;
 
 use bevy::prelude::*;
-use fauri_editor_ui::{Add, Card, Note, Progress, Tasks, Tone};
+use fauri_editor_ui::{Add, Card, Note, Progress, Tasks, Tone, key};
 use fauri_session::game::same;
 use fauri_session::proto::Envelope;
 use fauri_session::{Job, JobState, Service, bus};
@@ -95,13 +95,13 @@ fn show(session: Res<Session>, mut hub: ResMut<Hub>, mut tasks: ResMut<Tasks>, m
 pub fn problems(list: &mut ChildSpawnerCommands, shown: &Shown) {
     let problems = shown.session.problems(shown.dir);
     if problems.is_empty() {
-        list.add(Note::new("No problems: every source is imported and every action ran.").tone(Tone::Good));
+        list.add(Note::new(key("problems-none")).tone(Tone::Good));
         return;
     }
     for problem in problems {
         list.add(Card::new(problem.title).line(cut(&problem.text)).edge(Tone::Bad));
     }
-    list.add(Note::new("The whole text of each: `fauri status` in the project folder."));
+    list.add(Note::new(key("problems-whole-text")));
 }
 
 fn cut(text: &str) -> String {

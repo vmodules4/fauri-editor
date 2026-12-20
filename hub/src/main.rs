@@ -19,7 +19,9 @@
 //! screenshot at each of those times, then the hub quits. `--update`: a newer hub is installed
 //! as soon as it is found and the hub starts again, as its button does. `--drive <file>`
 //! (testing): the window off the screen, its buttons pressed by the script in that file
-//! (`fauri_editor_ui::drive`).
+//! (`fauri_editor_ui::drive`). `--lang <id>`: the hub's language this time (`en`, `ru`, or
+//! `qps-ploc` to see which words are not yet translatable); else the one picked on the
+//! projects' page, else the system's.
 
 // A built editor is started by a double click: no console window beside it.
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
@@ -29,6 +31,7 @@ mod devices;
 mod frame;
 mod get;
 mod home;
+mod lang;
 mod machine;
 mod news;
 mod page;
@@ -150,6 +153,8 @@ enum Does {
     Run(usize),
     /// The switch of the project's action after an import.
     AfterImport,
+    /// The next language of the hub and the editor: the system's, then each one in turn.
+    Lang,
 }
 
 fn main() -> AppExit {
@@ -160,6 +165,7 @@ fn main() -> AppExit {
     let mut section: Option<Section> = None;
     let mut update_at_once = false;
     let mut drive: Option<PathBuf> = None;
+    let mut lang: Option<String> = None;
     while let Some(arg) = args.next() {
         match arg.as_str() {
             "--root" => root = args.next().map(PathBuf::from).or(root),
@@ -167,10 +173,12 @@ fn main() -> AppExit {
             "--section" => section = args.next().and_then(|name| [("scenes", Section::Scenes), ("prefabs", Section::Prefabs), ("run", Section::Run), ("setup", Section::Setup), ("problems", Section::Problems)].into_iter().find(|(word, _)| *word == name).map(|(_, section)| section)),
             "--drive" => drive = args.next().map(PathBuf::from),
             "--update" => update_at_once = true,
+            "--lang" | "--ui-lang" => lang = args.next(),
             "--shot" => shots.extend(args.next().and_then(|text| text.split_once(':').and_then(|(at, file)| Some((at.parse::<f32>().ok()?, file.to_owned()))))),
             _ => eprintln!("unknown argument {arg}"),
         }
     }
+    fauri_editor_ui::words::start(lang.as_deref(), projects::lang_file().as_deref());
     let root = root.map(|root| fauri_session::game::clean(&root));
     let added = projects::added();
     let entries = projects::all(root.as_deref(), &added);

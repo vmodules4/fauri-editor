@@ -43,7 +43,7 @@ fn build(mut commands: Commands, texts: Res<GameTexts>, locale: Res<Locale>, slo
     }
     let Some((slot, _)) = slots.iter().find(|(_, slot)| **slot == Slot::Langs) else { return };
     commands.entity(slot).despawn_related::<Children>().with_children(|bar| {
-        bar.add(Label::new("Text").dim().one_line());
+        bar.add(Label::new(fauri_editor_ui::key("editor-text-lang")).dim().one_line());
         for lang in &now.0 {
             bar.add(Button::bar(lang.to_string(), Act::Lang(lang.to_string())).tone(if *lang == now.1 { Tone::Accent } else { Tone::Dim }));
         }

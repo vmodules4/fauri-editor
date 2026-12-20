@@ -20,7 +20,8 @@
 //!   a build, an update. The page is built once; the numbers come to the bar by themselves;
 //! * [`Field`]: the box the keyboard types into; what is typed is in [`Fields`].
 //!
-//! [`Kit<A>`] adds the systems behind them. [`drive`]: a window operated by a script (testing).
+//! [`Kit<A>`] adds the systems behind them and the font (Fira Sans: Latin and Cyrillic). [`words`]:
+//! the tools' own texts by key, in the language picked. [`drive`]: a window operated by a script (testing).
 
 mod button;
 mod card;
@@ -32,6 +33,7 @@ mod progress;
 mod scroll;
 mod text;
 pub mod theme;
+pub mod words;
 
 use std::marker::PhantomData;
 
@@ -46,6 +48,7 @@ pub use progress::{Progress, ProgressBar, Tasks};
 pub use scroll::Scrolls;
 pub use text::{Heading, Label, Note, Title};
 pub use theme::Tone;
+pub use words::{Keyed, Lang, Loc, Wording, key, tr};
 
 /// Something a page is made of.
 pub trait Element {
@@ -97,6 +100,10 @@ pub struct Heard;
 
 impl<A: Clone + Send + Sync + 'static> Plugin for Kit<A> {
     fn build(&self, app: &mut App) {
+        // A font with Latin and Cyrillic in place of Bevy's own (Latin only): every text that
+        // names no font is drawn with it.
+        let font = Font::from_bytes(theme::panel_font().to_vec());
+        let _ = app.world_mut().resource_mut::<Assets<Font>>().insert(AssetId::default(), font);
         app.add_message::<Pressed<A>>()
             .add_message::<Typed>()
             .init_resource::<Tasks>()

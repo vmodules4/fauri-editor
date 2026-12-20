@@ -8,7 +8,7 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 
 use bevy::prelude::*;
-use fauri_editor_ui::{Accepts, Add, Button, Card, Field, Fields, Pressed, Progress, Tasks, Tone, Typed};
+use fauri_editor_ui::{Accepts, Add, Button, Card, Field, Fields, Loc, Pressed, Progress, Tasks, Tone, Typed, key};
 use fauri_session::step::Say;
 use fauri_session::{Step, clone, template};
 
@@ -67,21 +67,21 @@ fn place(get: &Get, hub: &Hub) -> PathBuf {
 
 pub fn fill(list: &mut ChildSpawnerCommands, get: &Get) {
     if let Some(name) = &get.working {
-        list.add(Card::new(if get.open == Some(Form::New) { format!("Making {name}") } else { format!("Getting {name}") }).line(format!("Into {}", get.place.display())).task(TASK));
+        list.add(Card::new(Loc::new(if get.open == Some(Form::New) { "get-making" } else { "get-getting" }).with("name", name.clone())).line(Loc::new("get-into").with("dir", get.place.display().to_string())).task(TASK));
         return;
     }
     let Some(form) = get.open else { return };
     let (title, line, close, field, button) = match form {
-        Form::Git => ("Get a project from Git", "Paste its repository's address.", Does::Get, Field::new(ADDRESS, "https://... (Ctrl+V pastes)", Accepts::Line), "Download"),
-        Form::New => ("New game", "A small game to start from, for this computer and a Quest. Type its name.", Does::NewGame, Field::new(GAME, "my_game", Accepts::Name), "Create"),
+        Form::Git => ("get-git", "get-git-line", Does::Get, Field::new(ADDRESS, key("get-address-hint"), Accepts::Line), "get-download"),
+        Form::New => ("get-new", "get-new-line", Does::NewGame, Field::new(GAME, "my_game", Accepts::Name), "get-create"),
     };
-    let card = Card::new(title).line(format!("{line} Its folder goes into {}", get.place.display())).edge(Tone::Accent);
-    list.add(card.end(Button::quiet("Another folder...", Does::GetPlace)).end(Button::quiet("Close", close)));
+    let card = Card::new(key(title)).line(Loc::new(line).with("dir", get.place.display().to_string())).edge(Tone::Accent);
+    list.add(card.end(Button::quiet(key("get-another-folder"), Does::GetPlace)).end(Button::quiet(key("get-close"), close)));
     list.spawn(fauri_editor_ui::theme::row()).with_children(|row| {
-        row.add(field.width(520.0)).add(Button::main(button, Does::GetNow));
+        row.add(field.width(520.0)).add(Button::main(key(button), Does::GetNow));
     });
     if let Some(why) = &get.failed {
-        list.add(Card::new(if form == Form::New { "It was not made" } else { "It was not downloaded" }).line(why.clone()).edge(Tone::Bad));
+        list.add(Card::new(key(if form == Form::New { "get-not-made" } else { "get-not-downloaded" })).line(why.clone()).edge(Tone::Bad));
     }
 }
 
@@ -113,8 +113,8 @@ fn act(mut pressed: MessageReader<Pressed<Does>>, mut typed: MessageReader<Typed
     let typed = fields.text(form.field()).trim().to_owned();
     hub.dirty = true;
     let name = match form {
-        Form::Git => clone::name(&typed).ok_or_else(|| "Type the repository's address first: https://host/team/project.git".to_owned()),
-        Form::New if typed.is_empty() => Err("Type the game's name first.".to_owned()),
+        Form::Git => clone::name(&typed).ok_or_else(|| fauri_editor_ui::tr("get-type-address")),
+        Form::New if typed.is_empty() => Err(fauri_editor_ui::tr("get-type-name")),
         Form::New => template::Names::of(&typed).map(|names| names.package),
     };
     let name = match name {

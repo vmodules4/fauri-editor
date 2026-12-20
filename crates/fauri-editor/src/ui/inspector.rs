@@ -39,7 +39,7 @@ fn build(mut commands: Commands, shown: Res<Shown>, slots: Query<(Entity, &Slot)
     let Some((slot, _)) = slots.iter().find(|(_, slot)| **slot == Slot::Inspector) else { return };
     commands.entity(slot).despawn_related::<Children>().with_children(|panel| {
         let Some(inspected) = &shown.0 else {
-            panel.add(Label::new("Nothing selected: click an object or a Hierarchy row").dim());
+            panel.add(Label::new(fauri_editor_ui::key("editor-nothing-selected")).dim());
             return;
         };
         panel.add(Label::new(inspected.title.clone()).size(size::CARD).tone(Tone::Accent).margin(UiRect::bottom(Val::Px(6.0))));
@@ -67,7 +67,7 @@ fn build(mut commands: Commands, shown: Res<Shown>, slots: Query<(Entity, &Slot)
                 });
             }
             if let Some(key) = key.filter(|key| !key.localized && section.title == "Label3d") {
-                header(panel, "Text key".to_owned(), Tone::Plain);
+                header(panel, fauri_editor_ui::tr("editor-text-key"), Tone::Plain);
                 crate::texts::key_field(panel, key);
             }
         }
