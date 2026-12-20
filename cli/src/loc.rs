@@ -13,7 +13,9 @@ fauri loc <command> [<project folder, . by default>]
                                 (locales/<lang>/.state.ron) up to date: --no-state for CI
   stats [--json]                per language: translated, missing, stale, words left
   extract [--remove-unused] [--dry-run] [--json]   keys of code and scenes into the tables
-  fonts [--write <folder>] [--json]                letters per language, and what no font draws
+  fonts [--write <folder>] [--as-written] [--json]   letters per language, and what no font draws;
+                                --write: <lang>.txt per language to cut a font down to, with the
+                                upper- and lower-case forms and the number signs (--as-written: not)
   init [--lang en] [--name English]                start: locales.ron and <lang>/ui.ftl
   add <lang> --name <its own name>                 a language: folder, files, locales.ron
   mark <lang> [--key <key>]...                     stale translations confirmed as still right
@@ -41,7 +43,7 @@ pub fn loc(args: &Args) -> Result<bool, String> {
         "import" => loc_tables::import(&locales, args, args.plain.get(1).ok_or("fauri loc import <file.csv|.xlf> [<project folder>]")?),
         "pull" => loc_tables::pull(&locales, args),
         "convert" => loc_tables::convert(args.plain.get(1).ok_or("fauri loc convert <file.json|file.txt> --out <file.ftl>")?, args),
-        "fonts" => fonts(&locales, json, args.value("--write")),
+        "fonts" => fonts(&locales, json, args.value("--write"), args.flag("--as-written")),
         "init" => {
             let source = Lang::parse(args.value("--lang").unwrap_or("en")).map_err(|error| error.to_string())?;
             let name = match (args.value("--name"), source.to_string().as_str()) {
@@ -131,14 +133,16 @@ fn extract(locales: &Locales, json: bool, remove_unused: bool, dry_run: bool) ->
     Ok(true)
 }
 
-fn fonts(locales: &Locales, json: bool, write: Option<&str>) -> Result<bool, String> {
+fn fonts(locales: &Locales, json: bool, write: Option<&str>, as_written: bool) -> Result<bool, String> {
     let all = fauri_loc::letters(locales)?;
     if let Some(folder) = write {
         for lang in &all {
             let file = Path::new(folder).join(format!("{}.txt", lang.lang));
-            fauri_loc::write(&file, &format!("{}\n", lang.letters))?;
+            let list = if as_written { lang.letters.clone() } else { lang.full() };
+            fauri_loc::write(&file, &format!("{list}\n"))?;
             if !json {
-                println!("wrote {} ({} letters)", file.display(), lang.letters.chars().count());
+                let what = if as_written { "as written" } else { "with case forms and numbers" };
+                println!("wrote {} ({} letters, {what})", file.display(), list.chars().count());
             }
         }
     }
@@ -148,7 +152,14 @@ fn fonts(locales: &Locales, json: bool, write: Option<&str>) -> Result<bool, Str
         return Ok(ok);
     }
     for lang in &all {
-        println!("{}: {} letters: {}", lang.lang, lang.letters.chars().count(), lang.letters);
+        println!("{}: {} letters as written: {}", lang.lang, lang.letters.chars().count(), lang.letters);
+        if !lang.case_forms.is_empty() {
+            println!("  +{} only in upper or lower case: {}", lang.case_forms.chars().count(), lang.case_forms);
+        }
+        if !lang.numbers.is_empty() {
+            println!("  +{} only in numbers: {}", lang.numbers.chars().count(), lang.numbers);
+        }
+        println!("  {} in all (the list --write writes)", lang.full().chars().count());
         for role in &lang.roles {
             let fonts = if role.fonts.is_empty() { "no fonts known".to_owned() } else { role.fonts.join(", ") };
             let scope = if role.known { "" } else { " (if used for any text)" };

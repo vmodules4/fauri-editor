@@ -132,7 +132,7 @@ fauri loc add <lang> --name "Русский"           # a language: its folder,
 fauri loc check [--json] [--no-state]          # every check; exit 1 on errors (--no-state: for CI)
 fauri loc stats [--json]                       # per language: translated, missing, stale, words left
 fauri loc extract [--remove-unused] [--dry-run] [--json]   # keys of loc!() and scenes into the tables
-fauri loc fonts [--write <folder>] [--json]    # letters per language, and which no font draws
+fauri loc fonts [--write <folder>] [--as-written] [--json]   # letters per language (with upper/lower case and numbers), which no font draws
 fauri loc mark <lang> [--key <key>]...         # a stale translation is still right
 fauri loc export --to csv|xliff [--out <file or folder>] [--lang <id>]...   # tables for translators
 fauri loc import <file.csv|.xlf> [--lang <id>]... [--dry-run] [--source] [--clear-empty]

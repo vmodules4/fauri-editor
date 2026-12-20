@@ -15,9 +15,22 @@ use crate::usage::Usage;
 #[derive(Clone, Debug, PartialEq, Serialize)]
 pub struct LangLetters {
     pub lang: Lang,
-    /// Every letter its texts and numbers need, sorted.
+    /// Every letter its texts (and the numbers of texts with values) have as written, sorted.
     pub letters: String,
+    /// Letters only the upper- and lower-case forms of its texts have, by the language's rules
+    /// (`TextCase::Upper`, `UPPER()`: `ш` → `Ш`, `i` → `İ`), sorted.
+    pub case_forms: String,
+    /// Digits and signs the language's numbers can take that `letters` lacks, sorted.
+    pub numbers: String,
     pub roles: Vec<RoleLetters>,
+}
+
+impl LangLetters {
+    /// The list to cut a font down to: as written, the case forms and the numbers, sorted.
+    pub fn full(&self) -> String {
+        let all: BTreeSet<char> = self.letters.chars().chain(self.case_forms.chars()).chain(self.numbers.chars()).collect();
+        all.into_iter().collect()
+    }
 }
 
 /// A role's fonts against the letters it draws.
@@ -55,6 +68,16 @@ pub fn letters(locales: &Locales) -> Result<Vec<LangLetters>, String> {
             set.into_iter().filter(|c| !fonts::needs_no_glyph(*c)).collect()
         };
         let all = of(&|_| true);
+        let written: BTreeSet<char> = all.chars().collect();
+        let fresh = |text: String| -> String {
+            let set: BTreeSet<char> = text.chars().filter(|c| !written.contains(c) && !fonts::needs_no_glyph(*c)).collect();
+            set.into_iter().collect()
+        };
+        let cased: String = messages.iter().map(|(_, message)| {
+            let text = message.letters();
+            format!("{}{}", lang.to_upper(&text), lang.to_lower(&text))
+        }).collect();
+        let (case_forms, numbers) = (fresh(cased), fresh(numbers.clone()));
         let mut roles = Vec::new();
         for role in fonts::roles(&texts.manifest) {
             let known = role == BODY || usage.scenes.roles.iter().any(|(_, found)| *found == role);
@@ -67,7 +90,7 @@ pub fn letters(locales: &Locales) -> Result<Vec<LangLetters>, String> {
             let missing_capitals = fonts::missing(&fonts, &chain, &fonts::capitals_only(lang, &letters)).into_iter().collect();
             roles.push(RoleLetters { role, fonts: chain, known, letters, missing, missing_capitals });
         }
-        out.push(LangLetters { lang: lang.clone(), letters: all, roles });
+        out.push(LangLetters { lang: lang.clone(), letters: all, case_forms, numbers, roles });
     }
     Ok(out)
 }

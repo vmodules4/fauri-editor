@@ -16,6 +16,10 @@ fn letters_per_language_and_role_and_what_fonts_lack() {
     let letters = fauri_loc::letters(&locales).unwrap();
     let ru = &letters[1];
     assert_eq!(ru.letters, "ИНагийкорсть");
+    // A cut font needs the other case too (labels in capitals) and the number signs.
+    assert_eq!(ru.case_forms, "АГЙКОРСТЬн");
+    assert!(ru.numbers.contains("0123456789") && ru.numbers.contains(','), "{}", ru.numbers);
+    assert_eq!(ru.full().chars().count(), 12 + 10 + ru.numbers.chars().count());
     let roles: Vec<(&str, &str, bool)> = ru.roles.iter().map(|role| (role.role.as_str(), role.missing.as_str(), role.known)).collect();
     // `title` falls back to `body`; no scene shows a title, so all letters count for it.
     assert_eq!(roles, [("body", "ИНагийкорсть", true), ("title", "и", false)]);
@@ -55,4 +59,5 @@ fn a_letter_missing_only_in_capitals_is_a_warning() {
     assert_eq!(capitals, ["tr: in capitals (`TextCase::Upper`, `UPPER()`) no font draws 'Ğ' (U+011E), 'İ' (U+0130), 'Ş' (U+015E) (first in \"menu-options\")"]);
     let tr = fauri_loc::letters(&locales).unwrap().into_iter().find(|lang| lang.lang.to_string() == "tr").unwrap();
     assert_eq!(tr.roles[0].missing_capitals, "ĞİŞ");
+    assert!(tr.case_forms.contains('İ') && tr.full().contains('İ'), "{}", tr.case_forms);
 }
