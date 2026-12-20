@@ -109,7 +109,7 @@ mod tests {
         assert!(problems(&game).is_empty());
         let mut said = Vec::new();
         assert!(check(&game, &mut |line| said.push(line)).is_empty());
-        assert_eq!(said, ["texts: 0 error(s), 1 warning(s) (`fauri loc check` lists the warnings)"], "the warning: no fonts named");
+        assert_eq!(said, ["texts: 0 error(s), 0 warning(s) (`fauri loc check` lists the warnings)"], "no fonts named: the engine's default font draws the letters");
         let _ = std::fs::remove_dir_all(&dir);
     }
 }
