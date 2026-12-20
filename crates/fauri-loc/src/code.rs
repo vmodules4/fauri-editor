@@ -25,7 +25,13 @@ pub struct Code {
     pub used: Vec<String>,
     /// Functions the game adds to messages.
     pub functions: Vec<String>,
+    /// Value names code gives later or to every message: `.set("n", …)`, `.with("n", …)`,
+    /// `set_global("n", …)`. Not tied to a key: reading that would need the compiler.
+    pub set: Vec<String>,
 }
+
+/// Values every message sees without code passing them (`Locale` sets them).
+pub const GLOBALS: [&str; 2] = ["platform", "input"];
 
 /// The marker for keys a tool cannot see: `// loc-used: level-* boss-intro` in code, a scene
 /// or a table's comment.
@@ -75,6 +81,13 @@ impl Code {
             for (at, _) in line.match_indices("add_function(") {
                 if let Some((name, _)) = literal(&rest_of_file[at + 13..]) {
                     self.functions.push(name);
+                }
+            }
+            for call in [".set(", ".with(", "set_global("] {
+                for (at, _) in line.match_indices(call) {
+                    if let Some((name, _)) = literal(&rest_of_file[at + call.len()..]).filter(|(name, _)| !self.set.contains(name)) {
+                        self.set.push(name);
+                    }
                 }
             }
         }

@@ -1,26 +1,31 @@
-//! `fauri loc`: the game's translated texts (`assets/locales/`), see `fauri-loc`.
-//!
-//! ```text
-//! fauri loc check [<folder>] [--json] [--no-state]
-//! fauri loc stats [<folder>] [--json]
-//! fauri loc extract [<folder>] [--remove-unused] [--json]
-//! fauri loc fonts [<folder>] [--write <folder for <lang>.txt>] [--json]
-//! fauri loc init [<folder>] [--source <lang>] [--name <its own name>]
-//! fauri loc add <lang> [<folder>] --name <its own name>
-//! fauri loc mark <lang> [<folder>] [--key <key>]...
-//! ```
+//! `fauri loc`: the game's translated texts (`assets/locales/`), see `fauri-loc` and `USAGE`.
 
 use std::path::Path;
 
 use fauri_loc::{Lang, Locales};
 
 use crate::Args;
+use crate::loc_tables;
 
-const USAGE: &str = "fauri loc check | stats | extract | fonts | init | add <lang> | mark <lang>  [<project folder>]  (see editor/README.md)";
+const USAGE: &str = "\
+fauri loc <command> [<project folder, . by default>]
+  check [--json] [--no-state]   every check; exit 1 on errors. It also brings the state files
+                                (locales/<lang>/.state.ron) up to date: --no-state for CI
+  stats [--json]                per language: translated, missing, stale, words left
+  extract [--remove-unused] [--dry-run] [--json]   keys of code and scenes into the tables
+  fonts [--write <folder>] [--json]                letters per language, and what no font draws
+  init [--lang en] [--name English]                start: locales.ron and <lang>/ui.ftl
+  add <lang> --name <its own name>                 a language: folder, files, locales.ron
+  mark <lang> [--key <key>]...                     stale translations confirmed as still right
+  export --to csv|xliff [--out <file or folder>] [--lang <id>]...   tables for translators
+  import <file.csv|.xlf> [--lang <id>]... [--dry-run] [--source] [--clear-empty]
+  pull [--lang <id>]... [--dry-run] [--clear-empty]   import the sheet locales.ron names
+  convert <file.json|file.txt> --out <file.ftl>        older texts as a Fluent table, once
+";
 
 pub fn loc(args: &Args) -> Result<bool, String> {
     let command = args.plain.first().map(String::as_str).unwrap_or_default();
-    let with_lang = matches!(command, "add" | "mark");
+    let with_lang = matches!(command, "add" | "mark" | "import" | "convert");
     let folder = args.plain.get(if with_lang { 2 } else { 1 }).map(String::as_str).or(args.value("--game")).unwrap_or(".");
     let locales = Locales::find(Path::new(folder))?;
     let lang = || -> Result<Lang, String> {
@@ -31,14 +36,18 @@ pub fn loc(args: &Args) -> Result<bool, String> {
     match command {
         "check" => check(&locales, json, !args.flag("--no-state")),
         "stats" => stats(&locales, json),
-        "extract" => extract(&locales, json, args.flag("--remove-unused")),
+        "extract" => extract(&locales, json, args.flag("--remove-unused"), args.flag("--dry-run")),
+        "export" => loc_tables::export(&locales, args),
+        "import" => loc_tables::import(&locales, args, args.plain.get(1).ok_or("fauri loc import <file.csv|.xlf> [<project folder>]")?),
+        "pull" => loc_tables::pull(&locales, args),
+        "convert" => loc_tables::convert(args.plain.get(1).ok_or("fauri loc convert <file.json|file.txt> --out <file.ftl>")?, args),
         "fonts" => fonts(&locales, json, args.value("--write")),
         "init" => {
-            let source = Lang::parse(args.value("--source").unwrap_or("en")).map_err(|error| error.to_string())?;
+            let source = Lang::parse(args.value("--lang").unwrap_or("en")).map_err(|error| error.to_string())?;
             let name = match (args.value("--name"), source.to_string().as_str()) {
                 (Some(name), _) => name.to_owned(),
                 (None, "en") => "English".to_owned(),
-                (None, _) => return Err(format!("fauri loc init --source {source} --name <the language's own name>")),
+                (None, _) => return Err(format!("fauri loc init --lang {source} --name <the language's own name>")),
             };
             done(fauri_loc::init(&locales, &source, &name)?)
         }
@@ -94,8 +103,11 @@ fn stats(locales: &Locales, json: bool) -> Result<bool, String> {
     Ok(true)
 }
 
-fn extract(locales: &Locales, json: bool, remove_unused: bool) -> Result<bool, String> {
-    let done = fauri_loc::extract(locales, remove_unused)?;
+fn extract(locales: &Locales, json: bool, remove_unused: bool, dry_run: bool) -> Result<bool, String> {
+    let done = if dry_run { fauri_loc::extract_dry(locales, remove_unused)? } else { fauri_loc::extract(locales, remove_unused)? };
+    if dry_run && !json {
+        println!("dry run: nothing is written; a real run would do this:");
+    }
     if json {
         println!("{}", serde_json::to_string(&done).map_err(|error| error.to_string())?);
         return Ok(true);
@@ -143,6 +155,9 @@ fn fonts(locales: &Locales, json: bool, write: Option<&str>) -> Result<bool, Str
             match role.missing.is_empty() {
                 true => println!("  {}: all drawn{scope} [{fonts}]", role.role),
                 false => println!("  {}: lacks {}{scope} [{fonts}]", role.role, role.missing),
+            }
+            if !role.missing_capitals.is_empty() {
+                println!("  {}: in capitals also lacks {}", role.role, role.missing_capitals);
             }
         }
     }

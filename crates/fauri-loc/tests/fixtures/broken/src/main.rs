@@ -7,5 +7,8 @@ fn spawn() {
     let tip = Loc::new("menu-play.tooltip");
     let level = loc!(format!("level-{index}"));
     locale.add_function("NOTE", |_, _| Value::Raw(String::new()));
+    let greet = loc!("greet");
+    let count = Localized::new(loc!("count"));
+    count.set("count", 2);
     // loc!("commented-out") is not a use.
 }

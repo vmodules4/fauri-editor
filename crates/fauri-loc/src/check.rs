@@ -37,6 +37,7 @@ pub fn check(locales: &Locales) -> Report {
     findings.extend(disk::check(locales, &texts.manifest, &Disk::scan(&locales.dir)));
     findings.extend(stale(locales, &texts));
     findings.extend(keys(&texts, &usage));
+    findings.extend(values(&texts, &usage));
     for label in &usage.scenes.unkeyed {
         findings.push(Finding::warning("label-unkeyed", &label.file, label.line, format!("a label with its own text {:?} and no `Localized`: no language changes it", label.text)));
     }
@@ -80,6 +81,25 @@ fn keys(texts: &Texts, usage: &Usage) -> Vec<Finding> {
         let known = message.is_some_and(|message| attribute.is_none_or(|attribute| message.attributes.iter().any(|name| name == attribute)));
         if !known && !findings.iter().any(|old| old.file == found.file && old.line == found.line && old.key.as_deref() == Some(&found.key)) {
             findings.push(Finding::error("unknown-key", &found.file, found.line, format!("\"{}\" is in no table of {} (`fauri loc extract` adds it)", found.key, texts.source())).key(&found.key));
+        }
+    }
+    findings
+}
+
+/// Values a source message uses that no `loc!` of its key in code passes (nor `.set`,
+/// `.with`, a global). Quiet for a key only scenes or a `loc-used:` marker use.
+fn values(texts: &Texts, usage: &Usage) -> Vec<Finding> {
+    let mut findings = Vec::new();
+    for (file, message) in texts.messages(texts.source()) {
+        let uses: Vec<_> = usage.code.uses.iter().filter(|found| found.key.split('.').next() == Some(message.key.as_str())).collect();
+        if uses.is_empty() || message.key.starts_with('-') {
+            continue;
+        }
+        let passed = |name: &String| uses.iter().any(|found| found.values.contains(name)) || usage.code.set.contains(name) || crate::code::GLOBALS.contains(&name.as_str());
+        let unset: Vec<String> = message.variables.iter().filter(|name| !passed(name)).map(|name| format!("${name}")).collect();
+        if !unset.is_empty() {
+            let first = &uses[0];
+            findings.push(Finding::warning("value-unset", &file, message.line, format!("\"{}\" uses {}, which no loc!(\"{}\", …) in the code passes (first at {}:{}), nor `.set`", message.key, unset.join(", "), message.key, first.file, first.line)).key(&message.key));
         }
     }
     findings

@@ -27,8 +27,11 @@ pub fn check(locales: &Locales, texts: &Texts, usage: &Usage) -> Vec<Finding> {
         let any: Vec<String> = chains.iter().flat_map(|(_, chain)| chain.clone()).collect();
         let mut missing: BTreeMap<&str, BTreeMap<char, (usize, String)>> = BTreeMap::new();
         let mut gaps: BTreeMap<&str, BTreeMap<char, (usize, String)>> = BTreeMap::new();
+        let mut capitals: BTreeMap<&str, BTreeMap<char, (usize, String)>> = BTreeMap::new();
         let messages = texts.messages(lang);
         let numbers = number_chars(lang);
+        // A capital written somewhere in the language is checked as a letter already.
+        let written: String = messages.iter().map(|(_, message)| message.letters()).collect();
         for (file, message) in &messages {
             let mut text = message.letters();
             if !message.variables.is_empty() {
@@ -38,6 +41,9 @@ pub fn check(locales: &Locales, texts: &Texts, usage: &Usage) -> Vec<Finding> {
             let place = (message.line, message.key.clone());
             for letter in fonts::missing(&fonts, role_chain.unwrap_or(&any), &text) {
                 missing.entry(file).or_default().entry(letter).or_insert_with(|| place.clone());
+            }
+            for letter in fonts::missing(&fonts, role_chain.unwrap_or(&any), &fonts::capitals_only(lang, &text).chars().filter(|c| !written.contains(*c)).collect::<String>()) {
+                capitals.entry(file).or_default().entry(letter).or_insert_with(|| place.clone());
             }
             if role_chain.is_none() {
                 for letter in fonts::missing(&fonts, &body, &text) {
@@ -51,6 +57,11 @@ pub fn check(locales: &Locales, texts: &Texts, usage: &Usage) -> Vec<Finding> {
             let (line, key) = letters.values().min().cloned().unwrap_or_default();
             let list: Vec<char> = letters.keys().copied().collect();
             findings.push(Finding::error("missing-letter", file, line, format!("{lang}: no font draws {} (first in \"{key}\"); it shows as '?'", fonts::shown(&list))).lang(lang));
+        }
+        for (file, letters) in capitals {
+            let (line, key) = letters.values().min().cloned().unwrap_or_default();
+            let list: Vec<char> = letters.keys().copied().collect();
+            findings.push(Finding::warning("missing-capital", file, line, format!("{lang}: in capitals (`TextCase::Upper`, `UPPER()`) no font draws {} (first in \"{key}\")", fonts::shown(&list))).lang(lang));
         }
         for (file, letters) in gaps {
             let (line, key) = letters.values().min().cloned().unwrap_or_default();

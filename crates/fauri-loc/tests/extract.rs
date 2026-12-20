@@ -42,3 +42,15 @@ fn unused_keys_go_only_when_asked() {
     let ru = std::fs::read_to_string(dir.join("assets/locales/ru/menu.ftl")).unwrap();
     assert_eq!(ru, "menu-play = Играть\n");
 }
+
+#[test]
+fn a_dry_run_says_the_same_and_changes_nothing() {
+    let dir = common::fixture("plain");
+    let locales = Locales::find(&dir).unwrap();
+    let before = common::snapshot(&dir);
+    let dry = fauri_loc::extract_dry(&locales, true).unwrap();
+    assert_eq!(common::snapshot(&dir), before);
+    let real = fauri_loc::extract(&locales, true).unwrap();
+    assert_eq!(dry, real);
+    assert!(dry.changes.iter().any(|change| change.starts_with("assets/locales/ru/hud.ftl")), "{:?}", dry.changes);
+}

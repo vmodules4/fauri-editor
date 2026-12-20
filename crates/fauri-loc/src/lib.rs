@@ -20,6 +20,9 @@
 //! * [`extract`]: keys of code (`loc!`) and scenes (`Localized`) added to the source language,
 //!   unused ones listed, `locales.ron`'s lists set to the files. [`init`], [`add`]: a first
 //!   or another language. [`refresh`], [`mark`]: the state files (`locales/<lang>/.state.ron`).
+//! * [`export`], [`import`], [`pull`]: tables for translators (CSV, XLIFF 1.2; [`sheet`] is
+//!   the table in memory) and the way back; [`convert`]: older formats (flat JSON, `key<TAB>text`)
+//!   as a `.ftl` table, once.
 //! * [`ron_edit`]: `locales.ron` changed in its text, comments and layout kept.
 //!
 //! Keys built at run time: a comment `loc-used: level-* boss-intro` in code, a scene or a
@@ -28,30 +31,47 @@
 #![forbid(unsafe_code)]
 
 mod add;
+mod assemble;
 mod check;
+mod convert;
+pub mod csv;
 pub mod code;
 mod disk;
+mod dry_run;
+mod export;
 mod extract;
+mod import;
+mod json;
 pub mod fonts;
 mod letters;
 mod letters_report;
 mod mark;
 mod project;
+mod pull;
 pub mod ron_edit;
 mod ron_tokens;
 pub mod scenes;
+pub mod sheet;
+mod sheet_build;
 pub mod state;
 mod stats;
 pub mod tables;
 pub mod usage;
+pub mod xliff;
 
 pub use add::{FIRST_TABLE, add, init};
 pub use check::{Report, check};
 pub use disk::Disk;
+pub use dry_run::extract_dry;
+pub use export::{Format, export};
 pub use extract::{Extracted, extract};
+pub use convert::{Converted, convert};
+pub use import::{ImportOptions, Imported, import, import_sheet};
 pub use fauri_locale::Lang;
 pub use fauri_locale::tools::{Finding, Severity};
 pub use letters_report::{LangLetters, RoleLetters, letters};
 pub use mark::{mark, refresh};
+pub use pull::{LIMIT, download, pull};
 pub use project::{LOCALES, Locales, write};
 pub use stats::{LangStats, stats};
+pub use sheet_build::sheet;

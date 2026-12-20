@@ -37,3 +37,22 @@ fn a_missing_font_file_is_an_error() {
     let report = fauri_loc::check(&Locales::find(&dir).unwrap());
     assert!(report.findings.iter().any(|finding| finding.code == "font" && finding.text == "assets/fonts/none.ttf not found"));
 }
+
+#[test]
+fn a_letter_missing_only_in_capitals_is_a_warning() {
+    let dir = common::fixture("plain");
+    common::put_font(&dir, "fonts/body.ttf", &format!("{}ığş", common::latin()));
+    let manifest = dir.join("assets/locales/locales.ron");
+    let text = std::fs::read_to_string(&manifest).unwrap();
+    let text = text.replace("    tables: [", "    built_in: {\"body\": [\"fonts/body.ttf\"]},\n    tables: [").replace("// a comment kept", "\n        (id: \"tr\", name: \"Türkçe\"),");
+    std::fs::write(&manifest, text).unwrap();
+    std::fs::create_dir_all(dir.join("assets/locales/tr")).unwrap();
+    std::fs::write(dir.join("assets/locales/tr/menu.ftl"), "menu-play = Oyna\nmenu-options = Ayarları değiştir\n").unwrap();
+    std::fs::write(dir.join("assets/locales/tr/old.ftl"), "").unwrap();
+    let locales = Locales::find(&dir).unwrap();
+    let report = fauri_loc::check(&locales);
+    let capitals: Vec<&str> = report.findings.iter().filter(|finding| finding.code == "missing-capital" && finding.lang.as_ref().is_some_and(|lang| lang.to_string() == "tr")).map(|finding| finding.text.as_str()).collect();
+    assert_eq!(capitals, ["tr: in capitals (`TextCase::Upper`, `UPPER()`) no font draws 'Ğ' (U+011E), 'İ' (U+0130), 'Ş' (U+015E) (first in \"menu-options\")"]);
+    let tr = fauri_loc::letters(&locales).unwrap().into_iter().find(|lang| lang.lang.to_string() == "tr").unwrap();
+    assert_eq!(tr.roles[0].missing_capitals, "ĞİŞ");
+}

@@ -15,7 +15,7 @@
 //! fauri android build | push | bench | list [<build>] [...]   (see android.rs)
 //! fauri desktop build [--run] | run [--game <folder>] [-- <the game's arguments>]
 //! fauri check-names [--game <folder>]
-//! fauri loc check | stats | extract | fonts | init | add <lang> | mark <lang> [<game folder>] (see loc.rs)
+//! fauri loc check | stats | extract | fonts | init | add | mark | export | import | pull | convert ... (see loc.rs)
 //! fauri edit <asset path> [<object id>...] [--game <folder>]
 //! fauri say <topic> <json> [--game <folder>]
 //! fauri report <file.blend> [<problem>]
@@ -62,6 +62,7 @@ mod android;
 mod desktop;
 mod external;
 mod loc;
+mod loc_tables;
 mod commands;
 mod make;
 mod names;
@@ -130,7 +131,7 @@ fn main() -> ExitCode {
             return external::run(&program, args.collect());
         }
     }
-    let parsed = match Args::parse(args, &["--game", "--name", "--link", "--editor", "--abi", "--since", "--device", "--flags", "--seconds", "--source", "--write", "--key"]) {
+    let parsed = match Args::parse(args, &["--game", "--name", "--link", "--editor", "--abi", "--since", "--device", "--flags", "--seconds", "--write", "--key", "--to", "--out", "--lang"]) {
         Ok(parsed) => parsed,
         Err(error) => return fail(&error),
     };

@@ -23,6 +23,8 @@ fn every_project_mistake_is_found() {
         "unknown-key src/main.rs:6",
         "lang-unlisted assets/locales/de:0",
         "font-gap assets/locales/ru/ui.ftl:1",
+        "missing-capital assets/locales/ru/ui.ftl:1",
+        "value-unset assets/locales/en/ui.ftl:11",
         "label-unkeyed assets/scenes/menu.bsn:22",
     ];
     let mut expected: Vec<String> = expected.iter().map(|line| line.to_string()).collect();
@@ -31,4 +33,7 @@ fn every_project_mistake_is_found() {
     found_sorted.sort();
     assert_eq!(found_sorted, expected);
     assert_eq!(report.errors(), 9);
+    // `$platform` is a global, `$count` is given by `.set`: only `$name` is reported.
+    let unset = report.findings.iter().find(|finding| finding.code == "value-unset").unwrap();
+    assert_eq!(unset.text, "\"greet\" uses $name, which no loc!(\"greet\", …) in the code passes (first at src/main.rs:10), nor `.set`");
 }

@@ -31,6 +31,8 @@ pub struct RoleLetters {
     pub known: bool,
     pub letters: String,
     pub missing: String,
+    /// Letters the fonts lack that only the capitals of `letters` have (`TextCase::Upper`).
+    pub missing_capitals: String,
 }
 
 pub fn letters(locales: &Locales) -> Result<Vec<LangLetters>, String> {
@@ -62,7 +64,8 @@ pub fn letters(locales: &Locales) -> Result<Vec<LangLetters>, String> {
             };
             let chain = fonts::chain(&texts.manifest, &role, lang);
             let missing = fonts::missing(&fonts, &chain, &letters).into_iter().collect();
-            roles.push(RoleLetters { role, fonts: chain, known, letters, missing });
+            let missing_capitals = fonts::missing(&fonts, &chain, &fonts::capitals_only(lang, &letters)).into_iter().collect();
+            roles.push(RoleLetters { role, fonts: chain, known, letters, missing, missing_capitals });
         }
         out.push(LangLetters { lang: lang.clone(), letters: all, roles });
     }

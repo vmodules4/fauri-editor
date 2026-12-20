@@ -127,13 +127,17 @@ fauri set blender <blender.exe> | auto
 Translated texts (`assets/locales/`; the folder is the project's, `.` by default):
 
 ```
-fauri loc init [--source en] [--name English]   # start: locales.ron and en/ui.ftl
+fauri loc init [--lang en] [--name English]     # start: locales.ron and en/ui.ftl
 fauri loc add <lang> --name "Русский"           # a language: its folder, a file per table
-fauri loc check [--json] [--no-state]          # every check; exit 1 on errors
+fauri loc check [--json] [--no-state]          # every check; exit 1 on errors (--no-state: for CI)
 fauri loc stats [--json]                       # per language: translated, missing, stale, words left
-fauri loc extract [--remove-unused] [--json]   # keys of loc!() and scenes into the tables
+fauri loc extract [--remove-unused] [--dry-run] [--json]   # keys of loc!() and scenes into the tables
 fauri loc fonts [--write <folder>] [--json]    # letters per language, and which no font draws
 fauri loc mark <lang> [--key <key>]...         # a stale translation is still right
+fauri loc export --to csv|xliff [--out <file or folder>] [--lang <id>]...   # tables for translators
+fauri loc import <file.csv|.xlf> [--lang <id>]... [--dry-run] [--source] [--clear-empty]
+fauri loc pull [--lang <id>]... [--dry-run]    # import the sheet named by `sheet:` in locales.ron
+fauri loc convert <file.json|file.txt> --out <file.ftl>   # older texts ({{name}} JSON, key<TAB>text)
 ```
 
 Errors (exit 1, and a problem in the hub) break or lose text on screen: a file that does not
@@ -141,11 +145,19 @@ parse, a duplicate key, broken markup, an unknown function, value or reference, 
 form, a text over its `# max: N`, a letter no font draws, a key code or a scene uses that no table
 has, a table or file of a language that `locales.ron` lists and the disk lacks, or the reverse.
 Warnings are work left: a text not translated or stale, the same as the source, `TODO` left by
-`extract`, a scene label with its own text. `fauri check` includes these errors.
+`extract`, a scene label with its own text, a value no `loc!` passes, a letter only its capital
+form lacks in the fonts (`TextCase::Upper`). `fauri check` includes these errors.
 
 `locales/<lang>/.state.ron` (keep it in git) remembers which source text each translation was
-made from, so `check` can say when the source changed after it. `check`, `extract`, `add` and
-`mark` write it; the hub never does. Keys built at run time are marked used with a comment
+made from, so `check` can say when the source changed after it. `check`, `extract`, `add`,
+`mark` and `import` write it; the hub never does.
+
+A CSV table has the columns `table, key, comment, max`, the source language, then the
+translations; a plural message has a row per form (`hud-left [few]`), and `—` marks a form a
+language does not have. A cell holds Fluent text (`{ $n } left`). `import` writes only messages
+that changed, keeps comments and order, and names each problem by row and column; an empty cell
+removes nothing unless `--clear-empty`. `pull` reads a Google sheet published to the web as
+CSV; to fill the sheet, paste in what `export --to csv` writes. Keys built at run time are marked used with a comment
 `// loc-used: level-* boss-intro` (in code, a scene or a table). Fonts the game builds into its
 code are named in `locales.ron`: `built_in: { "body": ["fonts/my-font.ttf"] }`.
 

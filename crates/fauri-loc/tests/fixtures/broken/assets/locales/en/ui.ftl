@@ -8,3 +8,5 @@ hud-left = { $n ->
 level-1 = The first level
 old-key = Nobody uses this
 note = { NOTE($pitch) }
+greet = Hello { $name } on { $platform }
+count = { $count } left

@@ -92,6 +92,12 @@ pub fn missing(fonts: &Fonts, chain: &[String], text: &str) -> Vec<char> {
     letters.into_iter().filter(|c| !chain.iter().any(|file| fonts.has(file, *c))).collect()
 }
 
+/// The letters `text` has only in capitals by the language's rules (`ß` → `SS` has none new,
+/// Turkish `i` → `İ` has one).
+pub fn capitals_only(lang: &Lang, text: &str) -> String {
+    lang.to_upper(text).chars().filter(|c| !text.contains(*c)).collect()
+}
+
 /// `'Ж' (U+0416)`, as lists of letters print them.
 pub fn shown(letters: &[char]) -> String {
     letters.iter().map(|c| format!("'{c}' (U+{:04X})", *c as u32)).collect::<Vec<_>>().join(", ")

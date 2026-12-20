@@ -3,7 +3,8 @@
 //!
 //! A translation is stale when the source text changed since and the translation did not.
 //! When the translation changed too (a translator worked on it), it is taken as made from
-//! the current source. The file is written by `fauri loc check`, `extract`, `add` and `mark`
+//! the current source. The file is written by `fauri loc check`, `extract`, `add`, `mark` and
+//! `import` (an imported translation is made from the current source)
 //! (never by the session or `fauri check`): fresh entries are brought up to date, stale ones
 //! stay stale until the translation changes or `fauri loc mark` confirms it. One key a line,
 //! sorted, so two branches merge line by line; a wrong line after a merge only makes one
