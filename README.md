@@ -141,7 +141,7 @@ fauri loc convert <file.json|file.txt> --out <file.ftl>   # older texts ({{name}
 ```
 
 Errors (exit 1, and a problem in the hub) break or lose text on screen: a file that does not
-parse, a duplicate key, broken markup, an unknown function, value or reference, a missing plural
+parse, a duplicate key, a message and a term of one name (Fluent keeps one), broken markup, an unknown function, value or reference, a missing plural
 form, a text over its `# max: N`, a letter no font draws, a key code or a scene uses that no table
 has, a table or file of a language that `locales.ron` lists and the disk lacks, or the reverse.
 Warnings are work left: a text not translated or stale, the same as the source, `TODO` left by
