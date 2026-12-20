@@ -14,8 +14,8 @@ path = "src/main.rs"
 fauri-session = { workspace = true }
 fauri-loc = { workspace = true }
 # `fauri loc pack`: a language as a signed content pack.
-fauri-content-packs = { git = "https://github.com/vmodules4/fauri.git", tag = "v0.3.3" }
-fauri-locale = { git = "https://github.com/vmodules4/fauri.git", tag = "v0.3.3", features = ["tools"] }
+fauri-content-packs = { git = "https://github.com/vmodules4/fauri.git", tag = "v0.3.4" }
+fauri-locale = { git = "https://github.com/vmodules4/fauri.git", tag = "v0.3.4", features = ["tools"] }
 fauri-android = { workspace = true }
 fauri-editor-api = { workspace = true }
 serde_json = { workspace = true }

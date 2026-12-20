@@ -8,8 +8,8 @@ license.workspace = true
 [dependencies]
 bevy = { workspace = true, features = ["bevy_ui", "bevy_ui_render", "bevy_text", "default_font", "system_clipboard"] }
 # The tools' own texts (`words`): the engine's catalog of Fluent tables, without Bevy.
-fauri-locale = { git = "https://github.com/vmodules4/fauri.git", tag = "v0.3.3" }
+fauri-locale = { git = "https://github.com/vmodules4/fauri.git", tag = "v0.3.4" }
 # The panels' font: Noto Sans, the engine's default.
-fauri-fonts = { git = "https://github.com/vmodules4/fauri.git", tag = "v0.3.3" }
+fauri-fonts = { git = "https://github.com/vmodules4/fauri.git", tag = "v0.3.4" }
 # The system's languages, for the tools' language at start.
 sys-locale = "0.3"
