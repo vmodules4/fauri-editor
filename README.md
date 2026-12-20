@@ -115,7 +115,7 @@ fauri new scene|prefab <name> [--open]
 fauri open <file.blend>              # in Blender, and in the editor if one is open
 fauri import [<file.blend>]          # one file, or every source that changed (--force: all)
 fauri status                         # running jobs and problems
-fauri check                          # are the committed assets what the sources produce? for CI
+fauri check                          # are the committed assets what the sources produce, the texts right? for CI
 fauri run <action>                   # an action from project.ron
 fauri actions
 fauri desktop build [--run] | run     # the game for this computer, in dist/
@@ -123,6 +123,31 @@ fauri tools [install [compiler]]
 fauri update [--check]                # a newer hub, only the pieces that changed
 fauri set blender <blender.exe> | auto
 ```
+
+Translated texts (`assets/locales/`; the folder is the project's, `.` by default):
+
+```
+fauri loc init [--source en] [--name English]   # start: locales.ron and en/ui.ftl
+fauri loc add <lang> --name "Русский"           # a language: its folder, a file per table
+fauri loc check [--json] [--no-state]          # every check; exit 1 on errors
+fauri loc stats [--json]                       # per language: translated, missing, stale, words left
+fauri loc extract [--remove-unused] [--json]   # keys of loc!() and scenes into the tables
+fauri loc fonts [--write <folder>] [--json]    # letters per language, and which no font draws
+fauri loc mark <lang> [--key <key>]...         # a stale translation is still right
+```
+
+Errors (exit 1, and a problem in the hub) break or lose text on screen: a file that does not
+parse, a duplicate key, broken markup, an unknown function, value or reference, a missing plural
+form, a text over its `# max: N`, a letter no font draws, a key code or a scene uses that no table
+has, a table or file of a language that `locales.ron` lists and the disk lacks, or the reverse.
+Warnings are work left: a text not translated or stale, the same as the source, `TODO` left by
+`extract`, a scene label with its own text. `fauri check` includes these errors.
+
+`locales/<lang>/.state.ron` (keep it in git) remembers which source text each translation was
+made from, so `check` can say when the source changed after it. `check`, `extract`, `add` and
+`mark` write it; the hub never does. Keys built at run time are marked used with a comment
+`// loc-used: level-* boss-intro` (in code, a scene or a table). Fonts the game builds into its
+code are named in `locales.ron`: `built_in: { "body": ["fonts/my-font.ttf"] }`.
 
 For a headset:
 

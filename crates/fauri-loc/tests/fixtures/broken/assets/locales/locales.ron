@@ -1,0 +1,12 @@
+(
+    source: "en",
+    languages: [
+        (id: "en", name: "English"),
+        (id: "ru", name: "Русский", assets: ["ui/logo.png"]),
+    ],
+    tables: ["ui", "gone"],
+    fonts: {
+        "body": [(file: "fonts/latin.ttf")],
+        "title": [(file: "fonts/title.ttf")],
+    },
+)

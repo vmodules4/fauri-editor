@@ -21,6 +21,8 @@ pub struct Seen {
     due: HashMap<String, Instant>,
     list: Option<SystemTime>,
     started: bool,
+    /// The files below `locales/` when last looked at; `None`: never looked.
+    texts: Option<Option<(SystemTime, usize)>>,
 }
 
 fn modified(file: &PathBuf) -> Option<SystemTime> {
@@ -33,6 +35,14 @@ impl Seen {
         let now = modified(&game.list());
         let changed = self.started && now != self.list;
         self.list = now;
+        changed
+    }
+
+    /// The files below `locales/` changed since the last look (the first look: always).
+    pub fn texts_changed(&mut self, game: &Game) -> bool {
+        let now = crate::texts::stamp(game);
+        let changed = self.texts.as_ref() != Some(&now);
+        self.texts = Some(now);
         changed
     }
 

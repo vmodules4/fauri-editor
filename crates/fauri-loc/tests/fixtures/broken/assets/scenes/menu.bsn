@@ -1,0 +1,26 @@
+#Menu
+bevy_transform::components::transform::Transform
+bevy_ecs::hierarchy::Children [
+    #Title
+    fauri_ui_core::text::Label3d {
+        text: "",
+        font: "title",
+    }
+    fauri_locale_core::localized::Localized {
+        key: "menu-title",
+    }
+    ,
+    #Quit
+    fauri_ui_core::text::Label3d {
+        text: "QUIT",
+    }
+    fauri_locale_core::localized::Localized {
+        key: "menu-quit",
+    }
+    ,
+    #Plain
+    fauri_ui_core::text::Label3d {
+        text: "PLAY",
+        size: 0.04,
+    }
+]

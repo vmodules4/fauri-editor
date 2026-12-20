@@ -1,0 +1,7 @@
+#Title
+fauri_ui_core::text::Label3d {
+    text: "",
+}
+fauri_locale_core::localized::Localized {
+    key: "title-name",
+}

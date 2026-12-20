@@ -8,6 +8,8 @@ license.workspace = true
 [dependencies]
 # The project file only.
 fauri-editor-api = { workspace = true }
+# The game's translated texts: `fauri check` and the problems include their errors.
+fauri-loc = { workspace = true }
 # The session's version, and the names Blender's add-on is written with (`contract.py`).
 fauri-contract = { workspace = true }
 serde = { workspace = true }

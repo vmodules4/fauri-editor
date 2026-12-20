@@ -1,7 +1,8 @@
 //! The session's two threads. The worker takes the queue's jobs one at a time and runs them
 //! outside the lock; the watcher looks at each open project's sources twice a second and
 //! queues the import of the stale ones, and reads the list of sources again every few seconds
-//! (a `.blend` put below `art/scenes` is a source without any list changing).
+//! (a `.blend` put below `art/scenes` is a source without any list changing). It checks the
+//! game's translated texts when a file below `locales/` changes.
 
 use std::collections::HashMap;
 use std::path::PathBuf;
@@ -168,6 +169,9 @@ fn watch(service: &Service) {
         seen.retain(|dir, _| projects.iter().any(|(game, _)| game.dir == *dir));
         for (game, sources) in projects {
             let seen = seen.entry(game.dir.clone()).or_default();
+            if seen.texts_changed(&game) {
+                service.texts(&game.dir, crate::texts::problems(&game));
+            }
             if seen.list_changed(&game) || relist {
                 service.reload(&game.dir);
                 continue;

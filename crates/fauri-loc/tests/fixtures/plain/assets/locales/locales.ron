@@ -1,0 +1,12 @@
+(
+    source: "en",
+    // The menu's order.
+    languages: [
+        (id: "en", name: "English"),
+        (id: "ru", name: "Русский"), // a comment kept
+    ],
+    tables: [
+        "menu",
+        "old",
+    ],
+)

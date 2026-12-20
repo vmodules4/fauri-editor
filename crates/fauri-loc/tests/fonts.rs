@@ -1,0 +1,39 @@
+//! Fonts against the letters of each language: tiny fonts made in the test.
+
+mod common;
+
+use fauri_loc::Locales;
+
+#[test]
+fn letters_per_language_and_role_and_what_fonts_lack() {
+    let dir = common::fixture("plain");
+    common::put_font(&dir, "fonts/body.ttf", &common::latin());
+    common::put_font(&dir, "fonts/cyrillic.ttf", "ИгалртьНсойк");
+    let manifest = dir.join("assets/locales/locales.ron");
+    let text = std::fs::read_to_string(&manifest).unwrap();
+    std::fs::write(&manifest, text.replace("    tables: [", "    fonts: {\"title\": [(file: \"fonts/cyrillic.ttf\", only: [\"ru\"])]},\n    built_in: {\"body\": [\"fonts/body.ttf\"]},\n    tables: [")).unwrap();
+    let locales = Locales::find(&dir).unwrap();
+    let letters = fauri_loc::letters(&locales).unwrap();
+    let ru = &letters[1];
+    assert_eq!(ru.letters, "ИНагийкорсть");
+    let roles: Vec<(&str, &str, bool)> = ru.roles.iter().map(|role| (role.role.as_str(), role.missing.as_str(), role.known)).collect();
+    // `title` falls back to `body`; no scene shows a title, so all letters count for it.
+    assert_eq!(roles, [("body", "ИНагийкорсть", true), ("title", "и", false)]);
+    assert_eq!(roles.len(), 2);
+    let report = fauri_loc::check(&locales);
+    let fonts: Vec<String> = report.findings.iter().filter(|finding| finding.code.contains("letter") || finding.code.contains("font")).map(|finding| finding.text.clone()).collect();
+    assert_eq!(fonts, [
+        "ru: no font draws 'и' (U+0438) (first in \"menu-options\"); it shows as '?'",
+        "ru: only a role other than \"body\" draws 'И' (U+0418), 'Н' (U+041D), 'а' (U+0430), 'г' (U+0433), 'й' (U+0439), 'к' (U+043A), 'о' (U+043E), 'р' (U+0440), 'с' (U+0441), 'т' (U+0442), 'ь' (U+044C) (first in \"menu-play\"): a body text with it shows '?'",
+    ]);
+}
+
+#[test]
+fn a_missing_font_file_is_an_error() {
+    let dir = common::fixture("plain");
+    let manifest = dir.join("assets/locales/locales.ron");
+    let text = std::fs::read_to_string(&manifest).unwrap();
+    std::fs::write(&manifest, text.replace("    tables: [", "    built_in: {\"body\": [\"fonts/none.ttf\"]},\n    tables: [")).unwrap();
+    let report = fauri_loc::check(&Locales::find(&dir).unwrap());
+    assert!(report.findings.iter().any(|finding| finding.code == "font" && finding.text == "assets/fonts/none.ttf not found"));
+}

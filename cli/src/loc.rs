@@ -1,0 +1,150 @@
+//! `fauri loc`: the game's translated texts (`assets/locales/`), see `fauri-loc`.
+//!
+//! ```text
+//! fauri loc check [<folder>] [--json] [--no-state]
+//! fauri loc stats [<folder>] [--json]
+//! fauri loc extract [<folder>] [--remove-unused] [--json]
+//! fauri loc fonts [<folder>] [--write <folder for <lang>.txt>] [--json]
+//! fauri loc init [<folder>] [--source <lang>] [--name <its own name>]
+//! fauri loc add <lang> [<folder>] --name <its own name>
+//! fauri loc mark <lang> [<folder>] [--key <key>]...
+//! ```
+
+use std::path::Path;
+
+use fauri_loc::{Lang, Locales};
+
+use crate::Args;
+
+const USAGE: &str = "fauri loc check | stats | extract | fonts | init | add <lang> | mark <lang>  [<project folder>]  (see editor/README.md)";
+
+pub fn loc(args: &Args) -> Result<bool, String> {
+    let command = args.plain.first().map(String::as_str).unwrap_or_default();
+    let with_lang = matches!(command, "add" | "mark");
+    let folder = args.plain.get(if with_lang { 2 } else { 1 }).map(String::as_str).or(args.value("--game")).unwrap_or(".");
+    let locales = Locales::find(Path::new(folder))?;
+    let lang = || -> Result<Lang, String> {
+        let id = args.plain.get(1).ok_or(format!("fauri loc {command} <lang>"))?;
+        Lang::parse(id).map_err(|error| format!("{id}: {error}"))
+    };
+    let json = args.flag("--json");
+    match command {
+        "check" => check(&locales, json, !args.flag("--no-state")),
+        "stats" => stats(&locales, json),
+        "extract" => extract(&locales, json, args.flag("--remove-unused")),
+        "fonts" => fonts(&locales, json, args.value("--write")),
+        "init" => {
+            let source = Lang::parse(args.value("--source").unwrap_or("en")).map_err(|error| error.to_string())?;
+            let name = match (args.value("--name"), source.to_string().as_str()) {
+                (Some(name), _) => name.to_owned(),
+                (None, "en") => "English".to_owned(),
+                (None, _) => return Err(format!("fauri loc init --source {source} --name <the language's own name>")),
+            };
+            done(fauri_loc::init(&locales, &source, &name)?)
+        }
+        "add" => {
+            let name = args.value("--name").ok_or("fauri loc add <lang> --name <the language's own name, as its menu shows it>")?;
+            done(fauri_loc::add(&locales, &lang()?, name)?)
+        }
+        "mark" => {
+            let keys: Vec<String> = args.all("--key").iter().map(|key| key.to_string_lossy().into_owned()).collect();
+            let marked = fauri_loc::mark(&locales, &lang()?, &keys)?;
+            println!("{} translation(s) of {} confirmed as made from the current source text", marked.len(), lang()?);
+            Ok(true)
+        }
+        _ => Err(USAGE.to_owned()),
+    }
+}
+
+fn done(files: Vec<String>) -> Result<bool, String> {
+    for file in files {
+        println!("wrote {file}");
+    }
+    Ok(true)
+}
+
+fn check(locales: &Locales, json: bool, state: bool) -> Result<bool, String> {
+    let report = fauri_loc::check(locales);
+    if json {
+        println!("{}", serde_json::to_string(&report).map_err(|error| error.to_string())?);
+    } else {
+        for finding in &report.findings {
+            println!("{finding}");
+        }
+        println!("loc check: {} error(s), {} warning(s)", report.errors(), report.warnings());
+    }
+    if state && locales.exists() && let Ok(written) = fauri_loc::refresh(locales) && !json {
+        for file in written {
+            println!("{file}: brought up to date");
+        }
+    }
+    Ok(report.errors() == 0)
+}
+
+fn stats(locales: &Locales, json: bool) -> Result<bool, String> {
+    let stats = fauri_loc::stats(locales)?;
+    if json {
+        println!("{}", serde_json::to_string(&stats).map_err(|error| error.to_string())?);
+        return Ok(true);
+    }
+    println!("{:<10} {:>6} {:>10} {:>8} {:>6} {:>11}", "language", "keys", "translated", "missing", "stale", "words left");
+    for row in &stats {
+        println!("{:<10} {:>6} {:>10} {:>8} {:>6} {:>11}   {}", row.lang.to_string(), row.keys, row.translated, row.missing, row.stale, row.words_left, row.name);
+    }
+    Ok(true)
+}
+
+fn extract(locales: &Locales, json: bool, remove_unused: bool) -> Result<bool, String> {
+    let done = fauri_loc::extract(locales, remove_unused)?;
+    if json {
+        println!("{}", serde_json::to_string(&done).map_err(|error| error.to_string())?);
+        return Ok(true);
+    }
+    for change in &done.changes {
+        println!("{change}");
+    }
+    for (key, file) in &done.added {
+        println!("added \"{key}\" to {file} (write its text: it says TODO)");
+    }
+    for (key, file, line) in &done.unused {
+        println!("{file}:{line}: \"{key}\" is used by no code or scene (a `loc-used: {key}` comment keeps it; --remove-unused removes it)");
+    }
+    for key in &done.removed {
+        println!("removed \"{key}\" from every language");
+    }
+    for (file, line) in &done.dynamic {
+        println!("{file}:{line}: a key built at run time: name its keys in a `loc-used:` comment");
+    }
+    println!("loc extract: {} key(s) used, {} added, {} unused, {} removed", done.found, done.added.len(), done.unused.len(), done.removed.len());
+    Ok(true)
+}
+
+fn fonts(locales: &Locales, json: bool, write: Option<&str>) -> Result<bool, String> {
+    let all = fauri_loc::letters(locales)?;
+    if let Some(folder) = write {
+        for lang in &all {
+            let file = Path::new(folder).join(format!("{}.txt", lang.lang));
+            fauri_loc::write(&file, &format!("{}\n", lang.letters))?;
+            if !json {
+                println!("wrote {} ({} letters)", file.display(), lang.letters.chars().count());
+            }
+        }
+    }
+    let ok = all.iter().all(|lang| lang.roles.iter().all(|role| !role.known || role.missing.is_empty()));
+    if json {
+        println!("{}", serde_json::to_string(&all).map_err(|error| error.to_string())?);
+        return Ok(ok);
+    }
+    for lang in &all {
+        println!("{}: {} letters: {}", lang.lang, lang.letters.chars().count(), lang.letters);
+        for role in &lang.roles {
+            let fonts = if role.fonts.is_empty() { "no fonts known".to_owned() } else { role.fonts.join(", ") };
+            let scope = if role.known { "" } else { " (if used for any text)" };
+            match role.missing.is_empty() {
+                true => println!("  {}: all drawn{scope} [{fonts}]", role.role),
+                false => println!("  {}: lacks {}{scope} [{fonts}]", role.role, role.missing),
+            }
+        }
+    }
+    Ok(ok)
+}

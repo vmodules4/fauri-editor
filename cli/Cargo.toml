@@ -12,6 +12,7 @@ path = "src/main.rs"
 
 [dependencies]
 fauri-session = { workspace = true }
+fauri-loc = { workspace = true }
 fauri-android = { workspace = true }
 fauri-editor-api = { workspace = true }
 serde_json = { workspace = true }

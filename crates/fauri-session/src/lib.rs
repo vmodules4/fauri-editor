@@ -11,7 +11,8 @@
 //! * [`service`]: the session itself - it watches the sources, imports the ones that changed
 //!   (saved in Blender, or come with `git pull`), runs the jobs one at a time and keeps the
 //!   problems; [`bus`]: the same over TCP on this machine, for the editor, Blender and the
-//!   `fauri` command; [`check`]: is what is in git what the code and the sources make.
+//!   `fauri` command; [`check`]: is what is in git what the code and the sources make;
+//!   [`texts`]: the errors of the game's translated texts, as problems and in `check`.
 //!
 //! The hub hosts a [`Service`]; `fauri serve` does without a window. A tool does one thing and
 //! says so; what happens next is decided here.
@@ -34,6 +35,7 @@ pub mod run;
 pub mod service;
 pub mod sources;
 pub mod template;
+pub mod texts;
 mod state;
 pub mod step;
 pub mod toolchain;

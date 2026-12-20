@@ -5,7 +5,8 @@
 //! 2. every source is exported by Blender without its window - a component whose type or field
 //!    the game no longer has stops here - and converted;
 //! 3. the assets and `import.lock` must then be as git has them (a `.blend` committed without
-//!    its converted files, or a converter change not run over the sources).
+//!    its converted files, or a converter change not run over the sources);
+//! 4. the translated texts must have no errors (`fauri loc check`, see [`crate::texts`]).
 //!
 //! The assets folder must have no uncommitted changes when it starts. What the check changes
 //! stays in the working tree: commit it, or `git checkout` it.
@@ -28,8 +29,15 @@ pub enum Types {
     Editor(Option<PathBuf>),
 }
 
-/// The problems found (none: all is as git has it) and how many sources were imported.
+/// The problems found (none: all is as git has it and the texts are right) and how many
+/// sources were imported.
 pub fn check(game: &Game, types: &Types, say: &mut dyn FnMut(String)) -> (usize, Vec<String>) {
+    let (imported, mut problems) = assets(game, types, say);
+    problems.extend(crate::texts::check(game, say));
+    (imported, problems)
+}
+
+fn assets(game: &Game, types: &Types, say: &mut dyn FnMut(String)) -> (usize, Vec<String>) {
     let assets = game.relative(&game.assets);
     match changed(game, &[&assets]) {
         Ok(dirty) if dirty.is_empty() => {}

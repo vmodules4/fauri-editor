@@ -15,6 +15,7 @@
 //! fauri android build | push | bench | list [<build>] [...]   (see android.rs)
 //! fauri desktop build [--run] | run [--game <folder>] [-- <the game's arguments>]
 //! fauri check-names [--game <folder>]
+//! fauri loc check | stats | extract | fonts | init | add <lang> | mark <lang> [<game folder>] (see loc.rs)
 //! fauri edit <asset path> [<object id>...] [--game <folder>]
 //! fauri say <topic> <json> [--game <folder>]
 //! fauri report <file.blend> [<problem>]
@@ -30,7 +31,9 @@
 //!   game's assets. `--exported`: the caller has written the export itself (Blender's add-on
 //!   on save, with the files the `.blend` links). `--push`: then run the project's
 //!   `after_import` action (send the changed assets to a headset).
-//! * `check`: is what git holds what the code and the sources make; exit 1 when not.
+//! * `check`: is what git holds what the code and the sources make, and are the translated
+//!   texts without errors (`fauri loc check`); exit 1 when not.
+//! * `loc`: the game's translated texts: checks, progress, keys from code, languages, fonts.
 //! * `status`: the session's jobs and problems, or without one the stale sources.
 //! * `new game`: a folder with a small game for a PC and a Quest, ready for `cargo run`.
 //! * `new`: a scene (`art/scenes/<name>.blend`) or a prefab (`art/prefabs/<name>.blend`) from
@@ -58,6 +61,7 @@ mod act;
 mod android;
 mod desktop;
 mod external;
+mod loc;
 mod commands;
 mod make;
 mod names;
@@ -116,7 +120,7 @@ impl Args {
 }
 
 /// The commands of this program; another one is a plugin's (`external.rs`).
-const COMMANDS: [&str; 19] = ["import", "check", "status", "sources", "report", "new", "open", "tools", "say", "run", "actions", "devices", "android", "desktop", "update", "check-names", "edit", "serve", "set"];
+const COMMANDS: [&str; 20] = ["import", "check", "loc", "status", "sources", "report", "new", "open", "tools", "say", "run", "actions", "devices", "android", "desktop", "update", "check-names", "edit", "serve", "set"];
 
 fn main() -> ExitCode {
     let mut args = std::env::args().skip(1);
@@ -126,13 +130,14 @@ fn main() -> ExitCode {
             return external::run(&program, args.collect());
         }
     }
-    let parsed = match Args::parse(args, &["--game", "--name", "--link", "--editor", "--abi", "--since", "--device", "--flags", "--seconds"]) {
+    let parsed = match Args::parse(args, &["--game", "--name", "--link", "--editor", "--abi", "--since", "--device", "--flags", "--seconds", "--source", "--write", "--key"]) {
         Ok(parsed) => parsed,
         Err(error) => return fail(&error),
     };
     let done = match command.as_str() {
         "import" => commands::import(&parsed),
         "check" => commands::check(&parsed),
+        "loc" => loc::loc(&parsed),
         "status" => commands::status(&parsed),
         "sources" => commands::sources(&parsed),
         "report" => commands::report(&parsed),
