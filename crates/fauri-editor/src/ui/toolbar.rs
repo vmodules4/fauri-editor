@@ -38,10 +38,10 @@ fn build(
         .enumerate()
         .map(|(index, toggle)| Row { tone: if toggle.on { Tone::Accent } else { Tone::Dim }, ..Row::new(format!("{} [{}]", toggle.label, key_name(toggle.key)), Act::Toggle(index)) })
         .collect();
-    switches.push(Row::new(format!("Renderer: {} [F9]", if native.0 { "native" } else { "Bevy" }), Act::Renderer));
-    switches.push(Row::new("Rebuild [F5]", Act::Rebuild));
-    switches.push(Row::new("Blender [Enter]", Act::Edit));
-    switches.push(Row::new("Layout [Alt+F7]", Act::Layout));
+    switches.push(Row::new(format!("{} [F9]", fauri_editor_ui::words::text(&fauri_editor_ui::Loc::new("editor-renderer").with("which", if native.0 { "native" } else { "bevy" }))), Act::Renderer));
+    switches.push(Row::new(format!("{} [F5]", fauri_editor_ui::tr("editor-rebuild")), Act::Rebuild));
+    switches.push(Row::new(format!("{} [Enter]", fauri_editor_ui::tr("editor-blender")), Act::Edit));
+    switches.push(Row::new(format!("{} [Alt+F7]", fauri_editor_ui::tr("editor-layout")), Act::Layout));
     for (index, (slot, rows)) in [(Slot::Views, views), (Slot::Switches, switches)].into_iter().enumerate() {
         if built[index].as_ref() != Some(&rows) && fill(&mut commands, &slots, slot, &rows) {
             built[index] = Some(rows);
@@ -52,7 +52,7 @@ fn build(
 #[allow(clippy::too_many_arguments)]
 fn status(opened: Res<Opened>, rebuild: Res<Rebuild>, jobs: Res<Jobs>, fly: Res<fly::Fly>, mut shown: Local<String>, mut lines: Query<(&Slot, &mut Text, &mut TextColor)>) {
     let what = match (&opened.path, &opened.error, opened.spawns) {
-        (None, _, _) => "Nothing open: pick a file in Project".to_owned(),
+        (None, _, _) => fauri_editor_ui::tr("editor-nothing-open"),
         (Some(path), Some(error), _) => format!("{path}: NOT LOADED: {error}"),
         (Some(path), None, 0) => format!("{path}: loading..."),
         (Some(path), None, 1) => path.clone(),

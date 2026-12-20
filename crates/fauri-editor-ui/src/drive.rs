@@ -3,7 +3,8 @@
 //! command a line:
 //!
 //! * `click <button>` or `click <card> > <button>`: waits until that button is there, then
-//!   presses it (`<card>`: words of the name of the card it is on);
+//!   presses it (`<card>`: words of the name of the card it is on); `click @<key>`: the button
+//!   whose words come from that key of the tools' tables, in any language (`words`);
 //! * `wait <words>`, `gone <words>`: until the window shows those words, or no longer does;
 //! * `type <text>`: into the field that has the keyboard; `enter`;
 //! * `shot <file.png>`: a screenshot; `sleep <seconds>`; `quit`.
@@ -22,6 +23,7 @@ use bevy::render::view::screenshot::{Screenshot, save_to_disk};
 use bevy::window::PrimaryWindow;
 
 use crate::card::Named;
+use crate::words::Keyed;
 
 #[derive(Resource)]
 struct Script {
@@ -43,7 +45,7 @@ pub fn plugin(app: &mut App, file: PathBuf) {
 
 #[derive(bevy::ecs::system::SystemParam)]
 struct Page<'w, 's> {
-    texts: Query<'w, 's, (&'static Text, &'static InheritedVisibility)>,
+    texts: Query<'w, 's, (&'static Text, &'static InheritedVisibility, Option<&'static Keyed>)>,
     buttons: Query<'w, 's, (Entity, &'static mut Interaction)>,
     children: Query<'w, 's, &'static Children>,
     parents: Query<'w, 's, &'static ChildOf>,
@@ -52,13 +54,22 @@ struct Page<'w, 's> {
 
 impl Page<'_, '_> {
     fn shows(&self, words: &str) -> bool {
-        self.texts.iter().any(|(text, shown)| shown.get() && text.0.contains(words))
+        self.texts.iter().any(|(text, shown, keyed)| shown.get() && Self::says(text, keyed, words, false))
+    }
+
+    /// `@<key>`: the text made from that key; else the words themselves (all, or a part).
+    fn says(text: &Text, keyed: Option<&Keyed>, words: &str, whole: bool) -> bool {
+        match words.strip_prefix('@') {
+            Some(key) => keyed.is_some_and(|keyed| keyed.0 == key),
+            None if whole => text.0 == words,
+            None => text.0.contains(words),
+        }
     }
 
     fn button(&self, words: &str) -> Option<Entity> {
         let (card, words) = words.rsplit_once(" > ").map_or((None, words), |(card, words)| (Some(card), words));
         self.buttons.iter().map(|(entity, _)| entity).find(|entity| {
-            let says = self.children.iter_descendants(*entity).any(|below| self.texts.get(below).is_ok_and(|(text, shown)| shown.get() && text.0 == words));
+            let says = self.children.iter_descendants(*entity).any(|below| self.texts.get(below).is_ok_and(|(text, shown, keyed)| shown.get() && Self::says(text, keyed, words, true)));
             says && card.is_none_or(|card| self.parents.iter_ancestors(*entity).any(|above| self.cards.get(above).is_ok_and(|name| name.0.contains(card))))
         })
     }

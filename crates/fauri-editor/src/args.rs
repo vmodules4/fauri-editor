@@ -40,6 +40,9 @@ pub struct EditorArgs {
     pub dock: bool,
     /// The language texts are shown in at start (`qps-ploc` too).
     pub lang: Option<String>,
+    /// The language of the editor's own interface (`fauri_editor_ui::words`); else the one
+    /// picked in the hub, else the system's.
+    pub ui_lang: Option<String>,
     /// A script that operates the window (`fauri_editor_ui::drive`).
     pub drive: Option<std::path::PathBuf>,
 }
@@ -64,6 +67,7 @@ impl EditorArgs {
                 "--dock" => parsed.dock = true,
                 "--lang" => parsed.lang = Some(value()?),
                 "--drive" => parsed.drive = Some(value()?.into()),
+                "--ui-lang" => parsed.ui_lang = Some(value()?),
                 "--source" => parsed.source = Some(value()?.replace('\\', "/")),
                 _ => return Err(format!("unknown argument {flag}")),
             }

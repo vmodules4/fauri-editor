@@ -6,7 +6,7 @@ use bevy::prelude::*;
 use bevy::window::PrimaryWindow;
 use fauri_editor_ui::{Fields, Pressed, Typed};
 
-use super::{Act, Editing, Texts, labels};
+use super::{Act, Editing, Texts};
 use crate::{Does, Hub};
 
 /// The fields' names.
@@ -72,7 +72,7 @@ fn save(texts: &mut Texts, hub: &mut Hub, fields: &Fields) {
     let (Some(locales), Some(lang), Some(editing)) = (&texts.locales, &texts.lang, &texts.editing) else { return };
     match fauri_loc::save_entry(locales, lang, &editing.key, &lines(fields.text(ENTRY))) {
         Ok(file) => {
-            hub.status = format!("{} ({lang}): {file} {}", editing.key, labels::SAVED);
+            hub.status = format!("{} ({lang}): {file} {}", editing.key, fauri_editor_ui::tr("texts-saved"));
             texts.editing = None;
             texts.reload();
         }

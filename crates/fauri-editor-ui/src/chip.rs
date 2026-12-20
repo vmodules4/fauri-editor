@@ -7,18 +7,18 @@ use crate::{Add, Element, Label};
 
 /// A state in a word or two, in its colour; a busy one turns a spinner.
 pub struct Chip {
-    text: String,
+    text: crate::Wording,
     tone: Tone,
     busy: bool,
 }
 
 impl Chip {
-    pub fn new(text: impl Into<String>, tone: Tone) -> Self {
+    pub fn new(text: impl Into<crate::Wording>, tone: Tone) -> Self {
         Self { text: text.into(), tone, busy: false }
     }
 
     /// A state that is a process.
-    pub fn busy(text: impl Into<String>) -> Self {
+    pub fn busy(text: impl Into<crate::Wording>) -> Self {
         Self { text: text.into(), tone: Tone::Accent, busy: true }
     }
 }

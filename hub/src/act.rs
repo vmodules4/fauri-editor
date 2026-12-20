@@ -98,6 +98,11 @@ pub fn press(mut pressed: MessageReader<Pressed<Does>>, mut hub: ResMut<Hub>, mu
                 }
                 .unwrap_or_else(|error| error);
             }
+            (Does::Lang, _) => {
+                crate::lang::next();
+                hub.status = projects::count(&hub.entries, hub.root.as_deref());
+                hub.dirty = true;
+            }
             (Does::AfterImport, Some((_, dir))) => {
                 let on = !session.service.after_import(&dir);
                 if let Err(error) = session.service.set_after_import(&dir, on) {

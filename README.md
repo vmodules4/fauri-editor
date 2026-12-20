@@ -105,6 +105,13 @@ and camera are shared. Alt+F7 switches between Blender only, split, and engine v
 Everything that takes time - a download, an import, a build, an update - shows the same progress
 bar: what it is doing, how far it is and for how long.
 
+The hub and the editor speak English and Russian: the system's language, or the one picked by the
+**Language** button on the projects' page (kept for both), or `--lang <id>` for the hub and
+`--ui-lang <id>` for the editor (its `--lang` is the game's texts). `qps-ploc` shows which words
+are not yet translatable. Their tables are `crates/fauri-editor-ui/assets/locales/` (built into both
+programs); check them with `fauri loc check crates/fauri-editor-ui/assets/locales --no-state`. A
+`--drive` script presses a control by its key, in any language: `click @home-open`.
+
 ## The command line
 
 Run these inside a game's folder, or pass `--game <folder>`.

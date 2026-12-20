@@ -54,8 +54,8 @@ pub struct Field {
 }
 
 impl Field {
-    pub fn new(name: &'static str, hint: impl Into<String>, accepts: Accepts) -> Self {
-        Self { name, hint: hint.into(), accepts, width: 260.0 }
+    pub fn new(name: &'static str, hint: impl Into<crate::Wording>, accepts: Accepts) -> Self {
+        Self { name, hint: hint.into().text(), accepts, width: 260.0 }
     }
 
     pub fn width(self, width: f32) -> Self {

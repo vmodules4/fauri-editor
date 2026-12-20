@@ -3,7 +3,8 @@
 //! version, where a look for a newer one is asked for.
 
 use bevy::prelude::*;
-use fauri_editor_ui::{Add, Button, Card, Label, Spinner, Tone, theme};
+use fauri_editor_ui::words::text;
+use fauri_editor_ui::{Add, Button, Card, Label, Loc, Spinner, Tone, Wording, key, theme};
 use fauri_session::update;
 
 use crate::Does;
@@ -15,45 +16,45 @@ pub fn fill(list: &mut ChildSpawnerCommands, updates: &Updates) {
         State::Quiet | State::Checking | State::Newest | State::Later(_) => None,
         State::Found(found) => {
             let pieces: Vec<&str> = found.changed.iter().map(|piece| piece.name.as_str()).collect();
-            let now = update::installed().map_or_else(String::new, |list| format!("You have {}. ", list.version));
-            let line = format!("{now}{} MB to download: only what changed ({}). Projects and settings stay as they are.", found.megabytes(), pieces.join(", "));
-            let card = Card::new(format!("Fauri Hub {} is available", found.list.version)).line(line).edge(Tone::Accent);
-            Some(card.end(Button::quiet("What's new", Does::Notes)).end(Button::quiet("Later", Does::Later)).end(Button::main("Update and restart", Does::Update)))
+            let now = update::installed().map_or_else(String::new, |list| text(&Loc::new("update-you-have").with("version", list.version.to_string())));
+            let line = text(&Loc::new("update-found-line").with("now", now).with("size", found.megabytes() as f64).with("pieces", pieces.join(", ")));
+            let card = Card::new(Loc::new("update-available-card").with("version", found.list.version.to_string())).line(line).edge(Tone::Accent);
+            Some(card.end(Button::quiet(key("update-whats-new"), Does::Notes)).end(Button::quiet(key("update-later"), Does::Later)).end(Button::main(key("update-and-restart"), Does::Update)))
         }
-        State::Working(version) => Some(Card::new(format!("Updating to {version}")).line("You can keep working while it downloads.").task(TASK)),
-        State::Restarting(version) => Some(Card::new(format!("{version} is in place")).line("Starting the hub again... (after the job that is running, if one is)").busy()),
+        State::Working(version) => Some(Card::new(Loc::new("update-updating").with("version", version.to_string())).line(key("update-keep-working")).task(TASK)),
+        State::Restarting(version) => Some(Card::new(Loc::new("update-in-place").with("version", version.to_string())).line(key("update-restarting-line")).busy()),
         State::Ready(version) => {
-            let card = Card::new(format!("Fauri Hub {version} is downloaded")).line("It starts with the next launch. An open editor starts again by itself.").edge(Tone::Good);
-            Some(card.end(Button::quiet("Later", Does::Later)).end(Button::main("Restart now", Does::Restart)))
+            let card = Card::new(Loc::new("update-downloaded-card").with("version", version.to_string())).line(key("update-downloaded-line")).edge(Tone::Good);
+            Some(card.end(Button::quiet(key("update-later"), Does::Later)).end(Button::main(key("update-restart-now"), Does::Restart)))
         }
-        State::Failed(why) => Some(Card::new("The update did not work").line(format!("{why} Nothing was changed.")).edge(Tone::Bad).end(Button::quiet("Dismiss", Does::Later)).end(Button::main("Try again", Does::Check))),
+        State::Failed(why) => Some(Card::new(key("update-failed")).line(Loc::new("update-failed-line").with("why", why.to_string())).edge(Tone::Bad).end(Button::quiet(key("update-dismiss"), Does::Later)).end(Button::main(key("update-try-again"), Does::Check))),
     });
 }
 
 /// The foot of the sidebar: this hub's version and what is known of a newer one.
 pub fn foot(side: &mut ChildSpawnerCommands, updates: &Updates) {
-    let foot = |text: String, tone: Tone| Label::new(text).size(theme::size::FOOT).tone(tone);
+    let foot = |text: Wording, tone: Tone| Label::new(text).size(theme::size::FOOT).tone(tone);
     let Some(now) = update::installed() else {
-        side.add(foot("Built from the sources".to_owned(), Tone::Dim));
+        side.add(foot(key("update-from-sources"), Tone::Dim));
         return;
     };
     let (state, busy, button) = match &updates.shown {
-        State::Quiet | State::Failed(_) => (None, None, Some(("Check for updates", Does::Check))),
-        State::Checking => (None, Some("Checking for updates...".to_owned()), None),
-        State::Newest => (Some(("Up to date".to_owned(), Tone::Good)), None, Some(("Check again", Does::Check))),
-        State::Found(found) => (Some((format!("{} is available", found.list.version), Tone::Warn)), None, None),
-        State::Later(found) => (Some((format!("{} is available", found.list.version), Tone::Warn)), None, Some(("Update and restart", Does::Update))),
-        State::Working(version) | State::Restarting(version) => (None, Some(format!("Updating to {version}")), None),
-        State::Ready(version) => (Some((format!("{version} is downloaded"), Tone::Good)), None, Some(("Restart now", Does::Restart))),
+        State::Quiet | State::Failed(_) => (None, None, Some(("update-check", Does::Check))),
+        State::Checking => (None, Some(key("update-checking")), None),
+        State::Newest => (Some((key("update-up-to-date"), Tone::Good)), None, Some(("update-check-again", Does::Check))),
+        State::Found(found) => (Some((Loc::new("update-available").with("version", found.list.version.to_string()).into(), Tone::Warn)), None, None),
+        State::Later(found) => (Some((Loc::new("update-available").with("version", found.list.version.to_string()).into(), Tone::Warn)), None, Some(("update-and-restart", Does::Update))),
+        State::Working(version) | State::Restarting(version) => (None, Some(Loc::new("update-updating").with("version", version.to_string()).into()), None),
+        State::Ready(version) => (Some((Loc::new("update-downloaded").with("version", version.to_string()).into(), Tone::Good)), None, Some(("update-restart-now", Does::Restart))),
     };
     side.spawn(Node { margin: UiRect::top(Val::Px(8.0)), flex_shrink: 0.0, align_items: AlignItems::FlexStart, ..theme::column(5.0) }).with_children(|column| {
-        column.add(foot(format!("Fauri Hub {}", now.version), Tone::Dim));
+        column.add(foot(Loc::new("update-version").with("version", now.version.to_string()).into(), Tone::Dim));
         column.add(state.map(|(text, tone)| foot(text, tone)));
         if let Some(text) = busy {
             column.spawn(theme::row()).with_children(|row| {
                 row.add(Spinner::small(Tone::Dim)).add(foot(text, Tone::Dim));
             });
         }
-        column.add(button.map(|(text, does)| Button::small(text, does)));
+        column.add(button.map(|(text, does)| Button::small(key(text), does)));
     });
 }

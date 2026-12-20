@@ -8,6 +8,8 @@ use std::process::Stdio;
 use std::sync::mpsc::{Receiver, Sender, channel};
 
 use fauri_editor_api::{Project, project};
+use fauri_editor_ui::Loc;
+use fauri_editor_ui::words::text;
 
 /// How many folders below the root projects are looked for.
 const DEPTH: usize = 4;
@@ -22,6 +24,12 @@ pub struct Entry {
 fn list_file() -> Option<PathBuf> {
     let base = std::env::var_os("LOCALAPPDATA").or_else(|| std::env::var_os("XDG_CONFIG_HOME")).map(PathBuf::from)?;
     Some(fauri_session::tools::hub_folder(&base).join("projects.ron"))
+}
+
+/// Where the language picked for the hub and the editor is kept (`fauri_editor_ui::words`).
+pub fn lang_file() -> Option<PathBuf> {
+    let base = std::env::var_os("LOCALAPPDATA").or_else(|| std::env::var_os("XDG_CONFIG_HOME")).map(PathBuf::from)?;
+    Some(fauri_editor_ui::words::remembered_in(&fauri_session::tools::hub_folder(&base)))
 }
 
 /// The added projects' folders.
@@ -53,9 +61,9 @@ pub fn all(root: Option<&Path>, added: &[PathBuf]) -> Vec<Entry> {
 /// The status line of the list.
 pub fn count(entries: &[Entry], root: Option<&Path>) -> String {
     match (entries.len(), root) {
-        (0, None) => "No projects yet: add a project folder".to_owned(),
-        (count, None) => format!("{count} project(s)"),
-        (count, Some(root)) => format!("{count} project(s), with the ones under {}", root.display()),
+        (0, None) => fauri_editor_ui::tr("status-no-projects"),
+        (count, None) => text(&Loc::new("status-projects").with("count", count as f64)),
+        (count, Some(root)) => text(&Loc::new("status-projects-under").with("count", count as f64).with("dir", root.display().to_string())),
     }
 }
 

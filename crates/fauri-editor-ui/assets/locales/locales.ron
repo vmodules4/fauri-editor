@@ -1,0 +1,14 @@
+// The hub's and the editor's own interface (not a game's texts): built into both programs by
+// `fauri_editor_ui::words`. kit: the shared elements; hub: the hub's pages; editor: the editor.
+(
+    source: "en",
+    languages: [
+        (id: "en", name: "English"),
+        (id: "ru", name: "Русский"),
+    ],
+    tables: ["kit", "hub", "editor"],
+    // Fira Sans is built into both programs (`Kit`): Latin and Cyrillic.
+    built_in: {
+        "body": ["fonts/FiraSans-Regular.ttf"],
+    },
+)

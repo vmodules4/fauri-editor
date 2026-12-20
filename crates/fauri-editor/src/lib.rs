@@ -98,6 +98,9 @@ impl Plugin for EditorPlugin {
         restart::plugin(app);
         rebuild::plugin(app, self.project.types.as_ref().filter(|_| self.with_game), &self.dir, self.args.rebuild);
         replaced::plugin(app);
+        let base = std::env::var_os("LOCALAPPDATA").or_else(|| std::env::var_os("XDG_CONFIG_HOME")).map(std::path::PathBuf::from);
+        let remembered = base.map(|base| fauri_editor_ui::words::remembered_in(&fauri_session::tools::hub_folder(&base)));
+        fauri_editor_ui::words::start(self.args.ui_lang.as_deref(), remembered.as_deref());
         texts::plugin(app, &self.dir, self.args.lang.as_deref());
         if let Some(script) = &self.args.drive {
             fauri_editor_ui::drive::plugin(app, script.clone());

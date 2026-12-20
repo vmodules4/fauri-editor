@@ -8,7 +8,6 @@
 //! from the resource [`Texts`] kept here.
 
 mod act;
-pub mod labels;
 mod view;
 
 use std::path::PathBuf;
